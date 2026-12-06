@@ -1,0 +1,477 @@
+import 'dotenv/config';
+import express from 'express';
+import type { Request, Response } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+const DEFAULT_GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-3.1-flash-lite',
+];
+
+const MODEL_NAME_RE = /^[a-zA-Z0-9._-]{2,80}$/;
+
+const deadModels = new Set<string>();
+const modelCooldowns = new Map<string, number>();
+const discoveredCache = new Map<string, { models: string[]; ts: number }>();
+
+function createGeminiClient(apiKey: string): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function resolveApiKey(requestKey: unknown): { apiKey: string; source: 'server' | 'custom' } | null {
+  if (typeof requestKey === 'string' && requestKey.trim().length > 0) {
+    return { apiKey: requestKey.trim(), source: 'custom' };
+  }
+  const envKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (envKey) {
+    return { apiKey: envKey, source: 'server' };
+  }
+  return null;
+}
+
+function isDeprecatedOrNonTextModel(name: string): boolean {
+  const m = (name || '').toLowerCase();
+  if (!m.includes('gemini')) return true;
+  if (/(^|-)gemini-(1\.0|1\.5|2\.0|pro-vision)/.test(m)) return true;
+  if (m === 'gemini-pro') return true;
+  if (/(embedding|aqa|imagen|veo|tts|audio|live|transcribe|image|robotics|computer-use|decision|genie|lyria)/.test(m)) return true;
+  return false;
+}
+
+function rankModel(name: string): number {
+  const m = name.toLowerCase();
+  if (m === 'gemini-4-hydrogen') return 1;
+  if (m === 'gemini-3.1-flash-lite') return 2;
+  if (m === 'gemini-2.5-flash') return 3;
+  if (m === 'gemini-2.5-flash-lite') return 4;
+  if (m.includes('flash-lite')) return 5;
+  if (m.includes('flash') && !m.includes('exp')) return 6;
+  if (m.includes('flash')) return 7;
+  return 15;
+}
+
+function extractErrorStatus(err: unknown): number {
+  if (err && typeof err === 'object') {
+    const e = err as Record<string, unknown>;
+    if (typeof e.status === 'number') return e.status;
+    if (typeof e.statusCode === 'number') return e.statusCode;
+    if (e.error && typeof e.error === 'object') {
+      const inner = e.error as Record<string, unknown>;
+      if (typeof inner.code === 'number') return inner.code;
+    }
+    const msg = String(e.message || '');
+    const m = msg.match(/\b(400|401|403|404|429|500|502|503|504)\b/);
+    if (m) return Number(m[1]);
+  }
+  return 500;
+}
+
+function classifyGeminiError(status: number, rawMessage: string): { status: number; code: string; message: string } {
+  const raw = String(rawMessage || '').trim();
+  if (raw.includes('PROXY_GENERATION_DISABLED')) {
+    return { status: status || 403, code: 'PROXY_GENERATION_DISABLED', message: 'PROXY_GENERATION_DISABLED: Endpoint bị tắt quyền tạo nội dung.' };
+  }
+  if (status === 400 && /API_KEY_INVALID|API key not valid|invalid api key/i.test(raw)) {
+    return { status: 400, code: 'INVALID_KEY', message: 'HTTP 400 (API_KEY_INVALID): API Key Gemini không hợp lệ. Vui lòng kiểm tra lại trong Settings > Secrets.' };
+  }
+  if (status === 401 || status === 403) {
+    return { status, code: 'AUTH_DENIED', message: `HTTP ${status}: API Key bị từ chối hoặc chưa mở quyền truy cập model.` };
+  }
+  if (status === 404) {
+    return { status: 404, code: 'MODEL_NOT_FOUND', message: 'HTTP 404: Model không tồn tại hoặc không hỗ trợ generateContent.' };
+  }
+  if (status === 429) {
+    return { status: 429, code: 'QUOTA_429', message: 'HTTP 429 (RESOURCE_EXHAUSTED): API Key đã chạm hạn mức hoặc tốc độ phút.' };
+  }
+  if (status === 503 || status === 502 || status === 504 || status === 500) {
+    return { status, code: 'OVERLOAD_503', message: `HTTP ${status}: Máy chủ model đang quá tải lưu lượng.` };
+  }
+  return { status: status || 500, code: `HTTP_${status || 500}`, message: raw.slice(0, 220) || 'Không thể kết nối máy chủ Gemini.' };
+}
+
+function buildThinkingConfig(model: string, retryIndex: number) {
+  if (retryIndex >= 2) return undefined;
+  const m = model.toLowerCase();
+  if (m.startsWith('gemini-3.1-flash-lite')) {
+    return { thinkingLevel: ThinkingLevel.MINIMAL };
+  }
+  if (m.startsWith('gemini-4-hydrogen') || m.startsWith('gemini-3')) {
+    return { thinkingLevel: ThinkingLevel.LOW };
+  }
+  return undefined;
+}
+
+function tryParseJsonOutput(text: string): boolean {
+  let cleaned = text.trim();
+  const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence && fence[1]) cleaned = fence[1].trim();
+  try {
+    JSON.parse(cleaned);
+    return true;
+  } catch {
+    // continue
+  }
+  const first = cleaned.indexOf('{');
+  const last = cleaned.lastIndexOf('}');
+  if (first !== -1 && last > first) {
+    const slice = cleaned.slice(first, last + 1);
+    try {
+      JSON.parse(slice);
+      return true;
+    } catch {
+      try {
+        JSON.parse(slice.replace(/,\s*([}\]])/g, '$1'));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
+async function discoverModels(ai: GoogleGenAI, cacheKey: string): Promise<string[]> {
+  const cached = discoveredCache.get(cacheKey);
+  if (cached && Date.now() - cached.ts < 10 * 60 * 1000) {
+    return cached.models;
+  }
+  try {
+    const pager = await ai.models.list();
+    const list: string[] = [];
+    for await (const model of pager) {
+      const methods = (model as { supportedActions?: string[]; supportedGenerationMethods?: string[] }).supportedActions
+        || (model as { supportedGenerationMethods?: string[] }).supportedGenerationMethods
+        || [];
+      const supportsGen = !methods.length || methods.includes('generateContent');
+      const shortName = String(model.name || '').replace(/^models\//, '');
+      if (supportsGen && shortName && !isDeprecatedOrNonTextModel(shortName)) {
+        list.push(shortName);
+      }
+      if (list.length >= 25) break;
+    }
+    const sorted = [...new Set(list)].sort((a, b) => rankModel(a) - rankModel(b));
+    discoveredCache.set(cacheKey, { models: sorted, ts: Date.now() });
+    return sorted;
+  } catch {
+    return [];
+  }
+}
+
+async function getCandidateModels(ai: GoogleGenAI, cacheKey: string, requestedModel?: string): Promise<string[]> {
+  const cleanReq = requestedModel && MODEL_NAME_RE.test(requestedModel) && !isDeprecatedOrNonTextModel(requestedModel)
+    ? requestedModel
+    : '';
+  const now = Date.now();
+
+  const initialList = [
+    ...(cleanReq ? [cleanReq] : []),
+    ...DEFAULT_GEMINI_MODELS,
+  ];
+  const dedupedInitial = [...new Set(initialList)];
+  const activeInitial = dedupedInitial.filter((m) => !deadModels.has(m) && !((modelCooldowns.get(m) || 0) > now));
+
+  if (activeInitial.length > 0) {
+    return activeInitial;
+  }
+
+  const discovered = await discoverModels(ai, cacheKey);
+  const merged = [...new Set([...dedupedInitial, ...discovered])];
+  const active = merged.filter((m) => !deadModels.has(m) && !((modelCooldowns.get(m) || 0) > now));
+  if (active.length > 0) return active;
+
+  const nonDead = merged.filter((m) => !deadModels.has(m));
+  return nonDead.length > 0 ? nonDead : [...DEFAULT_GEMINI_MODELS];
+}
+
+async function startServer() {
+  const app = express();
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/api/gemini/status', (_req: Request, res: Response) => {
+    res.json({
+      serverConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+      defaultModel: DEFAULT_GEMINI_MODELS[0],
+    });
+  });
+
+  app.post('/api/gemini/models', async (req: Request, res: Response) => {
+    const resolved = resolveApiKey(req.body?.apiKey);
+    if (!resolved) {
+      res.status(503).json({
+        error: 'Máy chủ chưa được cấu hình GEMINI_API_KEY.',
+        code: 'NO_API_KEY',
+      });
+      return;
+    }
+
+    try {
+      const ai = createGeminiClient(resolved.apiKey);
+      const cacheKey = resolved.source === 'server' ? 'server' : `custom_${resolved.apiKey.slice(-6)}`;
+      const models = await discoverModels(ai, cacheKey);
+      res.json({
+        models: models.length > 0 ? models : DEFAULT_GEMINI_MODELS,
+        source: resolved.source,
+      });
+    } catch (err) {
+      const status = extractErrorStatus(err);
+      const info = classifyGeminiError(status, err instanceof Error ? err.message : String(err));
+      res.status(info.status).json({ error: info.message, code: info.code });
+    }
+  });
+
+  app.post('/api/gemini/generate', async (req: Request, res: Response) => {
+    const body = req.body || {};
+    const userPrompt = typeof body.userPrompt === 'string'
+      ? body.userPrompt
+      : (typeof body.prompt === 'string' ? body.prompt : '');
+    const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : '';
+    const expectJson = Boolean(body.expectJson);
+    const isTest = Boolean(body.isTest);
+    const requestedModel = typeof body.customModel === 'string'
+      ? body.customModel.trim()
+      : (typeof body.model === 'string' ? body.model.trim() : '');
+    const rawMaxTokens = Number(body.maxTokens);
+    const requestedMaxTokens = Number.isFinite(rawMaxTokens)
+      ? Math.max(32, Math.min(16384, Math.floor(rawMaxTokens)))
+      : 4096;
+
+    if (!userPrompt.trim() || userPrompt.length > 120000 || systemPrompt.length > 60000) {
+      res.status(400).json({ error: 'Yêu cầu prompt không hợp lệ hoặc vượt quá giới hạn.', code: 'INVALID_INPUT' });
+      return;
+    }
+
+    const resolved = resolveApiKey(body.apiKey);
+    if (!resolved) {
+      res.status(503).json({
+        error: 'Chưa có GEMINI_API_KEY trên máy chủ. Hãy cấu hình trong Settings > Secrets hoặc nạp key.',
+        code: 'NO_API_KEY',
+      });
+      return;
+    }
+
+    const ai = createGeminiClient(resolved.apiKey);
+    const cacheKey = resolved.source === 'server' ? 'server' : `custom_${resolved.apiKey.slice(-6)}`;
+    const candidates = await getCandidateModels(ai, cacheKey, requestedModel);
+    let triedDiscovery = false;
+    let lastError: { status: number; code: string; message: string } | null = null;
+
+    for (let mIdx = 0; mIdx < candidates.length; mIdx++) {
+      const model = candidates[mIdx];
+      if (deadModels.has(model)) continue;
+
+      let tokenBudget: number | undefined = isTest ? 64 : requestedMaxTokens;
+      let stripThinking = false;
+
+      for (let retry = 0; retry < 3; retry++) {
+        const config: Record<string, unknown> = {};
+        if (systemPrompt) config.systemInstruction = systemPrompt;
+        if (expectJson) config.responseMimeType = 'application/json';
+        if (tokenBudget) config.maxOutputTokens = tokenBudget;
+        if (!stripThinking && !isTest) {
+          const tc = buildThinkingConfig(model, retry);
+          if (tc) config.thinkingConfig = tc;
+        }
+
+        try {
+          const response = await ai.models.generateContent({
+            model,
+            contents: userPrompt,
+            config,
+          });
+
+          const text = (response.text ?? '').trim();
+          const finishReason = String(response.candidates?.[0]?.finishReason || 'STOP');
+
+          if (finishReason === 'MAX_TOKENS' && !isTest) {
+            if (retry < 2) {
+              tokenBudget = tokenBudget ? Math.min(16384, Math.round(tokenBudget * 1.8)) : undefined;
+              stripThinking = retry >= 1;
+              continue;
+            }
+            if (expectJson && !tryParseJsonOutput(text)) {
+              lastError = {
+                status: 502,
+                code: 'MAX_TOKENS',
+                message: `MAX_TOKENS: Model ${model} bị cắt chữ trước khi đóng JSON.`,
+              };
+              break;
+            }
+          }
+
+          if (!text) {
+            lastError = {
+              status: 502,
+              code: 'EMPTY_RESPONSE',
+              message: `AI trả về nội dung trống (finishReason: ${finishReason}).`,
+            };
+            break;
+          }
+
+          if (expectJson && !isTest && !tryParseJsonOutput(text)) {
+            if (retry < 2) {
+              tokenBudget = undefined;
+              stripThinking = true;
+              continue;
+            }
+            lastError = {
+              status: 502,
+              code: 'JSON_ERROR',
+              message: 'JSON_ERROR: Phản hồi AI chưa trọn vẹn định dạng JSON.',
+            };
+            break;
+          }
+
+          res.json({
+            text,
+            model,
+            finishReason,
+            provider: resolved.source === 'server' ? 'Gemini Server' : 'Gemini',
+          });
+          return;
+        } catch (err) {
+          const status = extractErrorStatus(err);
+          const rawMsg = err instanceof Error ? err.message : String(err);
+          const info = classifyGeminiError(status, rawMsg);
+
+          if (status === 400 && !stripThinking && /thinking|budget|level|unknown name/i.test(rawMsg)) {
+            stripThinking = true;
+            continue;
+          }
+
+          if (status === 404) {
+            deadModels.add(model);
+            lastError = info;
+            if (!triedDiscovery) {
+              triedDiscovery = true;
+              const extra = await discoverModels(ai, cacheKey);
+              for (const extraModel of extra) {
+                if (!candidates.includes(extraModel) && !deadModels.has(extraModel)) {
+                  candidates.push(extraModel);
+                }
+              }
+            }
+            break;
+          }
+
+          if (status === 503 || status === 502 || status === 504 || status === 500) {
+            modelCooldowns.set(model, Date.now() + 90_000);
+            lastError = info;
+            break;
+          }
+
+          // 429, 400 invalid key, 401, 403 -> propagate immediately
+          res.status(info.status).json({ error: info.message, code: info.code });
+          return;
+        }
+      }
+    }
+
+    const finalErr = lastError || {
+      status: 503,
+      code: 'ALL_MODELS_FAILED',
+      message: 'Tất cả model Gemini khả dụng đều gặp lỗi hoặc đang quá tải.',
+    };
+    res.status(finalErr.status).json({ error: finalErr.message, code: finalErr.code });
+  });
+
+  app.post('/api/gemini/stream', async (req: Request, res: Response) => {
+    const body = req.body || {};
+    const userPrompt = typeof body.userPrompt === 'string'
+      ? body.userPrompt
+      : (typeof body.prompt === 'string' ? body.prompt : '');
+    const systemPrompt = typeof body.systemPrompt === 'string' ? body.systemPrompt : '';
+    const requestedModel = typeof body.model === 'string' ? body.model.trim() : '';
+
+    if (!userPrompt.trim() || userPrompt.length > 120000 || systemPrompt.length > 60000) {
+      res.status(400).json({ error: 'Yêu cầu prompt không hợp lệ.', code: 'INVALID_INPUT' });
+      return;
+    }
+
+    const resolved = resolveApiKey(body.apiKey);
+    if (!resolved) {
+      res.status(503).json({ error: 'Chưa có GEMINI_API_KEY trên máy chủ.', code: 'NO_API_KEY' });
+      return;
+    }
+
+    const ai = createGeminiClient(resolved.apiKey);
+    const cacheKey = resolved.source === 'server' ? 'server' : `custom_${resolved.apiKey.slice(-6)}`;
+    const candidates = await getCandidateModels(ai, cacheKey, requestedModel);
+    const model = candidates[0] || DEFAULT_GEMINI_MODELS[0];
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+
+    try {
+      const config: Record<string, unknown> = {};
+      if (systemPrompt) config.systemInstruction = systemPrompt;
+      const tc = buildThinkingConfig(model, 0);
+      if (tc) config.thinkingConfig = tc;
+
+      const stream = await ai.models.generateContentStream({
+        model,
+        contents: userPrompt,
+        config,
+      });
+
+      for await (const chunk of stream) {
+        const text = chunk.text ?? '';
+        if (text) {
+          res.write(`data: ${JSON.stringify({ text, model })}\n\n`);
+        }
+      }
+      res.write(`data: ${JSON.stringify({ done: true, model })}\n\n`);
+      res.end();
+    } catch (err) {
+      const status = extractErrorStatus(err);
+      const info = classifyGeminiError(status, err instanceof Error ? err.message : String(err));
+      res.write(`data: ${JSON.stringify({ error: info.message, code: info.code, status: info.status })}\n\n`);
+      res.end();
+    }
+  });
+
+  if (!IS_PROD) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      const indexPath = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        res.status(404).send('Not Found');
+      }
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

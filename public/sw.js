@@ -1,5 +1,12 @@
-const CACHE_NAME = 'nshn-pwa-v4';
-const PRECACHE_URLS = ['./', './index.html', './manifest.json', './icon-512.png?v=2'];
+const CACHE_NAME = 'nshn-pwa-v6';
+const PRECACHE_URLS = [
+  './',
+  './index.html',
+  './api-client.js?v=6',
+  './manifest.json?v=5',
+  './icon-192.png?v=5',
+  './icon-512.png?v=5'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -20,8 +27,17 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
+  if (new URL(req.url).pathname.startsWith('/api/')) return;
+
+  const isNavigationOrCore =
+    req.mode === 'navigate' ||
+    req.url.includes('api-client.js') ||
+    req.url.includes('manifest.json') ||
+    req.url.includes('icon-192.png') ||
+    req.url.includes('icon-512.png');
+
   event.respondWith(
-    fetch(req)
+    fetch(isNavigationOrCore ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
         if (res && res.status === 200) {
           const clone = res.clone();
