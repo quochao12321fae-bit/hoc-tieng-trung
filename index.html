@@ -868,11 +868,11 @@
 
       <!-- Audio & Mic Buttons -->
       <div class="grid grid-cols-3 gap-2">
-        <button onclick="speakZh(currentInspectWord.zh, appState.settings.audio.slowRate || 0.7)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+        <button onclick="speakZh(currentInspectWord.zh, appState.settings.audio.slowRate || 0.7, '', { context: 'inspect' })" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
           <span><span id="wi-slow-lbl">0.7</span>×</span>
         </button>
-        <button onclick="speakZh(currentInspectWord.zh, appState.settings.audio.rate || 1.0)" class="btn-primary py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+        <button onclick="speakZh(currentInspectWord.zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' })" class="btn-primary py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <span><span id="wi-norm-lbl">1.0</span>×</span>
         </button>
@@ -1150,20 +1150,40 @@
         </div>
       </div>
 
-      <!-- TAB 3: NATIVE DEVICE AUDIO & MIC -->
+      <!-- TAB 3: SMART DUAL-PATH AUDIO, INDEXEDDB CACHE & MIC -->
       <div id="st-panel-audio" class="hidden space-y-3.5">
         <div class="accent-soft p-3 text-xs space-y-1">
           <div class="font-bold section-heading" style="color: var(--accent);">
-            <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-            <span>Giọng đọc bản xứ trên thiết bị &amp; Luyện mic (zh-CN)</span>
+            <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span>Phát âm tách luồng thông minh (zh-CN) &amp; Lưu Offline</span>
           </div>
-          <p class="opacity-80">Sử dụng trực tiếp giọng đọc tích hợp trên trình duyệt &amp; hệ điều hành, ưu tiên tiếng Phổ thông Đại lục (<code>zh-CN</code>) với hai mức tốc độ chuẩn <b>0.7×</b> và <b>1.0×</b>.</p>
+          <p class="opacity-80">Từ ngắn (≤ 4 chữ Hán) &amp; Sổ tay phát tức thì không gọi API. Hội thoại dài (&gt; 4 chữ Hán) dùng giọng AI phân vai Nam/Nữ, lưu trực tiếp vào <b>IndexedDB</b> để nghe lại <b>0.7× / 1.0×</b> không tốn quota.</p>
+        </div>
+
+        <div class="subtle p-3.5 space-y-2.5 text-xs">
+          <label class="flex items-start justify-between gap-3 cursor-pointer">
+            <div class="min-w-0">
+              <div class="font-bold">Dùng API tạo giọng AI cho hội thoại dài (&gt; 4 chữ Hán)</div>
+              <div class="text-[11px] opacity-70 mt-0.5">Tự động phân vai giọng Nam/Nữ, ngữ điệu theo nhân vật và tự chuyển êm về giọng máy khi offline hoặc chưa có Key.</div>
+            </div>
+            <input id="a-api-tts" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
+          </label>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
+            <div class="min-w-0">
+              <div class="text-[11px] font-semibold">Bộ nhớ âm thanh Offline (IndexedDB)</div>
+              <div id="a-cache-stats" class="text-[11px] opacity-75 mt-0.5">Đã lưu offline: 0 đoạn hội thoại (0 B)</div>
+            </div>
+            <button onclick="clearAudioCacheUi()" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 inline-flex items-center gap-1.5 hover:text-rose-600">
+              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              <span>Xóa bộ nhớ âm thanh</span>
+            </button>
+          </div>
         </div>
 
         <div class="subtle p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="font-bold text-xs">1. Chọn giọng đọc tiếng Trung bản xứ (ưu tiên zh-CN)</div>
+              <div class="font-bold text-xs">1. Giọng thiết bị cho từ ngắn &amp; dự phòng (zh-CN)</div>
               <div id="a-voice-status" class="text-[11px] opacity-70 mt-0.5">Đang quét giọng trên thiết bị...</div>
             </div>
             <button onclick="loadVoices(true)" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 inline-flex items-center gap-1.5">
@@ -1180,7 +1200,7 @@
         </div>
 
         <div class="subtle p-3.5 space-y-3">
-          <div class="font-bold text-xs">2. Tinh chỉnh phát âm &amp; sắc thái nhân vật</div>
+          <div class="font-bold text-xs">2. Tốc độ phát (playbackRate) &amp; sắc thái nhân vật</div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <div class="flex justify-between text-[11px] opacity-80"><span>Tốc độ thường</span><span id="v-a-rate">1.0x</span></div>
@@ -1191,13 +1211,13 @@
               <input id="r-a-slow" type="range" min="0.5" max="0.85" step="0.05" value="0.7" oninput="saveAudioConfig()" class="w-full accent-[var(--accent)]" />
             </div>
             <div>
-              <div class="flex justify-between text-[11px] opacity-80"><span>Cao độ (Pitch)</span><span id="v-a-pitch">1.0</span></div>
+              <div class="flex justify-between text-[11px] opacity-80"><span>Cao độ máy</span><span id="v-a-pitch">1.0</span></div>
               <input id="r-a-pitch" type="range" min="0.7" max="1.3" step="0.05" value="1.0" oninput="saveAudioConfig()" class="w-full accent-[var(--accent)]" />
             </div>
           </div>
           <div class="space-y-2 pt-2 border-t border-black/10 text-xs">
             <label class="flex items-center justify-between gap-2 cursor-pointer">
-              <span>Phân biệt nhẹ cao độ theo vai nhân vật (Nam trầm / Nữ sáng / Trưởng bối chậm)</span>
+              <span>Phân biệt cao độ theo vai nhân vật khi đọc dự phòng trên máy</span>
               <input id="a-role-pitch" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0" />
             </label>
             <label class="flex items-center justify-between gap-2 cursor-pointer">
@@ -1208,19 +1228,26 @@
         </div>
 
         <div class="subtle p-3.5 space-y-2.5" translate="no">
-          <div class="font-bold text-xs">3. Nghe thử trực tiếp</div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="font-bold text-xs">3. Nghe thử trực tiếp</div>
+            <span id="a-playback-status" class="text-[11px] opacity-70 truncate max-w-[60%]"></span>
+          </div>
           <div class="card p-3 space-y-1">
             <div class="zh-font text-base font-semibold" style="color: var(--zh-color);">你好，很高兴认识你！今天的方案我们再确认一下。</div>
             <div class="text-[11px] opacity-75">Nǐ hǎo, hěn gāoxìng rènshi nǐ! Jīntiān de fāng'àn wǒmen zài quèrèn yīxià.</div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button onclick="speakZh('你好，很高兴认识你！今天的方案我们再确认一下。', appState.settings.audio.rate)" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+            <button onclick="speakZh('你好，很高兴认识你！今天的方案我们再确认一下。', appState.settings.audio.rate, 'Cô Lâm · nữ', { context: 'dialogue', tone: 'thân thiện' })" class="btn-primary px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
               <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-              <span>Nghe thường (1.0×)</span>
+              <span>Nghe thử 1.0×</span>
             </button>
-            <button onclick="speakZh('你好，很高兴认识你！今天的方案我们再确认一下。', appState.settings.audio.slowRate)" class="btn-outline px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
+            <button onclick="speakZh('你好，很高兴认识你！今天的方案我们再确认一下。', appState.settings.audio.slowRate, 'Cô Lâm · nữ', { context: 'dialogue', tone: 'thân thiện' })" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
               <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-              <span>Nghe chậm (0.7×)</span>
+              <span>Nghe chậm 0.7×</span>
+            </button>
+            <button onclick="speakZh('你好', appState.settings.audio.rate, '', { context: 'vocab' })" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5" title="Phát tức thì không gọi API">
+              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
+              <span>Thử từ ngắn '你好'</span>
             </button>
           </div>
         </div>
@@ -1521,6 +1548,7 @@
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
 <script src="./api-client.js?v=6"></script>
+<script src="./audio-engine.js?v=8"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -1781,7 +1809,8 @@ function defaultState() {
         slowRate: 0.7,
         pitch: 1.0,
         rolePitch: true,
-        autoRead: false
+        autoRead: false,
+        useApiForLongDialogue: true
       },
       api: {
         rotationMode: 'round_robin',
@@ -2240,6 +2269,7 @@ function cancelActiveRequestsOnNavigate(scopes = ['story', 'sandbox', 'assistant
   scopes.forEach((sc) => {
     if (busyState[sc]?.active) cancelScopeRun(sc, true);
   });
+  window.NshnAudioEngine?.stopAll();
 }
 
 function autoGrowTextarea(el) {
@@ -2315,8 +2345,65 @@ if ('speechSynthesis' in window) {
   window.speechSynthesis.onvoiceschanged = () => loadVoices(false);
 }
 
-function speakZh(text, customRate = null, roleHint = '') {
-  if (!text || !('speechSynthesis' in window)) {
+function renderAudioCacheStats(stats) {
+  const el = document.getElementById('a-cache-stats');
+  if (!el) return;
+  const count = Number(stats?.count) || 0;
+  const bytes = Number(stats?.totalBytes) || 0;
+  const fmt = window.NshnAudioEngine?.formatBytes ? window.NshnAudioEngine.formatBytes(bytes) : `${Math.round(bytes / 1024)} KB`;
+  el.textContent = `Đã lưu offline: ${count} đoạn hội thoại (${fmt})`;
+}
+
+async function refreshAudioCacheStats() {
+  if (!window.NshnAudioEngine) return;
+  const stats = await window.NshnAudioEngine.getCacheStats();
+  renderAudioCacheStats(stats);
+}
+
+async function clearAudioCacheUi() {
+  if (!window.NshnAudioEngine) return;
+  window.NshnAudioEngine.stopAll();
+  const ok = await window.NshnAudioEngine.clearAudioCache();
+  await refreshAudioCacheStats();
+  showToast(ok ? 'Đã xóa toàn bộ bộ nhớ âm thanh offline.' : 'Không thể xóa bộ nhớ âm thanh.');
+}
+
+if (window.NshnAudioEngine) {
+  window.NshnAudioEngine.setCallbacks({
+    onStatusChange: (st) => {
+      const el = document.getElementById('a-playback-status');
+      if (el && st?.label) el.textContent = st.label;
+    },
+    onCacheChange: (stats) => renderAudioCacheStats(stats)
+  });
+}
+
+function speakZh(text, customRate = null, roleHint = '', options = {}) {
+  if (!text) return;
+  if (!availableZhVoices.length) loadVoices(false);
+
+  if (window.NshnAudioEngine) {
+    const opts = (options && typeof options === 'object') ? options : {};
+    const apiCfg = typeof ensureProviderConfig === 'function' ? ensureProviderConfig() : null;
+    window.NshnAudioEngine.speak({
+      text,
+      rate: customRate != null ? Number(customRate) : Number(appState.settings.audio.rate || 1.0),
+      roleHint: String(roleHint || ''),
+      toneHint: String(opts.tone || ''),
+      context: String(opts.context || 'auto'),
+      audioSettings: appState.settings.audio,
+      availableVoices: availableZhVoices,
+      apiConfig: apiCfg,
+      legacyApi: appState.settings.api
+    }).then((res) => {
+      if (res && res.ok === false && res.error) {
+        showToast(res.error);
+      }
+    }).catch(() => {});
+    return;
+  }
+
+  if (!('speechSynthesis' in window)) {
     showToast('Trình duyệt không hỗ trợ phát âm Web Speech.');
     return;
   }
@@ -2326,22 +2413,8 @@ function speakZh(text, customRate = null, roleHint = '') {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(clean);
     u.lang = 'zh-CN';
-    const audio = appState.settings.audio;
-    let rate = customRate != null ? Number(customRate) : Number(audio.rate || 1.0);
-    let pitch = Number(audio.pitch || 1.0);
-
-    if (audio.rolePitch && roleHint) {
-      const h = roleHint.toLowerCase();
-      if (/nữ|cô|chị|sư tỷ|muội|tiểu thư|bà|mẹ/.test(h)) pitch = Math.min(1.25, pitch + 0.12);
-      else if (/nam|anh|sếp|tổng|sư huynh|lão|ông/.test(h)) pitch = Math.max(0.78, pitch - 0.1);
-      if (/trưởng bối|lão|sư phụ|bà/.test(h)) rate = Math.max(0.65, rate - 0.1);
-    }
-
-    u.rate = Math.max(0.5, Math.min(1.5, rate));
-    u.pitch = Math.max(0.65, Math.min(1.35, pitch));
-
-    if (!availableZhVoices.length) loadVoices(false);
-    const chosen = availableZhVoices.find((v) => v.voiceURI === audio.voiceURI) || availableZhVoices[0];
+    u.rate = Math.max(0.5, Math.min(1.5, customRate != null ? Number(customRate) : Number(appState.settings.audio.rate || 1.0)));
+    const chosen = availableZhVoices.find((v) => v.voiceURI === appState.settings.audio.voiceURI) || availableZhVoices[0];
     if (chosen) u.voice = chosen;
     window.speechSynthesis.speak(u);
   } catch (e) {
@@ -3307,7 +3380,7 @@ async function inspectWord(zh, py, vi) {
     vi: vi || cached?.vi || ''
   };
 
-  speakZh(zh, appState.settings.audio.rate || 1.0);
+  speakZh(zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' });
 
   document.getElementById('wi-zh').textContent = zh;
   document.getElementById('wi-py').textContent = currentInspectWord.py || 'Đang tra Pinyin...';
@@ -3672,14 +3745,15 @@ function renderStoryFeed() {
       if (b.type === 'dialogue') {
         const plainZh = (b.zhRaw || b.zh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1');
         const safePlainZh = plainZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const safeRole = (b.speakerRole || b.speaker || '').replace(/'/g, "\\'");
+        const safeRole = [b.speaker, b.speakerRole].filter(Boolean).join(' · ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeTone = String(b.tone || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
           <div class="subtle p-3.5 space-y-2 ${blindCls}" onclick="if(this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
             <div class="flex items-center justify-between gap-2">
               <div class="text-xs font-bold section-heading min-w-0" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(b.speaker || 'Nhân vật')}${b.tone ? ` <span class="font-normal opacity-75">(${esc(b.tone)})</span>` : ''}</span></div>
               <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                <button onclick="speakZh('${safePlainZh}', appState.settings.audio.slowRate || 0.7, '${safeRole}')" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 14)}<span>0.7×</span></button>
-                <button onclick="speakZh('${safePlainZh}', appState.settings.audio.rate || 1.0, '${safeRole}')" class="icon-btn icon-btn-accent" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 15)}</button>
+                <button onclick="speakZh('${safePlainZh}', appState.settings.audio.slowRate || 0.7, '${safeRole}', { context: 'dialogue', tone: '${safeTone}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 14)}<span>0.7×</span></button>
+                <button onclick="speakZh('${safePlainZh}', appState.settings.audio.rate || 1.0, '${safeRole}', { context: 'dialogue', tone: '${safeTone}' })" class="icon-btn icon-btn-accent" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 15)}</button>
                 <button onclick="runPronunciationTest('${safePlainZh}', 'dlg-mic-${idx}-${bIdx}', this)" class="icon-btn" title="Luyện nói zh-CN chấm điểm" aria-label="Bật mic nói zh-CN">${ico('mic', 15)}</button>
                 <button onclick="copyZhText('${safePlainZh}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
               </div>
@@ -4190,7 +4264,7 @@ async function generateChapter(userAction = '', isFirst = false) {
       const firstDlg = blocks.find((b) => b.type === 'dialogue');
       if (firstDlg) {
         const plain = (firstDlg.zhRaw || firstDlg.zh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1');
-        speakZh(plain, appState.settings.audio.rate, firstDlg.speakerRole || firstDlg.speaker);
+        speakZh(plain, appState.settings.audio.rate, [firstDlg.speaker, firstDlg.speakerRole].filter(Boolean).join(' · '), { context: 'dialogue', tone: firstDlg.tone || '' });
       }
     }
   } catch (e) {
@@ -4330,7 +4404,7 @@ function renderNotebook() {
             <div class="text-[11px] opacity-75">${esc(v.py)} — ${esc(v.vi)}</div>
           </div>
           <div class="flex items-center gap-0.5 shrink-0">
-            <button onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe phát âm" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
+            <button onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="icon-btn-sm" title="Nghe phát âm" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
             <button onclick="copyZhText('${esc(safeZh)}')" class="icon-btn-sm" title="Sao chép chữ Hán" aria-label="Sao chép">${ico('copy', 13)}</button>
             <button onclick="removeVocab(${i})" class="icon-btn-sm icon-btn-danger" title="Xóa khỏi Sổ Tay" aria-label="Xóa từ">${ico('x', 14)}</button>
           </div>
@@ -4485,11 +4559,11 @@ function renderDrillCard() {
   const body = document.getElementById('drill-body');
   const item = drillState.deck[drillState.idx % drillState.deck.length];
   if (!body || !item) return;
-  speakZh(item.zh, appState.settings.audio.rate);
+  speakZh(item.zh, appState.settings.audio.rate, '', { context: 'vocab' });
   body.innerHTML = `
     <div class="text-xs opacity-70">Điểm phản xạ: <b>${drillState.score}</b></div>
     <div class="zh-font text-5xl font-bold py-4" style="color:var(--zh-color);">${esc(item.zh)}</div>
-    <button onclick="speakZh('${esc(item.zh)}', appState.settings.audio.rate)" class="btn-outline px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">${ico('volume', 14)}<span>Nghe lại</span></button>
+    <button onclick="speakZh('${esc(item.zh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="btn-outline px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">${ico('volume', 14)}<span>Nghe lại</span></button>
     ${drillState.revealed ? `
       <div class="subtle p-3 space-y-1">
         <div class="font-bold text-sm" style="color:var(--accent);">${esc(item.py)}</div>
@@ -4566,8 +4640,8 @@ function renderAssistantFeed() {
         ${m.role === 'assistant' && (hasZhAudio || hasTip) ? `
           <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-black/10">
             ${hasZhAudio ? `
-              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.slowRate || 0.7)" class="icon-btn-pill" title="Nghe chậm 0.7×">${ico('volumeSlow', 13)}<span>0.7×</span></button>
-              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0)" class="icon-btn-pill icon-btn-accent" title="Nghe thường 1.0×">${ico('volume', 13)}<span>1.0×</span></button>
+              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.slowRate || 0.7, 'Trợ lý nữ', { context: 'assistant' })" class="icon-btn-pill" title="Nghe chậm 0.7×">${ico('volumeSlow', 13)}<span>0.7×</span></button>
+              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0, 'Trợ lý nữ', { context: 'assistant' })" class="icon-btn-pill icon-btn-accent" title="Nghe thường 1.0×">${ico('volume', 13)}<span>1.0×</span></button>
               <button type="button" onclick="copyZhText('${esc(safeZh)}')" class="icon-btn-sm" title="Sao chép tiếng Trung">${ico('copy', 13)}</button>
             ` : ''}
             ${hasTip ? `
@@ -5026,6 +5100,7 @@ function openStudioModal(tab = 'typo') {
   syncStudioInputs();
   renderApiHub();
   loadVoices(false);
+  refreshAudioCacheStats();
   const micEl = document.getElementById('a-mic-support');
   if (micEl) {
     micEl.innerHTML = getSpeechRecCtor()
@@ -5051,6 +5126,7 @@ function switchStudioTab(tab) {
       b.classList.add('opacity-65');
     }
   });
+  if (tab === 'audio') refreshAudioCacheStats();
 }
 
 function selectDeviceProfile(dev) {
@@ -5111,6 +5187,8 @@ function saveAudioConfig() {
   a.pitch = parseFloat(document.getElementById('r-a-pitch')?.value) || 1.0;
   a.rolePitch = !!document.getElementById('a-role-pitch')?.checked;
   a.autoRead = !!document.getElementById('a-auto-read')?.checked;
+  const apiTtsEl = document.getElementById('a-api-tts');
+  if (apiTtsEl) a.useApiForLongDialogue = !!apiTtsEl.checked;
   document.getElementById('v-a-rate').textContent = a.rate.toFixed(2) + 'x';
   document.getElementById('v-a-slow').textContent = a.slowRate.toFixed(2) + 'x';
   document.getElementById('v-a-pitch').textContent = a.pitch.toFixed(2);
@@ -5248,6 +5326,8 @@ function syncStudioInputs() {
   document.getElementById('v-a-pitch').textContent = Number(a.pitch).toFixed(2);
   document.getElementById('a-role-pitch').checked = !!a.rolePitch;
   document.getElementById('a-auto-read').checked = !!a.autoRead;
+  const apiTtsEl = document.getElementById('a-api-tts');
+  if (apiTtsEl) apiTtsEl.checked = a.useApiForLongDialogue !== false;
 
   renderStudioLearningControls();
   updateTypoLivePreview();
@@ -5355,8 +5435,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v7';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=6', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v8';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=6', './audio-engine.js?v=8', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -5369,7 +5449,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
   if (new URL(req.url).pathname.startsWith('/api/')) return;
-  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
+  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
   e.respondWith(fetch(isCore ? new Request(req, { cache: 'no-cache' }) : req).then((r) => {
     if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cl)).catch(() => {}); }
     return r;
@@ -5467,7 +5547,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=7')
+    navigator.serviceWorker.register('./sw.js?v=8')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

@@ -20,6 +20,7 @@
 │       └── deploy.yml          # Tự động build Vite (dist/) & deploy GitHub Pages
 ├── public/
 │   ├── api-client.js           # Module điều phối đa API (Gemini, OpenRouter, Groq)
+│   ├── audio-engine.js         # Bộ phát âm tách luồng (zh-CN tức thì + AI TTS + IndexedDB cache)
 │   ├── icon-192.png            # Biểu tượng 人生汉语 (192x192)
 │   ├── icon-512.png            # Biểu tượng 人生汉语 (512x512)
 │   ├── manifest.json           # Web App Manifest (PWA)

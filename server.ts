@@ -23,6 +23,22 @@ const deadModels = new Set<string>();
 const modelCooldowns = new Map<string, number>();
 const discoveredCache = new Map<string, { models: string[]; ts: number }>();
 
+const DEFAULT_TTS_MODELS = [
+  'gemini-3.8-flash-lite-tts',
+  'gemini-2.5-flash-preview-tts',
+];
+
+const ALLOWED_TTS_VOICES = new Set([
+  'Kore',
+  'Zephyr',
+  'Puck',
+  'Charon',
+  'Fenrir',
+  'Aoede',
+  'Leda',
+  'Orus',
+]);
+
 function createGeminiClient(apiKey: string): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
@@ -32,6 +48,69 @@ function createGeminiClient(apiKey: string): GoogleGenAI {
       },
     },
   });
+}
+
+// Dedicated v1beta client for Gemini TTS (speechMetadata & speechConfig require v1beta)
+const serverTtsKey = (process.env.GEMINI_API_KEY || '').trim();
+const serverTtsAi = serverTtsKey
+  ? new GoogleGenAI({
+      apiKey: serverTtsKey,
+      apiVersion: 'v1beta',
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
+      },
+    })
+  : null;
+
+function getGeminiTtsClient(apiKey: string, source: 'server' | 'custom'): GoogleGenAI {
+  if (source === 'server' && serverTtsAi) return serverTtsAi;
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function ensureWavBuffer(rawBuf: Buffer, mimeType = ''): Buffer {
+  // Gemini 3.8 unary TTS already returns a complete RIFF WAV file; only wrap raw PCM (L16)
+  if (
+    rawBuf.length >= 12 &&
+    rawBuf.toString('ascii', 0, 4) === 'RIFF' &&
+    rawBuf.toString('ascii', 8, 12) === 'WAVE'
+  ) {
+    return rawBuf;
+  }
+  const lowerMime = mimeType.toLowerCase();
+  if (lowerMime.includes('mpeg') || lowerMime.includes('mp3') || lowerMime.includes('ogg') || lowerMime.includes('webm')) {
+    return rawBuf;
+  }
+  const rateMatch = lowerMime.match(/rate=(\d{4,6})/);
+  const sampleRate = rateMatch ? Number(rateMatch[1]) : 24000;
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+  const blockAlign = numChannels * (bitsPerSample / 8);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + rawBuf.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(numChannels, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(byteRate, 28);
+  header.writeUInt16LE(blockAlign, 32);
+  header.writeUInt16LE(bitsPerSample, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(rawBuf.length, 40);
+  return Buffer.concat([header, rawBuf]);
 }
 
 function resolveApiKey(requestKey: unknown): { apiKey: string; source: 'server' | 'custom' } | null {
@@ -444,6 +523,92 @@ async function startServer() {
       res.write(`data: ${JSON.stringify({ error: info.message, code: info.code, status: info.status })}\n\n`);
       res.end();
     }
+  });
+
+  app.post('/api/gemini/tts', async (req: Request, res: Response) => {
+    const body = req.body || {};
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const rawVoice = typeof body.voiceName === 'string' ? body.voiceName.trim() : 'Kore';
+    const voiceName = ALLOWED_TTS_VOICES.has(rawVoice) ? rawVoice : 'Kore';
+    const style = typeof body.style === 'string' ? body.style.trim().slice(0, 240) : '';
+
+    if (!text || text.length > 1200) {
+      res.status(400).json({ error: 'Nội dung phát âm không hợp lệ hoặc vượt quá 1200 ký tự.', code: 'INVALID_INPUT' });
+      return;
+    }
+
+    const resolved = resolveApiKey(body.apiKey);
+    if (!resolved) {
+      res.status(503).json({
+        error: 'Chưa có GEMINI_API_KEY cho giọng đọc AI.',
+        code: 'NO_API_KEY',
+      });
+      return;
+    }
+
+    const ttsClient = getGeminiTtsClient(resolved.apiKey, resolved.source);
+    let lastErr: { status: number; code: string; message: string } | null = null;
+
+    for (const model of DEFAULT_TTS_MODELS) {
+      const isGemini38 = model.startsWith('gemini-3.8');
+      const parts = isGemini38
+        ? [{ text, ...(style ? { speechMetadata: { style } } : {}) }]
+        : [{ text: style ? `[Speaking style: ${style}]\n${text}` : text }];
+
+      try {
+        const response = await ttsClient.models.generateContent({
+          model,
+          contents: [{ role: 'user', parts }],
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName },
+              },
+            },
+          },
+        });
+
+        const audioPart = response.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data);
+        const rawBase64 = audioPart?.inlineData?.data;
+        const rawMime = audioPart?.inlineData?.mimeType || 'audio/wav';
+
+        if (!rawBase64) {
+          lastErr = {
+            status: 502,
+            code: 'EMPTY_AUDIO',
+            message: `Model ${model} không trả về dữ liệu âm thanh.`,
+          };
+          continue;
+        }
+
+        const rawBuf = Buffer.from(rawBase64, 'base64');
+        const playableBuf = ensureWavBuffer(rawBuf, rawMime);
+        res.json({
+          audioBase64: playableBuf.toString('base64'),
+          mimeType: 'audio/wav',
+          model,
+          voiceName,
+        });
+        return;
+      } catch (err) {
+        const status = extractErrorStatus(err);
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        lastErr = classifyGeminiError(status, rawMsg);
+        if (status === 404 || status === 400) {
+          continue;
+        }
+        res.status(lastErr.status).json({ error: lastErr.message, code: lastErr.code });
+        return;
+      }
+    }
+
+    const finalErr = lastErr || {
+      status: 503,
+      code: 'TTS_FAILED',
+      message: 'Không thể tạo giọng đọc AI lúc này.',
+    };
+    res.status(finalErr.status).json({ error: finalErr.message, code: finalErr.code });
   });
 
   if (!IS_PROD) {
