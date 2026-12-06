@@ -32,6 +32,7 @@
   let currentFetchController = null;
   let currentPlaybackToken = 0;
   let speechChunkTimer = null;
+  let currentUtterance = null;
   let onStatusChangeCb = null;
   let onCacheChangeCb = null;
 
@@ -62,7 +63,9 @@
 
   function stripRubyMarkup(raw) {
     return String(raw || '')
-      .replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1')
+      .replace(/\{\{([^|{}]+)(?:\|[^{}]*)?\}\}/g, '$1')
+      .replace(/\{\{|\}\}/g, '')
+      .replace(/([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])\s+(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g, '$1')
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -81,6 +84,10 @@
       return { useApi: false, reason: 'vocab_instant' };
     }
     const hanziCount = countHanzi(cleanText);
+    // Suggestion speaker buttons share the exact AI monologue spec as dialogue cards for any complete Chinese sentence
+    if (ctx === 'suggestion' && hanziCount >= 2) {
+      return { useApi: true, reason: 'suggestion_dialogue', hanziCount };
+    }
     if (hanziCount <= SHORT_HANZI_LIMIT) {
       return { useApi: false, reason: 'short_phrase' };
     }
@@ -153,7 +160,7 @@
   }
 
   function buildCacheKey(cleanText, voiceName, roleBucket) {
-    return `v1|${cleanText}|${voiceName}|${roleBucket}`;
+    return `v2|${cleanText}|${voiceName}|${roleBucket}`;
   }
 
   /* ==================== INDEXEDDB AUDIO CACHE ==================== */
@@ -365,7 +372,15 @@
     const endpoint = String(
       apiConfig?.providers?.gemini?.endpoint || 'https://generativelanguage.googleapis.com/v1beta/models'
     ).trim().replace(/\/+$/, '');
-    return { apiKey: keys[0] || '', endpoint };
+    return { apiKey: keys[0] || '', apiKeys: keys, endpoint };
+  }
+
+  function readApiClientRuntime() {
+    const apiClient = global.NshnApiClient;
+    if (!apiClient) return { serverChecked: false, serverBackendAvailable: false, serverGeminiReady: false };
+    if (typeof apiClient.getRuntimeInfo === 'function') return apiClient.getRuntimeInfo();
+    if (apiClient.runtime) return apiClient.runtime;
+    return { serverChecked: false, serverBackendAvailable: false, serverGeminiReady: false };
   }
 
   async function fetchWithTimeout(url, options, timeoutMs, externalSignal) {
@@ -479,39 +494,55 @@
 
   async function synthesizeAiSpeech({ text, voiceName, styleDesc, apiConfig, legacyApi, signal }) {
     const apiClient = global.NshnApiClient;
-    let serverReady = false;
-    let serverBackendAvailable = false;
-    if (apiClient && typeof apiClient.getRuntimeInfo === 'function') {
-      const info = apiClient.getRuntimeInfo();
-      if (!info.serverChecked && typeof apiClient.probeServerBackend === 'function') {
-        await apiClient.probeServerBackend(false);
+    let info = readApiClientRuntime();
+    if (apiClient && !info.serverChecked && typeof apiClient.probeServerBackend === 'function') {
+      await apiClient.probeServerBackend(false);
+      info = readApiClientRuntime();
+    }
+    const serverBackendAvailable = !!info.serverBackendAvailable;
+    const serverReady = !!info.serverGeminiReady;
+
+    const { apiKeys, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
+    let lastErr = null;
+
+    if (serverBackendAvailable && (serverReady || apiKeys.length > 0)) {
+      const candidates = apiKeys.length > 0 ? [...apiKeys, ...(serverReady ? [''] : [])] : [''];
+      for (const candidateKey of candidates) {
+        if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        try {
+          return await synthesizeViaServerRoute({
+            text,
+            voiceName,
+            styleDesc,
+            apiKey: candidateKey,
+            signal
+          });
+        } catch (err) {
+          if (err?.name === 'AbortError') throw err;
+          lastErr = err;
+        }
       }
-      const latest = apiClient.getRuntimeInfo();
-      serverBackendAvailable = !!latest.serverBackendAvailable;
-      serverReady = !!latest.serverGeminiReady;
+      if (lastErr) throw lastErr;
     }
 
-    const { apiKey, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
-
-    if (serverBackendAvailable && (serverReady || apiKey)) {
-      return await synthesizeViaServerRoute({
-        text,
-        voiceName,
-        styleDesc,
-        apiKey,
-        signal
-      });
-    }
-
-    if (apiKey) {
-      return await synthesizeViaDirectGemini({
-        text,
-        voiceName,
-        styleDesc,
-        apiKey,
-        endpoint,
-        signal
-      });
+    if (apiKeys.length > 0) {
+      for (const candidateKey of apiKeys) {
+        if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        try {
+          return await synthesizeViaDirectGemini({
+            text,
+            voiceName,
+            styleDesc,
+            apiKey: candidateKey,
+            endpoint,
+            signal
+          });
+        } catch (err) {
+          if (err?.name === 'AbortError') throw err;
+          lastErr = err;
+        }
+      }
+      if (lastErr) throw lastErr;
     }
 
     throw new Error('NO_API_KEY');
@@ -540,6 +571,7 @@
       try { URL.revokeObjectURL(currentObjectUrl); } catch (_) {}
       currentObjectUrl = null;
     }
+    currentUtterance = null;
     if ('speechSynthesis' in global) {
       try { global.speechSynthesis.cancel(); } catch (_) {}
     }
@@ -622,7 +654,9 @@
     pitch = Math.max(0.65, Math.min(1.35, pitch));
     const voices = Array.isArray(availableVoices) ? availableVoices : [];
     const chosen = voices.find((v) => v.voiceURI === audioSettings?.voiceURI) || voices[0] || null;
-    const segments = chunkLong ? splitByChinesePunctuation(cleanText) : [cleanText];
+    // Speak the full sentence in a single utterance (only chunk very long passages > 140 chars)
+    // so iOS Safari / mobile browsers never drop trailing clauses after onend.
+    const segments = (chunkLong && cleanText.length > 140) ? splitByChinesePunctuation(cleanText) : [cleanText];
 
     const speakSegment = (idx) => {
       if (token !== currentPlaybackToken || idx >= segments.length) return;
@@ -631,12 +665,17 @@
       u.rate = adjustedRate;
       u.pitch = pitch;
       if (chosen) u.voice = chosen;
-      if (idx + 1 < segments.length) {
-        u.onend = () => {
-          if (token !== currentPlaybackToken) return;
-          speechChunkTimer = setTimeout(() => speakSegment(idx + 1), 110);
-        };
-      }
+      currentUtterance = u;
+      u.onend = () => {
+        if (currentUtterance === u) currentUtterance = null;
+        if (token !== currentPlaybackToken) return;
+        if (idx + 1 < segments.length) {
+          speechChunkTimer = setTimeout(() => speakSegment(idx + 1), 90);
+        }
+      };
+      u.onerror = () => {
+        if (currentUtterance === u) currentUtterance = null;
+      };
       global.speechSynthesis.speak(u);
     };
 
@@ -683,10 +722,10 @@
     const cacheKey = buildCacheKey(cleanText, persona.voiceName, persona.roleBucket);
 
     // 2A. Instant offline replay from IndexedDB (`audio_cache`) with live playbackRate (0.7x / 1.0x)
-    const cached = await getCachedAudio(cacheKey);
+    const cached = params.forceRefresh ? null : await getCachedAudio(cacheKey);
     if (token !== currentPlaybackToken) return { route: 'cancelled' };
 
-    if (cached && cached.blob) {
+    if (cached && cached.blob && cached.blob.size >= 1200 && cached.text === cleanText) {
       emitStatus({
         state: 'playing',
         route: 'indexeddb_cache',
@@ -780,6 +819,105 @@
     }
   }
 
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || '');
+        const idx = res.indexOf(',');
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = () => reject(reader.error || new Error('Không đọc được dữ liệu ghi âm.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function hasGeminiAudioCapability(apiConfig, legacyApi) {
+    const { apiKey } = getStoredGeminiCredentials(apiConfig, legacyApi);
+    if (apiKey) return true;
+    const info = readApiClientRuntime();
+    if (info.serverBackendAvailable && info.serverGeminiReady) return true;
+    return false;
+  }
+
+  async function transcribeAudioBlob({ blob, apiConfig, legacyApi, signal } = {}) {
+    if (!blob || !(blob instanceof Blob) || blob.size < 200) {
+      throw new Error('Đoạn ghi âm quá ngắn, chưa nghe rõ giọng nói.');
+    }
+    const audioBase64 = await blobToBase64(blob);
+    const mimeType = String(blob.type || 'audio/webm').split(';')[0].trim() || 'audio/webm';
+
+    const apiClient = global.NshnApiClient;
+    let info = readApiClientRuntime();
+    if (apiClient && !info.serverChecked && typeof apiClient.probeServerBackend === 'function') {
+      await apiClient.probeServerBackend(false);
+      info = readApiClientRuntime();
+    }
+    const serverBackendAvailable = !!info.serverBackendAvailable;
+    const serverReady = !!info.serverGeminiReady;
+
+    const { apiKey, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
+
+    if (serverBackendAvailable && (serverReady || apiKey)) {
+      const res = await fetchWithTimeout(
+        './api/gemini/transcribe',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audioBase64, mimeType, apiKey: apiKey || '' })
+        },
+        25000,
+        signal
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+      return { transcript: String(data.transcript || '').trim(), model: data.model || 'gemini-3.5-transcribe' };
+    }
+
+    if (!apiKey) throw new Error('NO_GEMINI_KEY');
+
+    const models = ['gemini-3.5-transcribe', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+    let lastErr = null;
+    for (const model of models) {
+      const url = `${endpoint}/${encodeURIComponent(model)}:generateContent`;
+      const res = await fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            contents: [{
+              role: 'user',
+              parts: [
+                { inlineData: { mimeType, data: audioBase64 } },
+                { text: 'Transcribe the spoken Mainland Mandarin Chinese (zh-CN) in this audio accurately into Simplified Chinese characters only. Return only the spoken text, no translation or explanation.' }
+              ]
+            }]
+          })
+        },
+        25000,
+        signal
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        lastErr = new Error(data?.error?.message || `Gemini Audio HTTP ${res.status}`);
+        lastErr.status = res.status;
+        if (res.status === 404 || res.status === 400) continue;
+        throw lastErr;
+      }
+      const txt = String(data?.candidates?.[0]?.content?.parts?.map((p) => p?.text || '').join('') || '').trim();
+      return { transcript: txt, model };
+    }
+    throw lastErr || new Error('Không thể nhận diện giọng nói bằng Gemini.');
+  }
+
   function formatBytes(bytes) {
     const n = Number(bytes) || 0;
     if (n < 1024) return `${n} B`;
@@ -801,6 +939,8 @@
     stopAll,
     getCacheStats,
     clearAudioCache,
+    hasGeminiAudioCapability,
+    transcribeAudioBlob,
     formatBytes
   };
 })(typeof window !== 'undefined' ? window : globalThis);

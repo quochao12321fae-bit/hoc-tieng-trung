@@ -280,7 +280,7 @@ async function getCandidateModels(ai: GoogleGenAI, cacheKey: string, requestedMo
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   app.get('/api/gemini/status', (_req: Request, res: Response) => {
     res.json({
@@ -607,6 +607,80 @@ async function startServer() {
       status: 503,
       code: 'TTS_FAILED',
       message: 'Không thể tạo giọng đọc AI lúc này.',
+    };
+    res.status(finalErr.status).json({ error: finalErr.message, code: finalErr.code });
+  });
+
+  app.post('/api/gemini/transcribe', async (req: Request, res: Response) => {
+    const body = req.body || {};
+    const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.replace(/\s+/g, '') : '';
+    const rawMime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : 'audio/webm';
+    const baseMime = rawMime.split(';')[0].trim();
+    const allowedAudioMimes = new Set([
+      'audio/webm',
+      'audio/mp4',
+      'audio/m4a',
+      'audio/x-m4a',
+      'audio/ogg',
+      'audio/wav',
+      'audio/mpeg',
+      'audio/mp3',
+    ]);
+    const mimeType = allowedAudioMimes.has(baseMime) ? baseMime : 'audio/webm';
+
+    if (!audioBase64 || audioBase64.length > 3_800_000) {
+      res.status(400).json({ error: 'Dữ liệu ghi âm không hợp lệ hoặc quá dài.', code: 'INVALID_INPUT' });
+      return;
+    }
+
+    const resolved = resolveApiKey(body.apiKey);
+    if (!resolved) {
+      res.status(503).json({
+        error: 'Chưa có GEMINI_API_KEY để nhận diện giọng nói.',
+        code: 'NO_API_KEY',
+      });
+      return;
+    }
+
+    const ai = createGeminiClient(resolved.apiKey);
+    const transcribeModels = ['gemini-3.5-transcribe', 'gemini-4-hydrogen', 'gemini-2.5-flash'];
+    let lastErr: { status: number; code: string; message: string } | null = null;
+
+    for (const model of transcribeModels) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  mimeType,
+                  data: audioBase64,
+                },
+              },
+              {
+                text: 'Transcribe the spoken Mainland Mandarin Chinese (zh-CN) in this audio accurately into Simplified Chinese characters only. Return only the spoken text with natural Chinese punctuation, no explanations or translations. If no speech is audible, return an empty string.',
+              },
+            ],
+          },
+        });
+        const transcript = (response.text ?? '').trim();
+        res.json({ transcript, model });
+        return;
+      } catch (err) {
+        const status = extractErrorStatus(err);
+        const rawMsg = err instanceof Error ? err.message : String(err);
+        lastErr = classifyGeminiError(status, rawMsg);
+        if (status === 404 || status === 400) continue;
+        res.status(lastErr.status).json({ error: lastErr.message, code: lastErr.code });
+        return;
+      }
+    }
+
+    const finalErr = lastErr || {
+      status: 503,
+      code: 'TRANSCRIBE_FAILED',
+      message: 'Không thể chuyển giọng nói thành văn bản lúc này.',
     };
     res.status(finalErr.status).json({ error: finalErr.message, code: finalErr.code });
   });

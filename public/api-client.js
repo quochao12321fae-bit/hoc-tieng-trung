@@ -13,7 +13,9 @@
 
   const GEMINI_DEFAULT_MODELS = [
     'gemini-4-hydrogen',
-    'gemini-3.1-flash-lite'
+    'gemini-3.1-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite'
   ];
 
   const PROVIDER_DEFAULTS = {
@@ -1206,12 +1208,22 @@
     for (const k in runtime.discoveredModels) delete runtime.discoveredModels[k];
   }
 
+  function getRuntimeInfo() {
+    return {
+      serverChecked: !!runtime.serverChecked,
+      serverBackendAvailable: !!runtime.serverBackendAvailable,
+      serverGeminiReady: !!runtime.serverGeminiReady,
+      serverDefaultModel: runtime.serverDefaultModel
+    };
+  }
+
   global.NshnApiClient = {
     PROVIDER_STORAGE_KEY,
     PROVIDER_IDS,
     PROVIDER_DEFAULTS,
     GEMINI_DEFAULT_MODELS,
     runtime,
+    getRuntimeInfo,
     setLogger,
     maskKey,
     validateEndpointUrl,

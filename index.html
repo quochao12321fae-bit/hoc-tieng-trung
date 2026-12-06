@@ -133,10 +133,13 @@
     html, body {
       margin: 0;
       padding: 0;
+      width: 100%;
+      max-width: 100%;
       font-family: var(--vi-font);
       background-color: var(--bg-page);
       color: var(--text-main);
       overflow-x: hidden;
+      overflow-x: clip;
       min-height: 100dvh;
     }
 
@@ -236,16 +239,22 @@
       background-color: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 16px;
+      max-width: 100%;
+      min-width: 0;
     }
     .subtle {
       background-color: var(--bg-subtle);
       border: 1px solid var(--border);
       border-radius: 12px;
+      max-width: 100%;
+      min-width: 0;
     }
     .accent-soft {
       background-color: var(--bg-accent-soft);
       border: 1px solid rgba(179, 63, 46, 0.24);
       border-radius: 12px;
+      max-width: 100%;
+      min-width: 0;
     }
     .btn-primary {
       background-color: var(--accent);
@@ -376,12 +385,17 @@
       gap: 6px;
     }
 
-    /* ==================== RUBY / PINYIN (ZERO OVERLAP) ==================== */
+    /* ==================== RUBY / PINYIN (ZERO OVERLAP & ANTI-OVERFLOW) ==================== */
+    .story-para, .rich-text, .dlg-tokens, .dlg-vi-text {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      max-width: 100%;
+      min-width: 0;
+    }
     .story-para, .rich-text {
       font-size: var(--vi-size);
       line-height: var(--line-height);
       padding-top: 0.4em;
-      word-break: break-word;
     }
     .story-para { margin-bottom: 0.85rem; text-align: justify; }
 
@@ -399,6 +413,9 @@
       border-radius: 6px;
       border-bottom: 1.5px dashed rgba(179, 63, 46, 0.35);
       transition: background-color 0.15s ease;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
     ruby.zh-token:hover, ruby.zh-token:active {
       background-color: rgba(179, 63, 46, 0.13);
@@ -411,6 +428,7 @@
       font-weight: 500;
       user-select: none;
       padding-bottom: 2px;
+      overflow-wrap: anywhere;
     }
 
     body[data-pinyin-mode="hidden"] ruby rt { display: none !important; }
@@ -424,14 +442,21 @@
     .dlg-revealed .dlg-tokens ruby rt { opacity: 1 !important; }
     .dlg-revealed .dlg-vi-text { filter: none !important; }
 
-    .zh-font { font-family: var(--zh-font); }
+    .zh-font {
+      font-family: var(--zh-font);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
 
-    /* Suggestions Panel (Zero Pinyin Clipping) */
+    /* Suggestions Panel (Zero Pinyin Clipping & Anti-Overflow) */
     .suggestion-ruby-wrap {
       padding-top: 16px;
       padding-bottom: 4px;
       line-height: 2.7;
-      overflow: visible;
+      overflow-y: visible;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      max-width: 100%;
     }
     .suggestion-ruby-wrap ruby.zh-token {
       font-size: calc(var(--zh-size) * 0.9);
@@ -481,7 +506,7 @@
 <body data-theme="tuyen-chi" data-pinyin-mode="always">
 
 <!-- ==================== GLOBAL HEADER ==================== -->
-<header id="main-header" class="safe-header sticky top-0 z-30 shrink-0 flex items-center justify-between gap-2 shadow-xs">
+<header id="main-header" class="safe-header sticky top-0 z-30 shrink-0 w-full max-w-full overflow-x-clip flex items-center justify-between gap-2 shadow-xs">
   <div class="flex items-center gap-2 min-w-0">
     <button id="btn-back-home" onclick="switchView('home')" class="hidden btn-outline w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Quay lại Thư viện" aria-label="Quay lại Thư viện">
       <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
@@ -532,7 +557,7 @@
 </div>
 
 <!-- ==================== VIEW 1: HOME / LIFE LIBRARY ==================== -->
-<main id="view-home" class="w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 space-y-6 pb-20 flex-1">
+<main id="view-home" class="w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 space-y-6 pb-20 flex-1 overflow-x-clip">
   <!-- Hero & Quick Actions -->
   <section class="card p-5 sm:p-6 space-y-4 shadow-xs">
     <div class="flex items-start gap-3.5 sm:gap-4">
@@ -584,7 +609,7 @@
 </main>
 
 <!-- ==================== VIEW 2: STORY PLAYING SCREEN ==================== -->
-<section id="view-story" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
+<section id="view-story" class="hidden flex-1 min-h-0 w-full max-w-full flex flex-col overflow-hidden overflow-x-clip">
   <!-- Collapsible Compact Story Control Bar -->
   <div id="story-controls-bar" class="hidden border-b px-3 py-1.5 flex flex-wrap items-center gap-1.5 shrink-0 text-[11px]" style="background-color: var(--bg-card); border-color: var(--border);">
     <span id="ctrl-realm" class="accent-soft px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap" style="color: var(--accent);">
@@ -623,41 +648,41 @@
   </div>
 
   <!-- Story Workspace (Main Feed + Responsive Notebook) -->
-  <div class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto">
+  <div class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
     <!-- Main Column -->
-    <div class="flex-1 min-h-0 flex flex-col min-w-0 overflow-hidden">
+    <div class="flex-1 min-h-0 flex flex-col min-w-0 max-w-full overflow-hidden">
       <!-- Dedicated Relative Feed Wrapper so Scroll-to-Bottom NEVER overlaps dock/suggestions/text -->
-      <div class="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-        <div id="story-feed" translate="no" class="flex-1 overflow-y-auto px-3 sm:px-6 pt-5 pb-16 space-y-5 scroll-smooth"></div>
+      <div class="relative flex-1 min-h-0 flex flex-col overflow-hidden min-w-0 max-w-full">
+        <div id="story-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip px-3 sm:px-6 pt-5 pb-16 space-y-5 scroll-smooth max-w-full min-w-0"></div>
         <button id="btn-scroll-bottom" onclick="scrollFeedToBottom()" class="hidden absolute right-3 bottom-3 z-20 w-9 h-9 rounded-full btn-primary shadow-lg flex items-center justify-center opacity-90 hover:opacity-100" title="Cuộn xuống cuối" aria-label="Cuộn xuống cuối">
           <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
         </button>
       </div>
 
       <!-- Bottom Dock: Suggestions + Composer -->
-      <div class="border-t pt-2 safe-bottom shrink-0 space-y-2" style="background-color: var(--bg-card); border-color: var(--border);">
+      <div class="border-t pt-2 safe-bottom shrink-0 space-y-2 max-w-full min-w-0 overflow-x-clip" style="background-color: var(--bg-card); border-color: var(--border);">
         <!-- Collapsible Suggestions Panel -->
-        <div id="suggestions-wrap" class="space-y-1.5">
-          <div class="flex items-center justify-between text-[11px] font-semibold opacity-80 px-0.5">
-            <span class="section-heading">
+        <div id="suggestions-wrap" class="space-y-1.5 max-w-full min-w-0 overflow-x-clip">
+          <div class="flex items-center justify-between gap-2 text-[11px] font-semibold opacity-80 px-0.5 min-w-0">
+            <span class="section-heading min-w-0">
               <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
-              <span>Gợi ý điều khiển nhân vật &amp; câu tiếng Trung</span>
+              <span class="truncate">Gợi ý điều khiển nhân vật &amp; câu tiếng Trung</span>
             </span>
-            <button id="btn-toggle-sug" onclick="toggleSuggestionsPanel()" class="inline-flex items-center gap-1 hover:text-[var(--accent)] transition-colors">
+            <button id="btn-toggle-sug" onclick="toggleSuggestionsPanel()" class="inline-flex items-center gap-1 shrink-0 hover:text-[var(--accent)] transition-colors">
               <span>Thu gọn</span>
               <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </div>
-          <div id="suggestions-panel" class="space-y-2 max-h-48 overflow-y-auto pt-1 pr-0.5"></div>
+          <div id="suggestions-panel" class="space-y-2 max-h-48 overflow-y-auto overflow-x-clip pt-1 pr-0.5 max-w-full min-w-0"></div>
         </div>
 
         <!-- Composer -->
-        <div class="flex items-end gap-2">
-          <textarea id="story-input" translate="no" rows="1" placeholder="Nhập hành động điều khiển hoặc nói tiếng Trung..." oninput="autoGrowTextarea(this)" class="flex-1 subtle px-3.5 py-2.5 text-sm outline-none resize-none max-h-24" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitStoryTurn();}"></textarea>
+        <div class="flex items-end gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
+          <textarea id="story-input" translate="no" rows="1" placeholder="Nhập hành động điều khiển hoặc nói tiếng Trung..." oninput="autoGrowTextarea(this)" class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none resize-none max-h-24 break-words" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitStoryTurn();}"></textarea>
           <button id="btn-voice-play" onclick="startVoiceToPlay('story-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
             <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
-          <button id="btn-story-send" onclick="submitStoryTurn()" class="btn-primary px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+          <button id="btn-story-send" onclick="submitStoryTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <span>Gửi</span>
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
           </button>
@@ -685,15 +710,15 @@
         <button onclick="switchNotebookTab('vocab')" id="nb-tab-vocab" class="py-2.5 border-b-2 border-transparent opacity-65">Từ (<span id="nb-vocab-cnt">0</span>)</button>
         <button onclick="switchNotebookTab('frames')" id="nb-tab-frames" class="py-2.5 border-b-2 border-transparent opacity-65">Khung</button>
       </div>
-      <div id="notebook-body" translate="no" class="flex-1 overflow-y-auto p-3 space-y-3 safe-bottom"></div>
+      <div id="notebook-body" translate="no" class="flex-1 overflow-y-auto overflow-x-clip p-3 space-y-3 safe-bottom max-w-full min-w-0"></div>
     </aside>
   </div>
 </section>
 
 <!-- ==================== VIEW 3: SANDBOX (MÔ PHỎNG TÙY Ý) ==================== -->
-<section id="view-sandbox" class="hidden flex-1 min-h-0 flex flex-col overflow-hidden">
+<section id="view-sandbox" class="hidden flex-1 min-h-0 w-full max-w-full flex flex-col overflow-hidden overflow-x-clip">
   <!-- Collapsible Sandbox Tools Bar (toggled via top header sliders button) -->
-  <div id="sandbox-tools-bar" class="hidden border-b px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 text-[11px]" style="background-color: var(--bg-card); border-color: var(--border);">
+  <div id="sandbox-tools-bar" class="hidden border-b px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 text-[11px] max-w-full" style="background-color: var(--bg-card); border-color: var(--border);">
     <span id="sb-canon-pill" class="accent-soft px-2 py-1 rounded-lg font-semibold truncate max-w-[180px]" style="color: var(--accent);">Chế độ: Tự do</span>
     <div class="flex items-center gap-1.5 shrink-0">
       <button onclick="saveSandboxAsLife()" class="btn-outline px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
@@ -707,11 +732,11 @@
     </div>
   </div>
 
-  <div id="sandbox-feed" translate="no" class="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-5 max-w-4xl w-full mx-auto space-y-4"></div>
+  <div id="sandbox-feed" translate="no" class="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 sm:px-6 py-5 max-w-4xl w-full mx-auto space-y-4 min-w-0"></div>
 
-  <div class="border-t pt-2.5 safe-bottom shrink-0" style="background-color: var(--bg-card); border-color: var(--border);">
-    <div class="max-w-4xl mx-auto space-y-2">
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+  <div class="border-t pt-2.5 safe-bottom shrink-0 max-w-full min-w-0 overflow-x-clip" style="background-color: var(--bg-card); border-color: var(--border);">
+    <div class="max-w-4xl mx-auto space-y-2 min-w-0">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
         <button onclick="sendSandboxPrompt('Tôi muốn xuyên không đồng nhân vào Mục Thần Ký, giai đoạn Tần Mục chuẩn bị rời Đại Khư.')" class="subtle px-3 py-1 rounded-lg text-xs font-medium shrink-0 inline-flex items-center gap-1.5 hover:border-[var(--accent)] transition">
           <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           <span>Đồng nhân Mục Thần Ký</span>
@@ -725,12 +750,12 @@
           <span>Bắt đầu diễn cảnh</span>
         </button>
       </div>
-      <div class="flex items-center gap-2">
-        <input id="sandbox-input" translate="no" type="text" placeholder="Trao đổi kịch bản đồng nhân, yêu cầu liệt kê nhân vật hoặc gõ 'Bắt đầu'..." class="flex-1 subtle px-3.5 py-2.5 text-sm outline-none" onkeydown="if(event.key==='Enter') submitSandboxTurn()" />
-        <button onclick="startVoiceToPlay('sandbox-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung (zh-CN)" aria-label="Nói tiếng Trung">
+      <div class="flex items-center gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
+        <input id="sandbox-input" translate="no" type="text" placeholder="Trao đổi kịch bản đồng nhân, yêu cầu liệt kê nhân vật hoặc gõ 'Bắt đầu'..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none" onkeydown="if(event.key==='Enter') submitSandboxTurn()" />
+        <button id="btn-sb-mic" onclick="startVoiceToPlay('sandbox-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung (zh-CN)" aria-label="Nói tiếng Trung">
           <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
         </button>
-        <button id="btn-sb-send" onclick="submitSandboxTurn()" class="btn-primary px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <button id="btn-sb-send" onclick="submitSandboxTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <span>Gửi</span>
           <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
         </button>
@@ -757,9 +782,9 @@
           <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
           <span>AI Kiến tạo nhanh từ 1 câu ý tưởng</span>
         </label>
-        <div class="flex gap-2">
-          <input id="forge-idea" type="text" placeholder="VD: Kỹ sư người Việt sang Thâm Quyến đàm phán dự án..." class="flex-1 card rounded-lg px-3 py-2 text-xs outline-none" />
-          <button id="btn-ai-forge" onclick="aiQuickForge()" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0">Kiến tạo</button>
+        <div class="flex gap-2 min-w-0 max-w-full">
+          <input id="forge-idea" type="text" placeholder="VD: Kỹ sư người Việt sang Thâm Quyến đàm phán dự án..." class="flex-1 min-w-0 w-0 card rounded-lg px-3 py-2 text-xs outline-none" />
+          <button id="btn-ai-forge" onclick="aiQuickForge()" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap">Kiến tạo</button>
         </div>
       </div>
 
@@ -910,10 +935,10 @@
       </button>
     </div>
 
-    <div id="assistant-feed" translate="no" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-sm"></div>
+    <div id="assistant-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip p-3.5 space-y-3 text-sm max-w-full min-w-0"></div>
 
-    <div class="border-t p-3 safe-bottom space-y-2" style="border-color: var(--border);">
-      <div class="flex gap-1.5 overflow-x-auto pb-0.5 text-[11px]">
+    <div class="border-t p-3 safe-bottom space-y-2 max-w-full min-w-0 overflow-x-clip" style="border-color: var(--border);">
+      <div class="flex gap-1.5 overflow-x-auto pb-0.5 text-[11px] max-w-full">
         <button onclick="sendAssistantQuick('你好！最近怎么样？Mình muốn luyện trò chuyện tự nhiên theo bối cảnh hiện tại.')" class="subtle px-2.5 py-1 rounded-lg shrink-0 inline-flex items-center gap-1 hover:border-[var(--accent)] transition">
           <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
           <span>Bắt chuyện tiếng Trung</span>
@@ -927,12 +952,12 @@
           <span>Sửa tâm lý NPC</span>
         </button>
       </div>
-      <div class="flex items-center gap-2">
-        <input id="assistant-input" translate="no" type="text" placeholder="Nhắn tiếng Trung/Việt trò chuyện hoặc chỉnh cốt truyện..." class="flex-1 subtle px-3 py-2 text-xs sm:text-sm outline-none" onkeydown="if(event.key==='Enter') submitAssistantMsg()" />
+      <div class="flex items-center gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
+        <input id="assistant-input" translate="no" type="text" placeholder="Nhắn tiếng Trung/Việt trò chuyện hoặc chỉnh cốt truyện..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2 text-xs sm:text-sm outline-none" onkeydown="if(event.key==='Enter') submitAssistantMsg()" />
         <button id="btn-asst-mic" onclick="startVoiceToPlay('assistant-input', this)" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
         </button>
-        <button id="btn-asst-send" onclick="submitAssistantMsg()" class="btn-primary px-3.5 h-9 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <button id="btn-asst-send" onclick="submitAssistantMsg()" class="btn-primary px-3 sm:px-3.5 h-9 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <span>Gửi</span>
           <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
         </button>
@@ -1290,18 +1315,18 @@
 
         <!-- Chọn nhà cung cấp chính -->
         <div class="subtle p-3 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 max-w-full">
             <span class="font-bold text-xs opacity-90">Nhà cung cấp ưu tiên:</span>
-            <div class="inline-flex rounded-xl p-0.5 border text-xs" style="background-color: var(--bg-card); border-color: var(--border);">
-              <button type="button" id="prov-tab-gemini" onclick="setActiveApiProvider('gemini')" class="px-3 py-1.5 rounded-lg font-semibold transition inline-flex items-center gap-1.5">
+            <div class="inline-flex flex-wrap max-w-full rounded-xl p-0.5 border text-xs" style="background-color: var(--bg-card); border-color: var(--border);">
+              <button type="button" id="prov-tab-gemini" onclick="setActiveApiProvider('gemini')" class="px-2.5 sm:px-3 py-1.5 rounded-lg font-semibold transition inline-flex items-center gap-1.5">
                 <span id="prov-dot-gemini" class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
                 <span>Gemini</span>
               </button>
-              <button type="button" id="prov-tab-openrouter" onclick="setActiveApiProvider('openrouter')" class="px-3 py-1.5 rounded-lg font-medium transition inline-flex items-center gap-1.5">
+              <button type="button" id="prov-tab-openrouter" onclick="setActiveApiProvider('openrouter')" class="px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition inline-flex items-center gap-1.5">
                 <span id="prov-dot-openrouter" class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
                 <span>OpenRouter</span>
               </button>
-              <button type="button" id="prov-tab-groq" onclick="setActiveApiProvider('groq')" class="px-3 py-1.5 rounded-lg font-medium transition inline-flex items-center gap-1.5">
+              <button type="button" id="prov-tab-groq" onclick="setActiveApiProvider('groq')" class="px-2.5 sm:px-3 py-1.5 rounded-lg font-medium transition inline-flex items-center gap-1.5">
                 <span id="prov-dot-groq" class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
                 <span>Groq</span>
               </button>
@@ -1547,8 +1572,8 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=6"></script>
-<script src="./audio-engine.js?v=8"></script>
+<script src="./api-client.js?v=8"></script>
+<script src="./audio-engine.js?v=10"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -1846,13 +1871,13 @@ let currentInspectWord = { zh: '', py: '', vi: '' };
 let suggestionsExpanded = true;
 let deferredPwaPrompt = null;
 
-// Scoped non-sticking locks & AbortControllers
+// Scoped non-sticking locks & AbortControllers with active watchdog timers
 const busyState = {
-  story: { active: false, since: 0, controller: null },
-  sandbox: { active: false, since: 0, controller: null },
-  assistant: { active: false, since: 0, controller: null },
-  forge: { active: false, since: 0, controller: null },
-  word: { active: false, since: 0, controller: null }
+  story: { active: false, since: 0, controller: null, watchdogTimer: null },
+  sandbox: { active: false, since: 0, controller: null, watchdogTimer: null },
+  assistant: { active: false, since: 0, controller: null, watchdogTimer: null },
+  forge: { active: false, since: 0, controller: null, watchdogTimer: null },
+  word: { active: false, since: 0, controller: null, watchdogTimer: null }
 };
 
 let lastFailedStoryTurn = null;
@@ -1861,6 +1886,19 @@ let stopKeyTestRequested = false;
 let activeKeyTestController = null;
 let activeProviderTestController = null;
 let activeSpeechRec = null;
+const micSession = {
+  active: false,
+  mode: null,        // 'speech' | 'gemini_record'
+  purpose: null,     // 'input' | 'pronunciation'
+  btnEl: null,
+  rec: null,
+  recorder: null,
+  stream: null,
+  abortCtrl: null,
+  timer: null,
+  cancelled: false,
+  preferGeminiFallback: false
+};
 let providerConfig = null;
 let providerKeyVisible = false;
 
@@ -2074,6 +2112,26 @@ function esc(s) {
     .replace(/'/g, '&#39;');
 }
 
+function stripRichMarkup(s) {
+  let text = String(s == null ? '' : s);
+  let prev = '';
+  let guard = 0;
+  while (text !== prev && guard < 8) {
+    prev = text;
+    text = text.replace(/\{\{([^{}]*)\}\}/g, (_, inner) => {
+      const firstPart = String(inner || '').split('|')[0];
+      return firstPart.trim();
+    });
+    guard++;
+  }
+  text = text.replace(/\{\{|\}\}/g, '');
+  text = text.replace(
+    /([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])\s+(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g,
+    '$1'
+  );
+  return text.replace(/\s{2,}/g, ' ').trim();
+}
+
 const ICONS = {
   volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
   volumeSlow: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>',
@@ -2124,7 +2182,7 @@ function ico(name, size = 15, cls = '') {
 }
 
 function copyZhText(text) {
-  const clean = String(text || '').trim();
+  const clean = stripRichMarkup(text);
   if (!clean) return;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(clean)
@@ -2188,12 +2246,15 @@ function openModal(id) {
 function closeModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.add('hidden');
+  if (id === 'modal-assistant' || id === 'modal-word' || id === 'modal-studio') {
+    stopActiveMic({ abort: true, silent: true });
+  }
   if (id === 'modal-assistant' && busyState.assistant.active) {
     cancelScopeRun('assistant', true);
   } else if (id === 'modal-word' && busyState.word.active) {
     releaseBusy('word', true);
   } else if (id === 'modal-forge' && busyState.forge.active) {
-    releaseBusy('forge', true);
+    cancelScopeRun('forge', true);
   } else if (id === 'modal-studio' && activeProviderTestController) {
     try { activeProviderTestController.abort(); } catch {}
     activeProviderTestController = null;
@@ -2211,13 +2272,13 @@ function confirmDialog(title, msg, onOk) {
   openModal('modal-confirm');
 }
 
-function acquireBusy(scope, forceIfStuck = true) {
+function acquireBusy(scope, forceIfStuck = true, maxWaitMs = BUSY_WATCHDOG_MS) {
   const b = busyState[scope];
   if (!b) return null;
   if (b.active) {
     const elapsed = Date.now() - b.since;
     if (forceIfStuck && elapsed > BUSY_WATCHDOG_MS) {
-      releaseBusy(scope, true);
+      cancelScopeRun(scope, true);
       showToast('Đã tự động giải phóng phiên chạy bị kẹt trước đó.');
     } else {
       return null;
@@ -2227,12 +2288,21 @@ function acquireBusy(scope, forceIfStuck = true) {
   b.active = true;
   b.since = Date.now();
   b.controller = controller;
+  clearTimeout(b.watchdogTimer);
+  b.watchdogTimer = setTimeout(() => {
+    if (b.active && b.controller === controller) {
+      cancelScopeRun(scope, true);
+      showToast('Yêu cầu mất quá lâu nên đã tự động đặt lại trạng thái. Bạn có thể bấm gửi lại ngay.', 4500);
+    }
+  }, Math.max(20000, Number(maxWaitMs) || BUSY_WATCHDOG_MS));
   return controller;
 }
 
 function releaseBusy(scope, abortExisting = false) {
   const b = busyState[scope];
   if (!b) return;
+  clearTimeout(b.watchdogTimer);
+  b.watchdogTimer = null;
   if (abortExisting && b.controller) {
     try { b.controller.abort(); } catch {}
   }
@@ -2243,20 +2313,21 @@ function releaseBusy(scope, abortExisting = false) {
 
 function cancelScopeRun(scope, silent = false) {
   const b = busyState[scope];
-  if (!b || !b.active) return;
+  if (!b) return;
+  const wasActive = b.active;
   releaseBusy(scope, true);
   if (scope === 'story') {
     document.getElementById('story-loading-card')?.remove();
     setSendButtonState('btn-story-send', false, 'Gửi', 14);
-    if (!silent) showToast('Đã dừng yêu cầu đang chạy.');
+    if (wasActive && !silent) showToast('Đã dừng yêu cầu đang chạy.');
   } else if (scope === 'sandbox') {
     document.getElementById('sandbox-loading-card')?.remove();
     setSendButtonState('btn-sb-send', false, 'Gửi', 14);
-    if (!silent) showToast('Đã dừng mô phỏng.');
+    if (wasActive && !silent) showToast('Đã dừng mô phỏng.');
   } else if (scope === 'assistant') {
     document.getElementById('asst-loading-card')?.remove();
     setSendButtonState('btn-asst-send', false, 'Gửi', 13);
-    if (!silent) showToast('Đã dừng Trợ lý AI.');
+    if (wasActive && !silent) showToast('Đã dừng Trợ lý AI.');
   } else if (scope === 'word') {
     releaseBusy('word', true);
   } else if (scope === 'forge') {
@@ -2269,6 +2340,7 @@ function cancelActiveRequestsOnNavigate(scopes = ['story', 'sandbox', 'assistant
   scopes.forEach((sc) => {
     if (busyState[sc]?.active) cancelScopeRun(sc, true);
   });
+  stopActiveMic({ abort: true, silent: true });
   window.NshnAudioEngine?.stopAll();
 }
 
@@ -2391,6 +2463,7 @@ function speakZh(text, customRate = null, roleHint = '', options = {}) {
       roleHint: String(roleHint || ''),
       toneHint: String(opts.tone || ''),
       context: String(opts.context || 'auto'),
+      forceRefresh: Boolean(opts.forceRefresh),
       audioSettings: appState.settings.audio,
       availableVoices: availableZhVoices,
       apiConfig: apiCfg,
@@ -2407,7 +2480,7 @@ function speakZh(text, customRate = null, roleHint = '', options = {}) {
     showToast('Trình duyệt không hỗ trợ phát âm Web Speech.');
     return;
   }
-  const clean = String(text).replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1').trim();
+  const clean = stripRichMarkup(text);
   if (!clean) return;
   try {
     window.speechSynthesis.cancel();
@@ -2422,138 +2495,597 @@ function speakZh(text, customRate = null, roleHint = '', options = {}) {
   }
 }
 
+/* ==================== IOS-SAFE MIC ENGINE & GEMINI AUDIO FALLBACK ==================== */
+const MIC_SAFETY_TIMEOUT_MS = 18000;
+const MIC_GEMINI_CLIP_MAX_MS = 10000;
+
 function getSpeechRecCtor() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
 }
 
+function canUseGeminiMicFallback() {
+  const hasRecorder = typeof window.MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  if (!hasRecorder || !window.NshnAudioEngine?.hasGeminiAudioCapability) return false;
+  const apiCfg = typeof ensureProviderConfig === 'function' ? ensureProviderConfig() : null;
+  return window.NshnAudioEngine.hasGeminiAudioCapability(apiCfg, appState.settings.api);
+}
+
+function stopAllAudioForMic() {
+  try { window.NshnAudioEngine?.stopAll(); } catch {}
+  try {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  } catch {}
+  try {
+    document.querySelectorAll('audio').forEach((el) => {
+      try { el.pause(); el.currentTime = 0; } catch {}
+    });
+  } catch {}
+}
+
+function releaseMicTracks(stream) {
+  if (!stream) return;
+  try {
+    stream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+  } catch {}
+}
+
+function resetMicVisualState(btnEl) {
+  if (btnEl) btnEl.classList.remove('mic-recording');
+  document.querySelectorAll('.mic-recording').forEach((el) => el.classList.remove('mic-recording'));
+}
+
+function stopActiveMic(opts = {}) {
+  const { abort = true, silent = true } = opts;
+  const prevBtn = micSession.btnEl;
+  const prevRec = micSession.rec || activeSpeechRec;
+  const prevRecorder = micSession.recorder;
+  const prevStream = micSession.stream;
+  const prevAbortCtrl = micSession.abortCtrl;
+
+  clearTimeout(micSession.timer);
+  micSession.timer = null;
+
+  if (micSession.mode === 'gemini_record' && prevRecorder && prevRecorder.state === 'recording' && !abort) {
+    // Graceful finish: let MediaRecorder fire onstop and transcribe via Gemini
+    micSession.active = false;
+    micSession.btnEl = null;
+    resetMicVisualState(prevBtn);
+    try { prevRecorder.stop(); } catch {}
+    return;
+  }
+
+  // Immediate synchronous reset (never wait on unreliable iOS onend)
+  micSession.cancelled = true;
+  micSession.active = false;
+  micSession.mode = null;
+  micSession.purpose = null;
+  micSession.btnEl = null;
+  micSession.rec = null;
+  micSession.recorder = null;
+  micSession.stream = null;
+  micSession.abortCtrl = null;
+  activeSpeechRec = null;
+  resetMicVisualState(prevBtn);
+
+  if (prevAbortCtrl) {
+    try { prevAbortCtrl.abort(); } catch {}
+  }
+  if (prevRec) {
+    try { prevRec.onresult = null; prevRec.onerror = null; prevRec.onend = null; prevRec.onaudioend = null; } catch {}
+    try { prevRec.stop(); } catch {}
+    try { prevRec.abort(); } catch {}
+  }
+  if (prevRecorder) {
+    try { prevRecorder.ondataavailable = null; prevRecorder.onstop = null; prevRecorder.onerror = null; } catch {}
+    try { if (prevRecorder.state !== 'inactive') prevRecorder.stop(); } catch {}
+  }
+  releaseMicTracks(prevStream);
+
+  if (!silent) {
+    showToast('Đã tắt Micro.');
+  }
+}
+
+function describeMicError(code) {
+  const c = String(code || 'unknown').toLowerCase();
+  if (c === 'not-allowed' || c === 'permission-denied') {
+    return 'Chưa cấp quyền Micro. Hãy bật quyền Micro cho trình duyệt trong Cài đặt thiết bị.';
+  }
+  if (c === 'service-not-allowed') {
+    return 'iOS/trình duyệt đang chặn nhận diện giọng nói (Dictation). Hãy bật Chính tả (Dictation) hoặc dùng thu âm Gemini.';
+  }
+  if (c === 'audio-capture' || c === 'not-found') {
+    return 'Không tìm thấy hoặc không thể truy cập Micro (có thể đang bị ứng dụng khác chiếm).';
+  }
+  if (c === 'network') {
+    return 'Lỗi mạng khi nhận diện giọng nói trên trình duyệt.';
+  }
+  if (c === 'no-speech') {
+    return 'Không nghe thấy giọng nói, hãy đưa mic gần hơn và thử lại.';
+  }
+  if (c === 'aborted') {
+    return '';
+  }
+  return `Lỗi Micro (${code || 'không rõ'}).`;
+}
+
+function renderPronunciationScore(targetZh, heard, resEl) {
+  if (!resEl) return;
+  const cleanRawTarget = stripRichMarkup(targetZh);
+  const cleanHeardRaw = String(heard || '').trim();
+  const cleanTarget = cleanRawTarget.replace(/[^\u4e00-\u9fff]/g, '');
+  const cleanHeard = cleanHeardRaw.replace(/[^\u4e00-\u9fff]/g, '');
+
+  if (!cleanHeardRaw) {
+    resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Không nhận được giọng nói, hãy thử đọc lại rõ hơn.</span></span>`;
+    return;
+  }
+  if (!cleanHeard.length) {
+    resEl.innerHTML = `
+      <div class="text-amber-600 font-bold inline-flex items-center gap-1.5 break-words">${ico('alert', 14)}<span>Máy đang nhận nhầm sang tiếng Việt/chữ Latin: "${esc(cleanHeardRaw)}"</span></div>
+      <div class="opacity-80 break-words">Hệ thống đã khóa <code>lang = 'zh-CN'</code>, nhưng trên iPhone cần bật ngôn ngữ đọc chính tả <b>Tiếng Trung (Giản thể)</b> trong Cài đặt bàn phím.</div>
+    `;
+    return;
+  }
+
+  let matched = 0;
+  const charsHtml = [...cleanTarget].map((ch) => {
+    const ok = cleanHeard.includes(ch);
+    if (ok) matched++;
+    return `<span class="zh-font text-lg font-bold ${ok ? 'text-emerald-600' : 'text-rose-600'}">${esc(ch)}</span>`;
+  }).join('');
+  const pct = cleanTarget.length ? Math.round((matched / cleanTarget.length) * 100) : 0;
+
+  resEl.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <span class="font-bold inline-flex items-center gap-1 ${pct >= 80 ? 'text-emerald-600' : 'text-amber-600'}">${ico(pct >= 80 ? 'check' : 'refresh', 14)}<span>${pct >= 80 ? 'Chuẩn xác' : 'Cần đọc rõ hơn'}: ${pct}%</span></span>
+      <span class="opacity-70 break-words">Nghe được: <b class="zh-font">${esc(cleanHeardRaw)}</b></span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1 pt-1">${charsHtml}</div>
+  `;
+}
+
+function pickSupportedAudioMimeType() {
+  if (typeof window.MediaRecorder === 'undefined' || typeof window.MediaRecorder.isTypeSupported !== 'function') {
+    return '';
+  }
+  const candidates = [
+    'audio/mp4',
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/ogg;codecs=opus'
+  ];
+  for (const m of candidates) {
+    try {
+      if (window.MediaRecorder.isTypeSupported(m)) return m;
+    } catch {}
+  }
+  return '';
+}
+
+function startGeminiVoiceCapture({ purpose, inputId = '', targetZh = '', resultElId = '', btnEl = null }) {
+  stopAllAudioForMic();
+  const resEl = resultElId ? document.getElementById(resultElId) : null;
+
+  if (!navigator.mediaDevices?.getUserMedia || typeof window.MediaRecorder === 'undefined') {
+    const msg = 'Trình duyệt không hỗ trợ ghi âm Micro.';
+    if (resEl) {
+      resEl.classList.remove('hidden');
+      resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>${esc(msg)}</span></span>`;
+    } else {
+      showToast(msg);
+    }
+    return;
+  }
+
+  micSession.cancelled = false;
+  micSession.active = true;
+  micSession.mode = 'gemini_record';
+  micSession.purpose = purpose;
+  micSession.btnEl = btnEl;
+  if (btnEl) btnEl.classList.add('mic-recording');
+
+  if (resEl) {
+    resEl.classList.remove('hidden');
+    resEl.innerHTML = `<div class="font-semibold inline-flex items-center gap-1.5" style="color:var(--accent);">${ico('mic', 14)}<span>Đang thu âm (Gemini AI zh-CN)... Bấm lại nút Mic khi đọc xong: <span class="zh-font text-base">${esc(stripRichMarkup(targetZh))}</span></span></div>`;
+  } else {
+    showToast('Đang thu âm tiếng Trung (Gemini AI)... Bấm lại nút Mic khi nói xong.', 4000);
+  }
+
+  // Trigger getUserMedia synchronously inside user click handler for iOS Safari
+  navigator.mediaDevices.getUserMedia({ audio: true })
+    .then((stream) => {
+      if (micSession.cancelled || micSession.btnEl !== btnEl) {
+        releaseMicTracks(stream);
+        return;
+      }
+      micSession.stream = stream;
+      const mimeType = pickSupportedAudioMimeType();
+      const chunks = [];
+      let recorder;
+      try {
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      } catch {
+        recorder = new MediaRecorder(stream);
+      }
+      micSession.recorder = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+
+      recorder.onerror = () => {
+        stopActiveMic({ abort: true, silent: true });
+        const msg = 'Không thể ghi âm trên thiết bị này.';
+        if (resEl) resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>${esc(msg)}</span></span>`;
+        else showToast(msg);
+      };
+
+      recorder.onstop = async () => {
+        clearTimeout(micSession.timer);
+        micSession.timer = null;
+        releaseMicTracks(stream);
+        const wasCancelled = micSession.cancelled;
+        micSession.active = false;
+        micSession.mode = null;
+        micSession.btnEl = null;
+        micSession.recorder = null;
+        micSession.stream = null;
+        resetMicVisualState(btnEl);
+
+        if (wasCancelled) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/mp4' });
+        if (!blob || blob.size < 400) {
+          const msg = 'Đoạn thu âm quá ngắn hoặc không có tiếng. Hãy thử lại.';
+          if (resEl) resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>${esc(msg)}</span></span>`;
+          else showToast(msg);
+          return;
+        }
+
+        if (resEl) {
+          resEl.innerHTML = `<div class="inline-flex items-center gap-1.5 opacity-80"><span class="audio-bar"></span><span class="audio-bar"></span><span>Đang nhận diện tiếng Trung qua Gemini Audio...</span></div>`;
+        } else {
+          showToast('Đang chuyển giọng nói sang chữ Hán (Gemini)...');
+        }
+
+        const abortCtrl = new AbortController();
+        micSession.abortCtrl = abortCtrl;
+        try {
+          const apiCfg = typeof ensureProviderConfig === 'function' ? ensureProviderConfig() : null;
+          const out = await window.NshnAudioEngine.transcribeAudioBlob({
+            blob,
+            apiConfig: apiCfg,
+            legacyApi: appState.settings.api,
+            signal: abortCtrl.signal
+          });
+          const transcript = stripRichMarkup(out?.transcript || '');
+          if (purpose === 'pronunciation') {
+            renderPronunciationScore(targetZh, transcript, resEl);
+          } else {
+            const input = document.getElementById(inputId);
+            if (transcript && input) {
+              input.value = input.value ? (input.value.trim() + ' ' + transcript) : transcript;
+              if (input.tagName === 'TEXTAREA') autoGrowTextarea(input);
+              input.focus();
+              showToast('Đã nhận tiếng Trung (Gemini): ' + transcript);
+            } else {
+              showToast('Không nghe rõ tiếng Trung, hãy thử lại.');
+            }
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') return;
+          const errMsg = err?.message || 'Không thể nhận diện âm thanh qua Gemini.';
+          if (resEl) {
+            resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(errMsg)}</span></span>`;
+          } else {
+            showToast(errMsg, 4500);
+          }
+        } finally {
+          if (micSession.abortCtrl === abortCtrl) micSession.abortCtrl = null;
+        }
+      };
+
+      recorder.start();
+      micSession.timer = setTimeout(() => {
+        if (micSession.recorder === recorder && recorder.state === 'recording') {
+          try { recorder.stop(); } catch {}
+        }
+      }, MIC_GEMINI_CLIP_MAX_MS);
+    })
+    .catch((err) => {
+      stopActiveMic({ abort: true, silent: true });
+      const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+      const msg = denied
+        ? 'Chưa cấp quyền Micro cho trình duyệt. Hãy bật quyền Micro trong Cài đặt.'
+        : `Không thể truy cập Micro (${err?.message || err?.name || 'lỗi thiết bị'}).`;
+      if (resEl) {
+        resEl.classList.remove('hidden');
+        resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(msg)}</span></span>`;
+      } else {
+        showToast(msg, 4500);
+      }
+    });
+}
+
 function startVoiceToPlay(inputId, btnEl) {
+  const isSameActive = micSession.active && micSession.btnEl === btnEl;
+  stopAllAudioForMic();
+
+  if (isSameActive) {
+    // If Gemini recording: stop & transcribe; if SpeechRec: stop()+abort() & reset immediately
+    stopActiveMic({ abort: micSession.mode !== 'gemini_record', silent: false });
+    return;
+  }
+  if (micSession.active || activeSpeechRec) {
+    stopActiveMic({ abort: true, silent: true });
+  }
+
   const Ctor = getSpeechRecCtor();
-  if (!Ctor) {
-    showToast('Trình duyệt này không hỗ trợ Web Speech Recognition (Mic).');
+  if (!Ctor || (micSession.preferGeminiFallback && canUseGeminiMicFallback())) {
+    if (canUseGeminiMicFallback()) {
+      startGeminiVoiceCapture({ purpose: 'input', inputId, btnEl });
+      return;
+    }
+    showToast('Trình duyệt trên máy chưa hỗ trợ Micro Web Speech. Hãy nhập Gemini API Key để bật thu âm giọng nói dự phòng.', 5000);
     return;
   }
-  if (activeSpeechRec) {
-    try { activeSpeechRec.stop(); } catch {}
-    activeSpeechRec = null;
-    return;
-  }
+
+  const input = document.getElementById(inputId);
+  const baseValue = (input?.value || '').trim();
+  let lastCommittedTranscript = '';
+
   const rec = new Ctor();
   rec.lang = 'zh-CN';
-  rec.interimResults = false;
-  rec.maxAlternatives = 1;
+  rec.interimResults = true;
+  rec.maxAlternatives = 2;
   rec.continuous = false;
+
   activeSpeechRec = rec;
+  micSession.cancelled = false;
+  micSession.active = true;
+  micSession.mode = 'speech';
+  micSession.purpose = 'input';
+  micSession.btnEl = btnEl;
+  micSession.rec = rec;
 
   if (btnEl) btnEl.classList.add('mic-recording');
-  showToast('Đang nghe tiếng Trung (zh-CN)... Hãy nói ngay!');
+  showToast('Đang nghe tiếng Trung (zh-CN)... Bấm lại nút Mic để dừng.');
+
+  const finishSpeechSession = () => {
+    if (micSession.rec !== rec) return;
+    clearTimeout(micSession.timer);
+    micSession.timer = null;
+    micSession.active = false;
+    micSession.mode = null;
+    micSession.purpose = null;
+    micSession.btnEl = null;
+    micSession.rec = null;
+    if (activeSpeechRec === rec) activeSpeechRec = null;
+    resetMicVisualState(btnEl);
+  };
+
+  micSession.timer = setTimeout(() => {
+    if (micSession.rec === rec) {
+      stopActiveMic({ abort: true, silent: true });
+      if (!lastCommittedTranscript) {
+        showToast('Đã tự ngắt Micro sau 18 giây chờ.');
+      }
+    }
+  }, MIC_SAFETY_TIMEOUT_MS);
 
   rec.onresult = (e) => {
-    const transcript = (e.results?.[0]?.[0]?.transcript || '').trim();
-    if (!transcript) return;
-    const hasHanzi = /[\u4e00-\u9fff]/.test(transcript);
-    const input = document.getElementById(inputId);
-    if (input) {
-      input.value = input.value ? (input.value.trim() + ' ' + transcript) : transcript;
-      if (input.tagName === 'TEXTAREA') autoGrowTextarea(input);
-      input.focus();
+    if (micSession.cancelled || micSession.rec !== rec) return;
+    let combined = '';
+    let hasFinal = false;
+    for (let i = 0; i < (e.results?.length || 0); i++) {
+      const resItem = e.results[i];
+      const txt = (resItem?.[0]?.transcript || '').trim();
+      if (txt) combined += (combined ? ' ' : '') + txt;
+      if (resItem?.isFinal) hasFinal = true;
     }
-    if (!hasHanzi) {
-      showToast('Máy đang nhận nhầm sang tiếng Việt/Latin ("' + transcript + '"). Hãy bật bàn phím & chính tả Tiếng Trung (zh-CN) trên máy!', 5500);
-    } else {
-      showToast('Đã nhận tiếng Trung: ' + transcript);
+    combined = combined.trim();
+    if (!combined) return;
+    lastCommittedTranscript = combined;
+
+    const targetInp = document.getElementById(inputId);
+    if (targetInp) {
+      targetInp.value = baseValue ? (baseValue + ' ' + combined) : combined;
+      if (targetInp.tagName === 'TEXTAREA') autoGrowTextarea(targetInp);
+      targetInp.focus();
+    }
+
+    if (hasFinal) {
+      const hasHanzi = /[\u4e00-\u9fff]/.test(combined);
+      if (!hasHanzi) {
+        showToast('Máy đang nhận nhầm sang tiếng Việt/Latin ("' + combined + '"). Hãy bật chính tả Tiếng Trung (zh-CN) trên máy!', 5500);
+      } else {
+        showToast('Đã nhận tiếng Trung: ' + combined);
+      }
     }
   };
+
   rec.onerror = (e) => {
-    const code = e.error || 'unknown';
-    if (code === 'not-allowed') showToast('Chưa cấp quyền Micro cho trình duyệt.');
-    else if (code === 'no-speech') showToast('Không nghe thấy giọng nói, hãy thử lại.');
-    else showToast('Lỗi Micro (' + code + ').');
+    const code = e?.error || 'unknown';
+    finishSpeechSession();
+    if (code === 'aborted') return;
+    const msg = describeMicError(code);
+    const shouldOfferGemini = (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') && canUseGeminiMicFallback();
+    if (shouldOfferGemini) {
+      micSession.preferGeminiFallback = true;
+      showToast(`${msg} Bấm nút Mic lần nữa để chuyển sang thu âm Gemini AI!`, 5500);
+    } else if (msg) {
+      showToast(msg, 4500);
+    }
   };
+
+  rec.onaudioend = () => {
+    // On iOS Safari, onaudioend sometimes fires before onend gets stuck — schedule quick release
+    if (micSession.rec === rec) {
+      setTimeout(() => {
+        if (micSession.rec === rec) finishSpeechSession();
+      }, 1500);
+    }
+  };
+
   rec.onend = () => {
-    if (btnEl) btnEl.classList.remove('mic-recording');
-    activeSpeechRec = null;
+    finishSpeechSession();
   };
+
   try {
     rec.start();
   } catch (e) {
-    if (btnEl) btnEl.classList.remove('mic-recording');
-    activeSpeechRec = null;
-    showToast('Không thể khởi động Micro: ' + e.message);
+    finishSpeechSession();
+    if (canUseGeminiMicFallback()) {
+      micSession.preferGeminiFallback = true;
+      startGeminiVoiceCapture({ purpose: 'input', inputId, btnEl });
+    } else {
+      showToast('Không thể khởi động Micro: ' + (e?.message || 'lỗi trình duyệt'), 4500);
+    }
   }
 }
 
 function runPronunciationTest(targetZh, resultElId, btnEl) {
-  const Ctor = getSpeechRecCtor();
+  const cleanTargetZh = stripRichMarkup(targetZh);
   const resEl = document.getElementById(resultElId);
-  if (!Ctor) {
+  const isSameActive = micSession.active && micSession.btnEl === btnEl;
+
+  stopAllAudioForMic();
+
+  if (isSameActive) {
+    stopActiveMic({ abort: micSession.mode !== 'gemini_record', silent: false });
+    return;
+  }
+  if (micSession.active || activeSpeechRec) {
+    stopActiveMic({ abort: true, silent: true });
+  }
+
+  const Ctor = getSpeechRecCtor();
+  if (!Ctor || (micSession.preferGeminiFallback && canUseGeminiMicFallback())) {
+    if (canUseGeminiMicFallback()) {
+      startGeminiVoiceCapture({ purpose: 'pronunciation', targetZh: cleanTargetZh, resultElId, btnEl });
+      return;
+    }
     if (resEl) {
       resEl.classList.remove('hidden');
-      resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Trình duyệt không hỗ trợ nhận diện giọng nói. Hãy dùng nút Nghe mẫu (0.7× / 1.0×) để nhại theo.</span></span>`;
+      resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Trình duyệt chưa hỗ trợ nhận diện giọng nói. Hãy nhập Gemini API Key để chấm phát âm bằng thu âm, hoặc dùng nút Nghe mẫu (0.7× / 1.0×).</span></span>`;
     }
     return;
   }
-  if (activeSpeechRec) {
-    try { activeSpeechRec.stop(); } catch {}
-    activeSpeechRec = null;
-    return;
-  }
+
+  let latestTranscript = '';
+  let gotResult = false;
 
   const rec = new Ctor();
   rec.lang = 'zh-CN';
-  rec.interimResults = false;
+  rec.interimResults = true;
   rec.maxAlternatives = 2;
+  rec.continuous = false;
+
   activeSpeechRec = rec;
+  micSession.cancelled = false;
+  micSession.active = true;
+  micSession.mode = 'speech';
+  micSession.purpose = 'pronunciation';
+  micSession.btnEl = btnEl;
+  micSession.rec = rec;
 
   if (btnEl) btnEl.classList.add('mic-recording');
   if (resEl) {
     resEl.classList.remove('hidden');
-    resEl.innerHTML = `<div class="font-semibold inline-flex items-center gap-1.5" style="color:var(--accent);">${ico('mic', 14)}<span>Đang nghe tiếng Trung (zh-CN)... Hãy đọc: <span class="zh-font text-base">${esc(targetZh)}</span></span></div>`;
+    resEl.innerHTML = `<div class="font-semibold inline-flex items-center gap-1.5 flex-wrap" style="color:var(--accent);">${ico('mic', 14)}<span>Đang nghe tiếng Trung (zh-CN)... Hãy đọc: <span class="zh-font text-base">${esc(cleanTargetZh)}</span></span></div>`;
   }
 
+  const finishPronSession = () => {
+    if (micSession.rec !== rec) return;
+    clearTimeout(micSession.timer);
+    micSession.timer = null;
+    micSession.active = false;
+    micSession.mode = null;
+    micSession.purpose = null;
+    micSession.btnEl = null;
+    micSession.rec = null;
+    if (activeSpeechRec === rec) activeSpeechRec = null;
+    resetMicVisualState(btnEl);
+  };
+
+  micSession.timer = setTimeout(() => {
+    if (micSession.rec === rec) {
+      stopActiveMic({ abort: true, silent: true });
+      if (latestTranscript) {
+        renderPronunciationScore(cleanTargetZh, latestTranscript, resEl);
+      } else if (resEl) {
+        resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Đã tự ngắt Micro sau 18 giây. Hãy bấm Mic và thử đọc lại.</span></span>`;
+      }
+    }
+  }, MIC_SAFETY_TIMEOUT_MS);
+
   rec.onresult = (e) => {
-    const heard = (e.results?.[0]?.[0]?.transcript || '').trim();
-    const cleanTarget = targetZh.replace(/[^\u4e00-\u9fff]/g, '');
-    const cleanHeard = heard.replace(/[^\u4e00-\u9fff]/g, '');
-    const hasHanzi = cleanHeard.length > 0;
-
-    if (!resEl) return;
-    if (!hasHanzi) {
-      resEl.innerHTML = `
-        <div class="text-amber-600 font-bold inline-flex items-center gap-1.5">${ico('alert', 14)}<span>Máy đang nhận nhầm sang tiếng Việt/chữ Latin: "${esc(heard)}"</span></div>
-        <div class="opacity-80">Hệ thống đã khóa <code>lang = 'zh-CN'</code>, nhưng thiết bị cần bật ngôn ngữ đọc chính tả <b>Tiếng Trung (Giản thể)</b> trong Cài đặt bàn phím.</div>
-      `;
-      return;
+    if (micSession.cancelled || micSession.rec !== rec) return;
+    let combined = '';
+    let isFinal = false;
+    for (let i = 0; i < (e.results?.length || 0); i++) {
+      const item = e.results[i];
+      const txt = (item?.[0]?.transcript || '').trim();
+      if (txt) combined += (combined ? ' ' : '') + txt;
+      if (item?.isFinal) isFinal = true;
     }
+    combined = combined.trim();
+    if (!combined) return;
+    latestTranscript = combined;
+    gotResult = true;
 
-    let matched = 0;
-    const charsHtml = [...cleanTarget].map((ch) => {
-      const ok = cleanHeard.includes(ch);
-      if (ok) matched++;
-      return `<span class="zh-font text-lg font-bold ${ok ? 'text-emerald-600' : 'text-rose-600'}">${esc(ch)}</span>`;
-    }).join('');
-    const pct = cleanTarget.length ? Math.round((matched / cleanTarget.length) * 100) : 0;
-
-    resEl.innerHTML = `
-      <div class="flex items-center justify-between gap-2">
-        <span class="font-bold inline-flex items-center gap-1 ${pct >= 80 ? 'text-emerald-600' : 'text-amber-600'}">${ico(pct >= 80 ? 'check' : 'refresh', 14)}<span>${pct >= 80 ? 'Chuẩn xác' : 'Cần đọc rõ hơn'}: ${pct}%</span></span>
-        <span class="opacity-70">Nghe được: <b class="zh-font">${esc(heard)}</b></span>
-      </div>
-      <div class="flex items-center gap-1 pt-1">${charsHtml}</div>
-    `;
+    if (isFinal) {
+      renderPronunciationScore(cleanTargetZh, combined, resEl);
+    } else if (resEl) {
+      resEl.innerHTML = `<div class="inline-flex items-center gap-1.5 flex-wrap opacity-85">${ico('mic', 14)}<span>Đang nhận: <b class="zh-font">${esc(combined)}</b>...</span></div>`;
+    }
   };
+
   rec.onerror = (e) => {
+    const code = e?.error || 'unknown';
+    finishPronSession();
+    if (code === 'aborted') return;
+    const msg = describeMicError(code);
+    const shouldOfferGemini = (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') && canUseGeminiMicFallback();
+    if (shouldOfferGemini) {
+      micSession.preferGeminiFallback = true;
+    }
     if (resEl) {
-      resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Lỗi Micro: ${esc(e.error || 'không rõ')}. Kiểm tra quyền Micro trên trình duyệt.</span></span>`;
+      resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(msg)}${shouldOfferGemini ? ' Bấm nút Mic lần nữa để chuyển sang thu âm Gemini AI.' : ''}</span></span>`;
     }
   };
-  rec.onend = () => {
-    if (btnEl) btnEl.classList.remove('mic-recording');
-    activeSpeechRec = null;
+
+  rec.onaudioend = () => {
+    if (micSession.rec === rec) {
+      setTimeout(() => {
+        if (micSession.rec === rec) {
+          finishPronSession();
+          if (gotResult && latestTranscript) {
+            renderPronunciationScore(cleanTargetZh, latestTranscript, resEl);
+          }
+        }
+      }, 1500);
+    }
   };
-  try { rec.start(); } catch (e) {
-    if (btnEl) btnEl.classList.remove('mic-recording');
-    activeSpeechRec = null;
-    if (resEl) resEl.innerHTML = `<span class="text-rose-600 inline-flex items-center gap-1">${ico('alert', 14)}<span>Không thể bật Mic: ${esc(e.message)}</span></span>`;
+
+  rec.onend = () => {
+    const hadText = latestTranscript;
+    finishPronSession();
+    if (hadText) {
+      renderPronunciationScore(cleanTargetZh, hadText, resEl);
+    }
+  };
+
+  try {
+    rec.start();
+  } catch (e) {
+    finishPronSession();
+    if (canUseGeminiMicFallback()) {
+      micSession.preferGeminiFallback = true;
+      startGeminiVoiceCapture({ purpose: 'pronunciation', targetZh: cleanTargetZh, resultElId, btnEl });
+    } else if (resEl) {
+      resEl.innerHTML = `<span class="text-rose-600 inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Không thể bật Mic: ${esc(e?.message || 'lỗi trình duyệt')}</span></span>`;
+    }
   }
 }
 
@@ -3263,44 +3795,128 @@ function renderApiHub() {
 /* ============================================================================
  * 5. RICH CHINESE TOKEN RENDERING & CONTEXTUAL WORD INSPECTOR
  * ============================================================================ */
+function lookupUniformPinyin(zh) {
+  const clean = String(zh || '').trim();
+  if (!clean) return '';
+  if (window.NshnPinyin && typeof window.NshnPinyin.toPinyin === 'function') {
+    const py = window.NshnPinyin.toPinyin(clean);
+    if (py) return py;
+  }
+  const cached = appState.wordCache[clean] || WORD_CONTEXT_CACHE[clean];
+  if (cached?.py) return cached.py;
+  if (typeof NAME_CHAR_MAP !== 'undefined') {
+    const chars = Array.from(clean);
+    const parts = chars.map((ch) => {
+      const hit = appState.wordCache[ch] || WORD_CONTEXT_CACHE[ch] || NAME_CHAR_MAP[ch];
+      return hit?.py || '';
+    });
+    if (parts.every(Boolean)) return parts.join(' ');
+  }
+  return '';
+}
+
+function sanitizeRichMarkupForRender(input) {
+  let src = String(input == null ? '' : input);
+  let prev = '';
+  let guard = 0;
+  // 1. Unwrap 1-part {{text}} (no pipe) iteratively
+  while (src !== prev && guard < 6) {
+    prev = src;
+    src = src.replace(/\{\{([^{}|]+)\}\}/g, '$1');
+    guard++;
+  }
+  // 2. Unwrap outer {{...}} when it encloses nested {{...}} tags
+  prev = '';
+  guard = 0;
+  while (src !== prev && guard < 6) {
+    prev = src;
+    src = src.replace(/\{\{((?:[^{}]|\{\{[^{}]*\}\})+)\}\}/g, (match, inner) => {
+      return inner.includes('{{') ? inner : match;
+    });
+    guard++;
+  }
+  // 3. Clean any 1-part {{text}} exposed after unwrapping
+  prev = '';
+  guard = 0;
+  while (src !== prev && guard < 4) {
+    prev = src;
+    src = src.replace(/\{\{([^{}|]+)\}\}/g, '$1');
+    guard++;
+  }
+  return src;
+}
+
 function renderRichText(text) {
   if (!text) return '';
+  const src = sanitizeRichMarkupForRender(text);
   let out = '';
-  const regex = /\{\{([^|{}]+)\|([^|{}]*)\|([^|{}]*)\}\}/g;
+  // Supports {{zh|py|vi}}, {{zh|py}}, and cleans extra pipe fields gracefully
+  const regex = /\{\{([^|{}]+)\|([^|{}]*)(?:\|([^{}]*))?\}\}/g;
   let lastIndex = 0;
   let m;
-  while ((m = regex.exec(text)) !== null) {
+  while ((m = regex.exec(src)) !== null) {
     if (m.index > lastIndex) {
-      out += renderPlainWithHanziClick(text.slice(lastIndex, m.index));
+      out += renderPlainWithHanziClick(src.slice(lastIndex, m.index).replace(/\{\{|\}\}/g, ''));
     }
-    const zh = m[1].trim();
-    const py = m[2].trim();
-    const vi = m[3].trim();
-    out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}<rt>${esc(py)}</rt></ruby>`;
+    const zh = String(m[1] || '').replace(/\{\{|\}\}/g, '').trim();
+    const rawPy = String(m[2] || '').replace(/\{\{|\}\}/g, '').trim();
+    const vi = String(m[3] || '').split('|')[0].replace(/\{\{|\}\}/g, '').trim();
+    const hanziCount = (zh.match(/[\u4e00-\u9fff]/g) || []).length;
+
+    if (!zh) {
+      lastIndex = regex.lastIndex;
+      continue;
+    }
+    if (hanziCount === 0) {
+      out += esc(zh).replace(/\n/g, '<br>');
+    } else if (hanziCount > 6 || /[，。！？；：、,.!?;:]/.test(zh)) {
+      // Long AI-wrapped clause or sentence -> split into clickable word tokens with uniform Pinyin
+      out += renderPlainWithHanziClick(zh);
+    } else {
+      const hasValidPy = /[a-zA-Z\u00c0-\u024f]/.test(rawPy);
+      const py = hasValidPy ? rawPy : lookupUniformPinyin(zh);
+      out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}${py ? `<rt>${esc(py)}</rt>` : ''}</ruby>`;
+    }
     lastIndex = regex.lastIndex;
   }
-  if (lastIndex < text.length) {
-    out += renderPlainWithHanziClick(text.slice(lastIndex));
+  if (lastIndex < src.length) {
+    out += renderPlainWithHanziClick(src.slice(lastIndex).replace(/\{\{|\}\}/g, ''));
   }
   return out;
 }
 
 function renderPlainWithHanziClick(chunk) {
-  // Make any unwrapped Hanzi segments clickable for immediate speech & contextual lookup
-  const hanziRe = /([\u4e00-\u9fff]{1,8})/g;
+  const cleanChunk = String(chunk || '').replace(/\{\{|\}\}/g, '');
+  if (!cleanChunk) return '';
+  // Match full contiguous Hanzi runs so pinyin-pro gets full polyphone context
+  const hanziRe = /([\u4e00-\u9fff]+)/g;
   let out = '';
   let last = 0;
   let m;
-  while ((m = hanziRe.exec(chunk)) !== null) {
-    if (m.index > last) out += esc(chunk.slice(last, m.index)).replace(/\n/g, '<br>');
-    const zh = m[1];
-    const cached = appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
-    const py = cached?.py || '';
-    const vi = cached?.vi || '';
-    out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}${py ? `<rt>${esc(py)}</rt>` : ''}</ruby>`;
+  while ((m = hanziRe.exec(cleanChunk)) !== null) {
+    if (m.index > last) out += esc(cleanChunk.slice(last, m.index)).replace(/\n/g, '<br>');
+    const run = m[1];
+    let tokens = null;
+    if (window.NshnPinyin && typeof window.NshnPinyin.segmentHanziWithPinyin === 'function') {
+      tokens = window.NshnPinyin.segmentHanziWithPinyin(run);
+    }
+    if (!Array.isArray(tokens) || !tokens.length) {
+      tokens = [];
+      for (let i = 0; i < run.length; i += 2) {
+        const sub = run.slice(i, i + 2);
+        tokens.push({ zh: sub, py: lookupUniformPinyin(sub) });
+      }
+    }
+    for (const tk of tokens) {
+      const zh = tk.zh;
+      const cached = appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
+      const py = String(tk.py || cached?.py || lookupUniformPinyin(zh) || '').trim();
+      const vi = String(cached?.vi || '').trim();
+      out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}${py ? `<rt>${esc(py)}</rt>` : ''}</ruby>`;
+    }
     last = hanziRe.lastIndex;
   }
-  if (last < chunk.length) out += esc(chunk.slice(last)).replace(/\n/g, '<br>');
+  if (last < cleanChunk.length) out += esc(cleanChunk.slice(last)).replace(/\n/g, '<br>');
   return out;
 }
 
@@ -3351,22 +3967,24 @@ function renderWordContexts(contexts) {
     return;
   }
   list.innerHTML = contexts.map((c) => {
-    const safeEx = (c.zh || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const cleanZh = stripRichMarkup(c.zh || '');
+    const cleanVi = stripRichMarkup(c.vi || '');
+    const safeEx = cleanZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return `
-    <div class="subtle p-3 space-y-1">
-      <div class="flex items-center justify-between gap-2 text-[11px]">
-        <span class="font-bold" style="color:var(--accent);">${esc(c.tag || 'Hoàn cảnh')}</span>
-        <span class="opacity-70">${esc(c.tone || '')}</span>
+    <div class="subtle p-3 space-y-1 max-w-full min-w-0">
+      <div class="flex items-center justify-between gap-2 text-[11px] min-w-0">
+        <span class="font-bold truncate" style="color:var(--accent);">${esc(c.tag || 'Hoàn cảnh')}</span>
+        <span class="opacity-70 shrink-0">${esc(c.tone || '')}</span>
       </div>
-      <div class="flex items-start justify-between gap-2">
-        <div class="zh-font text-base font-medium leading-snug" style="color:var(--zh-color);">${esc(c.zh || '')}</div>
+      <div class="flex items-start justify-between gap-2 min-w-0">
+        <div class="zh-font text-base font-medium leading-snug min-w-0 flex-1 break-words" style="color:var(--zh-color);">${esc(cleanZh)}</div>
         <div class="flex items-center gap-0.5 shrink-0">
-          <button onclick="speakZh('${esc(safeEx)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe câu ví dụ" aria-label="Nghe câu ví dụ">${ico('volume', 14)}</button>
+          <button onclick="speakZh('${esc(safeEx)}', appState.settings.audio.rate, '', { context: 'inspect' })" class="icon-btn-sm" title="Nghe câu ví dụ bản xứ" aria-label="Nghe câu ví dụ">${ico('volume', 14)}</button>
           <button onclick="copyZhText('${esc(safeEx)}')" class="icon-btn-sm" title="Sao chép tiếng Trung" aria-label="Sao chép">${ico('copy', 13)}</button>
         </div>
       </div>
-      <div class="text-[11px] opacity-75">${esc(c.py || '')}</div>
-      <div class="text-xs opacity-90">${esc(c.vi || '')}</div>
+      <div class="text-[11px] opacity-75 break-words">${esc(c.py || '')}</div>
+      <div class="text-xs opacity-90 break-words">${esc(cleanVi)}</div>
     </div>`;
   }).join('');
 }
@@ -3718,26 +4336,26 @@ function renderStoryFeed(scrollOptions = {}) {
 
   feed.innerHTML = life.chapters.map((ch, idx) => {
     const userBubble = ch.userAction ? `
-      <div class="flex justify-end">
-        <div class="max-w-[88%] sm:max-w-[78%] btn-primary rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm shadow-xs">
+      <div class="flex justify-end max-w-full min-w-0">
+        <div class="max-w-[88%] sm:max-w-[78%] btn-primary rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm shadow-xs break-words min-w-0">
           <div class="text-[10px] opacity-80 mb-0.5 font-semibold">Lựa chọn của ${esc(life.protagonist.nameVi)}</div>
-          <div class="leading-relaxed">${esc(ch.userAction)}</div>
+          <div class="leading-relaxed break-words">${esc(stripRichMarkup(ch.userAction))}</div>
         </div>
       </div>
     ` : '';
 
-    const betterZhPlain = (ch.userFeedback?.betterZh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const betterZhPlain = stripRichMarkup(ch.userFeedback?.betterZh || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const feedbackBox = (dp.feedback && ch.userFeedback && (ch.userFeedback.note || ch.userFeedback.betterZh)) ? `
-      <div class="pt-0.5">
+      <div class="pt-0.5 max-w-full min-w-0">
         <button type="button" onclick="document.getElementById('ch-fb-${idx}')?.classList.toggle('hidden')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5">${ico('edit', 13)}<span>Xem gợi ý diễn đạt tự nhiên hơn</span></button>
         <div id="ch-fb-${idx}" class="hidden accent-soft p-3 mt-2 text-xs space-y-1.5">
-          ${ch.userFeedback.note ? `<div class="opacity-90">${esc(ch.userFeedback.note)}</div>` : ''}
+          ${ch.userFeedback.note ? `<div class="opacity-90 break-words">${esc(stripRichMarkup(ch.userFeedback.note))}</div>` : ''}
           ${ch.userFeedback.betterZh ? `
-            <div class="card p-2.5 flex items-start justify-between gap-2">
-              <div class="min-w-0">
+            <div class="card p-2.5 flex items-start justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1">
                 <div class="zh-font text-base font-semibold" style="color:var(--zh-color);">${renderRichText(ch.userFeedback.betterZh)}</div>
-                ${ch.userFeedback.betterPy ? `<div class="text-[11px] opacity-75">${esc(ch.userFeedback.betterPy)}</div>` : ''}
-                ${ch.userFeedback.betterVi ? `<div class="text-xs opacity-90 mt-0.5">${esc(ch.userFeedback.betterVi)}</div>` : ''}
+                ${ch.userFeedback.betterPy ? `<div class="text-[11px] opacity-75 break-words">${esc(ch.userFeedback.betterPy)}</div>` : ''}
+                ${ch.userFeedback.betterVi ? `<div class="text-xs opacity-90 mt-0.5 break-words">${esc(stripRichMarkup(ch.userFeedback.betterVi))}</div>` : ''}
               </div>
               <div class="flex items-center gap-0.5 shrink-0">
                 <button onclick="speakZh('${esc(betterZhPlain)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
@@ -3750,27 +4368,27 @@ function renderStoryFeed(scrollOptions = {}) {
 
     const blocksHtml = (ch.blocks || []).map((b, bIdx) => {
       if (b.type === 'dialogue') {
-        const plainZh = (b.zhRaw || b.zh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1');
+        const plainZh = stripRichMarkup(b.zhRaw || b.zh || '');
         const safePlainZh = plainZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeRole = [b.speaker, b.speakerRole].filter(Boolean).join(' · ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeTone = String(b.tone || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
-          <div class="subtle p-3.5 space-y-2 ${blindCls}" onclick="if(this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-bold section-heading min-w-0" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(b.speaker || 'Nhân vật')}${b.tone ? ` <span class="font-normal opacity-75">(${esc(b.tone)})</span>` : ''}</span></div>
+          <div class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
+              <div class="text-xs font-bold section-heading min-w-0 flex-1" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}</span></div>
               <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                <button onclick="speakZh('${safePlainZh}', appState.settings.audio.slowRate || 0.7, '${safeRole}', { context: 'dialogue', tone: '${safeTone}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 14)}<span>0.7×</span></button>
-                <button onclick="speakZh('${safePlainZh}', appState.settings.audio.rate || 1.0, '${safeRole}', { context: 'dialogue', tone: '${safeTone}' })" class="icon-btn icon-btn-accent" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 15)}</button>
-                <button onclick="runPronunciationTest('${safePlainZh}', 'dlg-mic-${idx}-${bIdx}', this)" class="icon-btn" title="Luyện nói zh-CN chấm điểm" aria-label="Bật mic nói zh-CN">${ico('mic', 15)}</button>
-                <button onclick="copyZhText('${safePlainZh}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
+                <button onclick="speakZh('${esc(safePlainZh)}', appState.settings.audio.slowRate || 0.7, '${esc(safeRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 14)}<span>0.7×</span></button>
+                <button onclick="speakZh('${esc(safePlainZh)}', appState.settings.audio.rate || 1.0, '${esc(safeRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn icon-btn-accent" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 15)}</button>
+                <button onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this)" class="icon-btn" title="Luyện nói zh-CN chấm điểm" aria-label="Bật mic nói zh-CN">${ico('mic', 15)}</button>
+                <button onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
               </div>
             </div>
             <div class="dlg-tokens rich-text leading-[2.5]">${renderRichText(b.zh || plainZh)}</div>
-            <div class="dlg-vi-text text-xs sm:text-sm opacity-85 border-t pt-2" style="border-color:var(--border);">
-              ${esc(b.vi || '')}
+            <div class="dlg-vi-text text-xs sm:text-sm opacity-85 border-t pt-2 break-words" style="border-color:var(--border);">
+              ${esc(stripRichMarkup(b.vi || ''))}
               ${life.config?.blindMode ? `<span class="text-[10px] opacity-65 ml-1">(chạm để xem/ẩn)</span>` : ''}
             </div>
-            <div id="dlg-mic-${idx}-${bIdx}" class="hidden card p-2.5 text-xs space-y-1"></div>
+            <div id="dlg-mic-${idx}-${bIdx}" class="hidden card p-2.5 text-xs space-y-1 break-words"></div>
           </div>
         `;
       }
@@ -3778,38 +4396,41 @@ function renderStoryFeed(scrollOptions = {}) {
     }).join('');
 
     const sensoryBox = (dp.sensory && ch.sensory) ? `
-      <div class="subtle px-3 py-2 text-xs italic opacity-80 flex items-start gap-2">
+      <div class="subtle px-3 py-2 text-xs italic opacity-80 flex items-start gap-2 min-w-0">
         <span class="mt-0.5 shrink-0" style="color:var(--accent);">${ico('wind', 14)}</span>
-        <span>${esc(ch.sensory)}</span>
+        <span class="min-w-0 break-words">${esc(stripRichMarkup(ch.sensory))}</span>
       </div>
     ` : '';
 
     const causalBox = (dp.causal && ch.causalSummary) ? `
-      <div class="subtle p-3 text-xs space-y-1.5">
+      <div class="subtle p-3 text-xs space-y-1.5 min-w-0">
         <div class="font-bold section-heading" style="color:var(--accent);">${ico('scale', 16)}<span>Nhân – Quả &amp; Biến chuyển thế giới</span></div>
-        <div class="opacity-85 leading-relaxed">${esc(ch.causalSummary)}</div>
+        <div class="opacity-85 leading-relaxed break-words">${esc(stripRichMarkup(ch.causalSummary))}</div>
       </div>
     ` : '';
 
     const framesBox = (dp.frames && Array.isArray(ch.frames) && ch.frames.length) ? `
-      <div class="subtle p-3 text-xs space-y-2">
+      <div class="subtle p-3 text-xs space-y-2 min-w-0">
         <div class="font-bold section-heading" style="color:var(--accent);">${ico('layers', 16)}<span>Khung câu thực chiến rút ra từ chương này</span></div>
         ${ch.frames.map((f) => {
-          const safeFrameEx = (f.example || f.pattern || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const cleanPattern = stripRichMarkup(f.pattern || '');
+          const cleanExample = stripRichMarkup(f.example || '');
+          const cleanVi = stripRichMarkup(f.vi || '');
+          const safeFrameEx = (cleanExample || cleanPattern).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           return `
-          <div class="card p-2.5 space-y-1">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="zh-font text-sm font-semibold" style="color:var(--zh-color);">${esc(f.pattern || '')}</div>
-                <div class="text-[11px] opacity-75">${esc(f.py || '')}</div>
+          <div class="card p-2.5 space-y-1 min-w-0">
+            <div class="flex items-start justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1">
+                <div class="zh-font text-sm font-semibold" style="color:var(--zh-color);">${esc(cleanPattern)}</div>
+                <div class="text-[11px] opacity-75 break-words">${esc(f.py || '')}</div>
               </div>
               <div class="flex items-center gap-0.5 shrink-0">
                 <button onclick="speakZh('${esc(safeFrameEx)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe mẫu câu" aria-label="Nghe mẫu câu">${ico('volume', 14)}</button>
                 <button onclick="copyZhText('${esc(safeFrameEx)}')" class="icon-btn-sm" title="Sao chép mẫu câu" aria-label="Sao chép">${ico('copy', 13)}</button>
               </div>
             </div>
-            <div class="opacity-90">${esc(f.vi || '')}</div>
-            ${f.example ? `<div class="text-[11px] opacity-80 pt-1 border-t" style="border-color:var(--border);">VD: <span class="zh-font">${esc(f.example)}</span></div>` : ''}
+            <div class="opacity-90 break-words">${esc(cleanVi)}</div>
+            ${cleanExample ? `<div class="text-[11px] opacity-80 pt-1 border-t break-words" style="border-color:var(--border);">VD: <span class="zh-font">${esc(cleanExample)}</span></div>` : ''}
           </div>`;
         }).join('')}
       </div>
@@ -3817,19 +4438,19 @@ function renderStoryFeed(scrollOptions = {}) {
 
     const chapterAnchorId = ch.id || `ch_${idx}`;
     return `
-      <article id="story-chapter-${idx}" data-chapter-id="${esc(chapterAnchorId)}" data-chapter-index="${idx}" class="space-y-3 scene-enter scroll-mt-3">
+      <article id="story-chapter-${idx}" data-chapter-id="${esc(chapterAnchorId)}" data-chapter-index="${idx}" class="space-y-3 scene-enter scroll-mt-3 max-w-full min-w-0">
         ${userBubble}
-        <div id="story-chapter-head-${idx}" class="card p-4 sm:p-5 space-y-3.5 shadow-xs scroll-mt-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color:var(--border);">
-            <div>
-              <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--accent);">Chương ${ch.number || (idx + 1)}${ch.timeLocation ? ` · ${esc(ch.timeLocation)}` : ''}</div>
-              <h3 class="font-bold text-base sm:text-lg leading-snug">${esc(ch.title || `Chương ${idx + 1}`)}</h3>
+        <div id="story-chapter-head-${idx}" class="card p-3.5 sm:p-5 space-y-3.5 shadow-xs scroll-mt-3 max-w-full min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 min-w-0" style="border-color:var(--border);">
+            <div class="min-w-0">
+              <div class="text-[11px] font-bold uppercase tracking-wider break-words" style="color:var(--accent);">Chương ${ch.number || (idx + 1)}${ch.timeLocation ? ` · ${esc(stripRichMarkup(ch.timeLocation))}` : ''}</div>
+              <h3 class="font-bold text-base sm:text-lg leading-snug break-words">${esc(stripRichMarkup(ch.title || `Chương ${idx + 1}`))}</h3>
             </div>
-            ${ch.metaModel ? `<span class="text-[10px] opacity-55 font-mono">${esc(ch.metaModel)}</span>` : ''}
+            ${ch.metaModel ? `<span class="text-[10px] opacity-55 font-mono break-all">${esc(ch.metaModel)}</span>` : ''}
           </div>
           ${feedbackBox}
           ${sensoryBox}
-          <div class="space-y-3">${blocksHtml}</div>
+          <div class="space-y-3 min-w-0">${blocksHtml}</div>
           ${causalBox}
           ${framesBox}
         </div>
@@ -3855,6 +4476,87 @@ function renderStoryFeed(scrollOptions = {}) {
   }
 }
 
+function extractSuggestionFullZh(s) {
+  if (!s || typeof s !== 'object') return '';
+  const candidates = [];
+  if (s.zhRaw) candidates.push(stripRichMarkup(s.zhRaw));
+  if (s.zh) candidates.push(stripRichMarkup(s.zh));
+
+  const actionClean = stripRichMarkup(s.action || '');
+  if (actionClean) {
+    const quoted = actionClean.match(/[“"「『]([^”"」』]*[\u4e00-\u9fff][^”"」』]*)[”"」』]/);
+    if (quoted && quoted[1]) {
+      candidates.push(stripRichMarkup(quoted[1]));
+    } else if (/[\u4e00-\u9fff]/.test(actionClean)) {
+      const zhSpan = actionClean.match(/[\u4e00-\u9fff][\u4e00-\u9fff0-9\s，。！？；：、,.!?;:~—…“”"'（）()《》·-]*/);
+      if (zhSpan && zhSpan[0]) {
+        candidates.push(stripRichMarkup(zhSpan[0]));
+      }
+    }
+  }
+
+  let best = '';
+  let bestHanziCount = 0;
+  for (const cand of candidates) {
+    const trimmed = String(cand || '').trim();
+    if (!trimmed) continue;
+    const hanziCount = (trimmed.match(/[\u4e00-\u9fff]/g) || []).length;
+    if (hanziCount > bestHanziCount || (hanziCount === bestHanziCount && trimmed.length > best.length)) {
+      best = trimmed;
+      bestHanziCount = hanziCount;
+    }
+  }
+  return best;
+}
+
+function getCurrentSuggestionsList() {
+  const life = getActiveLife();
+  const lastCh = life?.chapters?.[life.chapters.length - 1];
+  return Array.isArray(lastCh?.suggestions) ? lastCh.suggestions : [];
+}
+
+function speakSuggestion(idx, speedMode = 'normal', forceRefresh = false) {
+  const sugs = getCurrentSuggestionsList();
+  const s = sugs[idx];
+  if (!s) return;
+  const fullZh = extractSuggestionFullZh(s);
+  if (!fullZh) {
+    showToast('Gợi ý này chưa có câu tiếng Trung để phát âm.');
+    return;
+  }
+  const life = getActiveLife();
+  const protagonistRole = [life?.protagonist?.nameVi, life?.protagonist?.role]
+    .filter(Boolean)
+    .join(' · ');
+  const rate = speedMode === 'slow'
+    ? (appState.settings.audio.slowRate || 0.7)
+    : (appState.settings.audio.rate || 1.0);
+  speakZh(fullZh, rate, protagonistRole, {
+    context: 'suggestion',
+    tone: '',
+    forceRefresh: Boolean(forceRefresh)
+  });
+}
+
+function copySuggestionZh(idx) {
+  const sugs = getCurrentSuggestionsList();
+  const s = sugs[idx];
+  if (!s) return;
+  const fullZh = extractSuggestionFullZh(s);
+  if (!fullZh) return;
+  copyZhText(fullZh);
+}
+
+function pickSuggestionByIndex(idx) {
+  const sugs = getCurrentSuggestionsList();
+  const s = sugs[idx];
+  if (!s) return;
+  const fullZh = extractSuggestionFullZh(s);
+  const cleanVi = stripRichMarkup(s.vi || s.action || '');
+  const actionText = stripRichMarkup(s.action || fullZh || cleanVi);
+  pickSuggestion(actionText);
+}
+
 function renderSuggestions() {
   const life = getActiveLife();
   const wrap = document.getElementById('suggestions-wrap');
@@ -3878,29 +4580,22 @@ function renderSuggestions() {
       : `<span>Mở rộng</span>${ico('chevronRight', 13)}`;
   }
 
-  const protagonistRole = [life?.protagonist?.nameVi, life?.protagonist?.role]
-    .filter(Boolean)
-    .join(' · ')
-    .replace(/\\/g, '\\\\')
-    .replace(/'/g, "\\'");
-
-  panel.innerHTML = sugs.map((s) => {
-    const plainZh = (s.zh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1');
-    const actionText = (s.action || plainZh || s.vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const safePlain = plainZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const safeTone = String(s.label || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  panel.innerHTML = sugs.map((s, idx) => {
+    const plainZh = extractSuggestionFullZh(s);
+    const cleanVi = stripRichMarkup(s.vi || s.action || '');
+    const zhForRender = (s.zh && stripRichMarkup(s.zh).length >= plainZh.length) ? s.zh : plainZh;
     return `
-      <div class="subtle px-3 py-2 flex items-start justify-between gap-2 hover:border-[var(--accent)] transition">
-        <div class="flex-1 min-w-0 cursor-pointer" onclick="pickSuggestion('${esc(actionText)}')">
-          <div class="text-[11px] font-bold" style="color:var(--accent);">${esc(s.label || 'Gợi ý')}</div>
-          ${s.zh ? `<div class="suggestion-ruby-wrap">${renderRichText(s.zh)}</div>` : ''}
-          <div class="text-xs opacity-80 leading-snug">${esc(s.vi || s.action || '')}</div>
+      <div class="subtle px-2.5 sm:px-3 py-2 flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 max-w-full min-w-0 hover:border-[var(--accent)] transition">
+        <div class="flex-1 min-w-0 cursor-pointer" onclick="pickSuggestionByIndex(${idx})">
+          <div class="text-[11px] font-bold break-words" style="color:var(--accent);">${esc(stripRichMarkup(s.label || 'Gợi ý'))}</div>
+          ${zhForRender ? `<div class="suggestion-ruby-wrap">${renderRichText(zhForRender)}</div>` : ''}
+          <div class="text-xs opacity-80 leading-snug break-words">${esc(cleanVi)}</div>
         </div>
-        <div class="flex items-center gap-0.5 shrink-0 pt-0.5" onclick="event.stopPropagation()">
-          ${plainZh ? `<button type="button" onclick="speakZh('${esc(safePlain)}', appState.settings.audio.slowRate || 0.7, '${esc(protagonistRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>` : ''}
-          ${plainZh ? `<button type="button" onclick="speakZh('${esc(safePlain)}', appState.settings.audio.rate || 1.0, '${esc(protagonistRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-sm icon-btn-accent" title="Nghe câu gợi ý 1.0×" aria-label="Nghe câu gợi ý 1x">${ico('volume', 14)}</button>` : ''}
-          ${plainZh ? `<button type="button" onclick="copyZhText('${esc(safePlain)}')" class="icon-btn-sm" title="Sao chép tiếng Trung" aria-label="Sao chép">${ico('copy', 13)}</button>` : ''}
-          <button type="button" onclick="pickSuggestion('${esc(actionText)}')" class="icon-btn-sm icon-btn-accent" title="Chọn gợi ý này" aria-label="Chọn gợi ý">${ico('arrowUpRight', 14)}</button>
+        <div class="flex items-center gap-0.5 shrink-0 pt-0.5 ml-auto" onclick="event.stopPropagation()">
+          ${plainZh ? `<button type="button" onclick="speakSuggestion(${idx}, 'slow')" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>` : ''}
+          ${plainZh ? `<button type="button" onclick="speakSuggestion(${idx}, 'normal')" class="icon-btn-sm icon-btn-accent" title="Nghe trọn câu gợi ý 1.0×" aria-label="Nghe câu gợi ý 1x">${ico('volume', 14)}</button>` : ''}
+          ${plainZh ? `<button type="button" onclick="copySuggestionZh(${idx})" class="icon-btn-sm" title="Sao chép tiếng Trung" aria-label="Sao chép">${ico('copy', 13)}</button>` : ''}
+          <button type="button" onclick="pickSuggestionByIndex(${idx})" class="icon-btn-sm icon-btn-accent" title="Chọn gợi ý này" aria-label="Chọn gợi ý">${ico('arrowUpRight', 14)}</button>
         </div>
       </div>
     `;
@@ -4046,9 +4741,9 @@ NGUYÊN TẮC CỐT LÕI:
     { "nameZh": "Chữ Hán", "nameVi": "Hán Việt", "namePy": "Pinyin", "role": "Vai trò", "affectionDelta": 3, "appearance": "Ngoại hình nếu mới xuất hiện", "psychology": "Tâm lý cập nhật", "thought": "Suy nghĩ thầm kín mới" }
   ],
   "suggestions": [
-    { "label": "Hướng 1 (Tự nhiên / Khéo léo)", "action": "Hành động + câu thoại tiếng Trung", "zh": "{{好的|hǎo de|vâng}}...", "vi": "Nghĩa tiếng Việt" },
-    { "label": "Hướng 2 (Chủ động đẩy tình tiết)", "action": "...", "zh": "...", "vi": "..." },
-    { "label": "Hướng 3 (Bất ngờ / Khác biệt)", "action": "...", "zh": "...", "vi": "..." }
+    { "label": "Hướng 1 (Tự nhiên / Khéo léo)", "action": "Hành động + câu thoại tiếng Trung", "zh": "{{好的|hǎo de|vâng}}...", "zhRaw": "好的...", "vi": "Nghĩa tiếng Việt" },
+    { "label": "Hướng 2 (Chủ động đẩy tình tiết)", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." },
+    { "label": "Hướng 3 (Bất ngờ / Khác biệt)", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." }
   ]
 }`;
 
@@ -4458,12 +5153,14 @@ function renderNotebook() {
     body.innerHTML = `
       <button onclick="startReflexDrill()" class="btn-primary w-full py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">${ico('zap', 14)}<span>Ôn phản xạ 60 giây (Offline)</span></button>
       ${vocab.length ? vocab.map((v, i) => {
-        const safeZh = (v.zh || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const cleanZh = stripRichMarkup(v.zh || '');
+        const cleanVi = stripRichMarkup(v.vi || '');
+        const safeZh = cleanZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
-        <div class="subtle p-2.5 flex items-center justify-between gap-2 text-xs">
-          <div class="min-w-0 cursor-pointer flex-1" onclick="inspectWord('${esc(safeZh)}','${esc(v.py)}','${esc(v.vi)}')">
-            <div class="zh-font text-lg font-bold leading-tight" style="color:var(--zh-color);">${esc(v.zh)}</div>
-            <div class="text-[11px] opacity-75">${esc(v.py)} — ${esc(v.vi)}</div>
+        <div class="subtle p-2.5 flex items-center justify-between gap-2 text-xs max-w-full min-w-0">
+          <div class="min-w-0 cursor-pointer flex-1" onclick="inspectWord('${esc(safeZh)}','${esc(v.py)}','${esc(cleanVi)}')">
+            <div class="zh-font text-lg font-bold leading-tight break-words" style="color:var(--zh-color);">${esc(cleanZh)}</div>
+            <div class="text-[11px] opacity-75 break-words">${esc(v.py)} — ${esc(cleanVi)}</div>
           </div>
           <div class="flex items-center gap-0.5 shrink-0">
             <button onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="icon-btn-sm" title="Nghe phát âm" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
@@ -4476,13 +5173,16 @@ function renderNotebook() {
   } else if (currentNotebookTab === 'frames') {
     const frames = life.frames || [];
     body.innerHTML = frames.length ? frames.map((f) => {
-      const safeEx = (f.example || f.pattern || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const cleanPattern = stripRichMarkup(f.pattern || '');
+      const cleanExample = stripRichMarkup(f.example || '');
+      const cleanVi = stripRichMarkup(f.vi || '');
+      const safeEx = (cleanExample || cleanPattern).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       return `
-      <div class="subtle p-3 space-y-1 text-xs">
-        <div class="zh-font text-base font-semibold" style="color:var(--zh-color);">${esc(f.pattern)}</div>
-        <div class="text-[11px] opacity-75">${esc(f.py || '')}</div>
-        <div>${esc(f.vi || '')}</div>
-        ${f.example ? `<div class="pt-1 border-t border-black/10 flex items-center justify-between gap-2"><span class="zh-font opacity-90 min-w-0">${esc(f.example)}</span><div class="flex items-center gap-0.5 shrink-0"><button onclick="speakZh('${esc(safeEx)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe ví dụ" aria-label="Nghe ví dụ">${ico('volume', 14)}</button><button onclick="copyZhText('${esc(safeEx)}')" class="icon-btn-sm" title="Sao chép" aria-label="Sao chép">${ico('copy', 13)}</button></div></div>` : ''}
+      <div class="subtle p-3 space-y-1 text-xs max-w-full min-w-0">
+        <div class="zh-font text-base font-semibold break-words" style="color:var(--zh-color);">${esc(cleanPattern)}</div>
+        <div class="text-[11px] opacity-75 break-words">${esc(f.py || '')}</div>
+        <div class="break-words">${esc(cleanVi)}</div>
+        ${cleanExample ? `<div class="pt-1 border-t border-black/10 flex items-center justify-between gap-2 min-w-0"><span class="zh-font opacity-90 min-w-0 flex-1 break-words">${esc(cleanExample)}</span><div class="flex items-center gap-0.5 shrink-0"><button onclick="speakZh('${esc(safeEx)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe ví dụ" aria-label="Nghe ví dụ">${ico('volume', 14)}</button><button onclick="copyZhText('${esc(safeEx)}')" class="icon-btn-sm" title="Sao chép" aria-label="Sao chép">${ico('copy', 13)}</button></div></div>` : ''}
       </div>`;
     }).join('') : `<div class="text-xs opacity-65 text-center py-4">Các khung câu thực chiến sẽ tự động được trích xuất sau mỗi chương truyện.</div>`;
   }
@@ -5497,8 +6197,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v8';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=6', './audio-engine.js?v=8', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v10';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=8', './audio-engine.js?v=10', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -5592,6 +6292,23 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+function refreshViewsForPinyin() {
+  if (currentView === 'story') {
+    renderStoryFeed({ mode: 'preserve' });
+    renderSuggestions();
+  } else if (currentView === 'sandbox') {
+    renderSandboxFeed();
+  }
+  if (!document.getElementById('modal-assistant')?.classList.contains('hidden')) {
+    renderAssistantFeed();
+  }
+  if (!document.getElementById('modal-studio')?.classList.contains('hidden')) {
+    updateTypoPreview();
+  }
+}
+
+window.addEventListener('nshn-pinyin-ready', refreshViewsForPinyin);
+
 async function initApp() {
   loadStateSync();
   ensureProviderConfig();
@@ -5613,7 +6330,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=8')
+    navigator.serviceWorker.register('./sw.js?v=10')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
