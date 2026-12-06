@@ -1,0 +1,6 @@
+{
+  "name": "人生汉语",
+  "description": "Ứng dụng Web / PWA học tiếng Trung nhập vai ngôi thứ 3 toàn tri, tra từ theo hoàn cảnh, phát âm bản xứ zh-CN và điều phối đa API.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
