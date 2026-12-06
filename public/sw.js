@@ -1,11 +1,11 @@
-const CACHE_NAME = 'nshn-pwa-v6';
+const CACHE_NAME = 'nshn-pwa-v7';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './api-client.js?v=6',
-  './manifest.json?v=5',
-  './icon-192.png?v=5',
-  './icon-512.png?v=5'
+  './manifest.json?v=7',
+  './icon-192.png?v=7',
+  './icon-512.png?v=7'
 ];
 
 self.addEventListener('install', (event) => {
