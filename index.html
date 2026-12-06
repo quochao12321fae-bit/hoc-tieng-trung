@@ -426,7 +426,8 @@
       line-height: 1.2;
       color: var(--rt-color);
       font-weight: 500;
-      user-select: none;
+      user-select: text;
+      -webkit-user-select: text;
       padding-bottom: 2px;
       overflow-wrap: anywhere;
     }
@@ -438,7 +439,7 @@
 
     /* Blind Listening / Hide Answer Mode */
     .blind-active .dlg-tokens ruby rt { opacity: 0 !important; }
-    .blind-active .dlg-vi-text { filter: blur(6px); user-select: none; cursor: pointer; transition: filter 0.2s ease; }
+    .blind-active .dlg-vi-text { filter: blur(6px); cursor: pointer; transition: filter 0.2s ease; }
     .dlg-revealed .dlg-tokens ruby rt { opacity: 1 !important; }
     .dlg-revealed .dlg-vi-text { filter: none !important; }
 
@@ -460,6 +461,46 @@
     }
     .suggestion-ruby-wrap ruby.zh-token {
       font-size: calc(var(--zh-size) * 0.9);
+    }
+
+    /* Smooth Text Selection & Copy Across All Content Surfaces (iPhone / Android / Desktop) */
+    .selectable-text,
+    .story-para,
+    .rich-text,
+    .dlg-tokens,
+    .dlg-vi-text,
+    .suggestion-ruby-wrap,
+    .zh-font,
+    ruby.zh-token,
+    ruby.zh-token rt,
+    #story-feed,
+    #story-feed *,
+    #sandbox-feed,
+    #sandbox-feed *,
+    #suggestions-panel,
+    #suggestions-panel *,
+    #notebook-body,
+    #notebook-body *,
+    #assistant-feed,
+    #assistant-feed *,
+    #modal-word,
+    #modal-word *,
+    #view-home p,
+    #view-home h1,
+    #view-home h2,
+    #view-home h3 {
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
+    button,
+    button *,
+    .icon-btn,
+    .icon-btn-sm,
+    .icon-btn-pill,
+    .studio-tab-btn {
+      user-select: none;
+      -webkit-user-select: none;
     }
 
     /* Scrollbar */
@@ -520,7 +561,6 @@
         <div id="header-title" class="text-sm sm:text-base font-bold leading-tight truncate zh-font">
           人生汉语
         </div>
-        <div id="header-sub" class="text-[11px] opacity-65 truncate">Ngôi thứ 3 toàn tri · Âm thanh bản xứ &amp; Luyện mic</div>
       </div>
     </div>
   </div>
@@ -529,13 +569,9 @@
     <button id="btn-view-tools" onclick="toggleViewTools()" class="hidden btn-outline w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Tùy chọn chương &amp; công cụ nhanh" aria-label="Tùy chọn nhanh">
       <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
     </button>
-    <button id="btn-open-assistant" onclick="openAssistantModal()" class="hidden btn-outline px-2.5 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" title="Trợ lý AI Toàn Năng">
+    <button id="btn-open-assistant" onclick="openAssistantModal()" class="btn-outline px-2.5 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" title="AI助手" aria-label="AI助手">
       <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
-      <span class="hidden sm:inline">Trợ lý</span>
-    </button>
-    <button onclick="openStudioModal('api')" id="btn-api-status" class="btn-outline px-2.5 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 max-w-[135px] sm:max-w-[185px] truncate whitespace-nowrap" title="Kho API Key &amp; Nguồn dự phòng">
-      <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
-      <span>Nhập API</span>
+      <span>AI助手</span>
     </button>
     <button id="btn-open-notebook" onclick="toggleNotebook()" class="hidden btn-primary px-2.5 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" title="Sổ Tay Nhân Sinh">
       <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h4"/></svg>
@@ -568,8 +604,6 @@
           <span style="color: var(--accent);" class="font-semibold">Ngôi thứ 3 toàn tri</span>
           <span aria-hidden="true">·</span>
           <span>Phát âm zh-CN &amp; Luyện mic</span>
-          <span aria-hidden="true">·</span>
-          <span>Đa API (Gemini · OpenRouter · Groq)</span>
         </div>
         <h1 class="text-xl sm:text-3xl font-bold leading-snug tracking-tight" style="text-wrap: balance;">
           Học Tiếng Trung Cấp Tốc Qua Tiểu Thuyết Nhập Vai &amp; Nhân Quả
@@ -919,45 +953,63 @@
   </div>
 </div>
 
-<!-- ==================== MODAL: OMNISCIENT AI ASSISTANT ==================== -->
+<!-- ==================== MODAL: AI助手 (MULTI-SESSION CHAT ASSISTANT) ==================== -->
 <div id="modal-assistant" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end" onclick="if(event.target===this) closeModal('modal-assistant')">
-  <div class="card w-full sm:max-w-md h-full rounded-none sm:rounded-l-2xl flex flex-col shadow-2xl overflow-hidden safe-drawer-top">
-    <div class="px-4 py-3 border-b flex items-center justify-between gap-2" style="border-color: var(--border);">
-      <div class="min-w-0">
-        <div class="font-bold text-sm section-heading">
-          <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
-          <span>Trợ Lý AI Giao Tiếp &amp; Đạo Diễn</span>
+  <div class="card w-full sm:max-w-lg h-full rounded-none sm:rounded-l-2xl flex flex-col shadow-2xl overflow-hidden safe-drawer-top max-w-full min-w-0">
+    <!-- Top Header -->
+    <div class="px-3.5 sm:px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0 min-w-0" style="border-color: var(--border);">
+      <div class="min-w-0 flex-1">
+        <div class="font-bold text-sm section-heading min-w-0">
+          <svg class="icon-svg shrink-0" width="16" height="16" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+          <span class="truncate">AI助手</span>
         </div>
-        <div id="asst-context-badge" class="text-[11px] opacity-65 mt-0.5 truncate">Trò chuyện tự nhiên · Âm thanh &amp; Mic zh-CN · Chỉnh NPC / kịch bản</div>
+        <div id="asst-context-badge" class="text-[11px] opacity-65 mt-0.5 truncate">Trò chuyện &amp; Luyện tiếng Trung nhiều lượt</div>
       </div>
-      <button onclick="closeModal('modal-assistant')" class="icon-btn" title="Đóng" aria-label="Đóng">
-        <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-      </button>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="btn-asst-history" type="button" onclick="toggleAssistantHistoryPanel()" class="btn-outline px-2 h-8 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap" title="Lịch sử cuộc trò chuyện" aria-label="Lịch sử cuộc trò chuyện">
+          <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span>Lịch sử (<span id="asst-session-count">1</span>)</span>
+        </button>
+        <button type="button" onclick="createNewAssistantSession(true)" class="btn-primary px-2.5 h-8 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap" title="Cuộc trò chuyện mới" aria-label="Cuộc trò chuyện mới">
+          <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+          <span>Mới</span>
+        </button>
+        <button type="button" onclick="closeModal('modal-assistant')" class="icon-btn" title="Đóng" aria-label="Đóng">
+          <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
     </div>
 
-    <div id="assistant-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip p-3.5 space-y-3 text-sm max-w-full min-w-0"></div>
-
-    <div class="border-t p-3 safe-bottom space-y-2 max-w-full min-w-0 overflow-x-clip" style="border-color: var(--border);">
-      <div class="flex gap-1.5 overflow-x-auto pb-0.5 text-[11px] max-w-full">
-        <button onclick="sendAssistantQuick('你好！最近怎么样？Mình muốn luyện trò chuyện tự nhiên theo bối cảnh hiện tại.')" class="subtle px-2.5 py-1 rounded-lg shrink-0 inline-flex items-center gap-1 hover:border-[var(--accent)] transition">
-          <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-          <span>Bắt chuyện tiếng Trung</span>
-        </button>
-        <button onclick="sendAssistantQuick('Chương sau đẩy câu chuyện sang một bước ngoặt bất ngờ mới nhé.')" class="subtle px-2.5 py-1 rounded-lg shrink-0 inline-flex items-center gap-1 hover:border-[var(--accent)] transition">
-          <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
-          <span>Tạo bước ngoặt mới</span>
-        </button>
-        <button onclick="sendAssistantQuick('Điều chỉnh tâm lý NPC chủ chốt cởi mở và tin tưởng nhân vật chính hơn.')" class="subtle px-2.5 py-1 rounded-lg shrink-0 inline-flex items-center gap-1 hover:border-[var(--accent)] transition">
-          <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          <span>Sửa tâm lý NPC</span>
-        </button>
+    <!-- Collapsible Session History Drawer -->
+    <div id="assistant-sessions-panel" class="hidden border-b px-3.5 py-2.5 space-y-2 shrink-0 max-h-[42vh] overflow-y-auto overflow-x-clip max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span class="font-bold opacity-80">Các cuộc trò chuyện đã lưu</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="createNewAssistantSession(true)" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1" style="color: var(--accent);">
+            <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            <span>Cuộc trò chuyện mới</span>
+          </button>
+          <button type="button" onclick="confirmClearAllAssistantSessions()" class="btn-outline px-2 py-1 rounded-lg font-semibold text-rose-600 inline-flex items-center gap-1" title="Xóa toàn bộ lịch sử trò chuyện">
+            <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+            <span>Xóa hết</span>
+          </button>
+        </div>
       </div>
+      <div id="assistant-sessions-list" class="space-y-1.5 max-w-full min-w-0"></div>
+    </div>
+
+    <!-- Active Conversation Feed -->
+    <div id="assistant-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip p-3.5 space-y-3 text-sm max-w-full min-w-0 selectable-text"></div>
+
+    <!-- Composer & Context-Aware Quick Prompts -->
+    <div class="border-t p-3 safe-bottom space-y-2 max-w-full min-w-0 overflow-x-clip shrink-0" style="border-color: var(--border);">
+      <div id="assistant-quick-prompts" class="flex gap-1.5 overflow-x-auto pb-0.5 text-[11px] max-w-full"></div>
       <div class="flex items-center gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
-        <input id="assistant-input" translate="no" type="text" placeholder="Nhắn tiếng Trung/Việt trò chuyện hoặc chỉnh cốt truyện..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2 text-xs sm:text-sm outline-none" onkeydown="if(event.key==='Enter') submitAssistantMsg()" />
-        <button id="btn-asst-mic" onclick="startVoiceToPlay('assistant-input', this)" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
+        <input id="assistant-input" translate="no" type="text" placeholder="Nhắn tiếng Trung hoặc tiếng Việt với AI助手..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2 text-xs sm:text-sm outline-none" onkeydown="if(event.key==='Enter') submitAssistantMsg()" />
+        <button id="btn-asst-mic" type="button" onclick="startVoiceToPlay('assistant-input', this)" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
         </button>
-        <button id="btn-asst-send" onclick="submitAssistantMsg()" class="btn-primary px-3 sm:px-3.5 h-9 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <button id="btn-asst-send" type="button" onclick="submitAssistantMsg()" class="btn-primary px-3 sm:px-3.5 h-9 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <span>Gửi</span>
           <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
         </button>
@@ -1574,6 +1626,7 @@
 
 <script src="./api-client.js?v=8"></script>
 <script src="./audio-engine.js?v=10"></script>
+<script src="./assistant-chat.js?v=1"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -1807,6 +1860,10 @@ function defaultState() {
     _savedAt: Date.now(),
     lives: getStarterLives(),
     activeLifeId: null,
+    assistant: {
+      activeSessionId: null,
+      sessions: []
+    },
     sandbox: {
       canonWork: '',
       messages: []
@@ -2034,6 +2091,9 @@ function mergeWithDefaults(parsed) {
   merged.settings.hanDensity = normalizeDensity(merged.settings.hanDensity ?? 30);
   merged.settings.hskLevel = merged.settings.hskLevel || 'HSK 2';
   merged.settings.chapterLength = normalizeChapterLength(merged.settings.chapterLength || 'Dài');
+  if (window.NshnAssistantStore && typeof window.NshnAssistantStore.ensureAssistantStore === 'function') {
+    window.NshnAssistantStore.ensureAssistantStore(merged);
+  }
   return merged;
 }
 
@@ -2181,12 +2241,21 @@ function ico(name, size = 15, cls = '') {
   return `<svg class="icon-svg ${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
 }
 
-function copyZhText(text) {
+function hasActiveTextSelection() {
+  try {
+    const sel = window.getSelection ? window.getSelection() : null;
+    return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0);
+  } catch {
+    return false;
+  }
+}
+
+function copyZhText(text, customToast = 'Đã sao chép câu tiếng Trung.') {
   const clean = stripRichMarkup(text);
   if (!clean) return;
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(clean)
-      .then(() => showToast('Đã sao chép câu tiếng Trung.'))
+      .then(() => showToast(customToast))
       .catch(() => fallbackCopyText(clean));
   } else {
     fallbackCopyText(clean);
@@ -3990,6 +4059,7 @@ function renderWordContexts(contexts) {
 }
 
 async function inspectWord(zh, py, vi) {
+  if (hasActiveTextSelection()) return;
   if (!zh) return;
   const cached = appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
   currentInspectWord = {
@@ -4127,35 +4197,30 @@ function switchView(view) {
   const btnTools = document.getElementById('btn-view-tools');
   const btnAsst = document.getElementById('btn-open-assistant');
   const btnNb = document.getElementById('btn-open-notebook');
-  const btnApi = document.getElementById('btn-api-status');
   const hTitle = document.getElementById('header-title');
-  const hSub = document.getElementById('header-sub');
 
   headerEl?.classList.toggle('header-compact', isCompactMode);
   brandLogo?.classList.toggle('hidden', isCompactMode);
-  hSub?.classList.toggle('hidden', isCompactMode);
-  btnApi?.classList.toggle('hidden', isCompactMode);
   btnBack?.classList.toggle('hidden', !isCompactMode);
   btnTools?.classList.toggle('hidden', !isCompactMode);
-  btnAsst?.classList.toggle('hidden', view !== 'story');
+  btnAsst?.classList.remove('hidden');
   btnNb?.classList.toggle('hidden', view !== 'story');
 
   if (view === 'home') {
-    hTitle.textContent = '人生汉语';
-    hSub.textContent = 'Ngôi thứ 3 toàn tri · Âm thanh bản xứ & Luyện mic';
+    if (hTitle) hTitle.textContent = '人生汉语';
     renderHome();
   } else if (view === 'story') {
     const life = getActiveLife();
     if (!life) { switchView('home'); return; }
     storyToolsOpen = window.innerWidth >= 768;
-    hTitle.textContent = life.title || '人生汉语';
+    if (hTitle) hTitle.textContent = life.title || '人生汉语';
     syncStoryControls();
     renderSuggestions();
     renderStoryFeed({ mode: 'chapter_start', smooth: false });
     renderNotebook();
   } else if (view === 'sandbox') {
     sandboxToolsOpen = false;
-    hTitle.textContent = appState.sandbox?.canonWork ? `Mô phỏng · ${appState.sandbox.canonWork}` : 'Mô Phỏng Tùy Ý';
+    if (hTitle) hTitle.textContent = appState.sandbox?.canonWork ? `Mô phỏng · ${appState.sandbox.canonWork}` : 'Mô Phỏng Tùy Ý';
     renderSandboxFeed();
   }
   syncViewToolsBar();
@@ -4373,7 +4438,7 @@ function renderStoryFeed(scrollOptions = {}) {
         const safeRole = [b.speaker, b.speakerRole].filter(Boolean).join(' · ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeTone = String(b.tone || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
-          <div class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
+          <div class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
             <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
               <div class="text-xs font-bold section-heading min-w-0 flex-1" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}</span></div>
               <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
@@ -4548,6 +4613,7 @@ function copySuggestionZh(idx) {
 }
 
 function pickSuggestionByIndex(idx) {
+  if (hasActiveTextSelection()) return;
   const sugs = getCurrentSuggestionsList();
   const s = sugs[idx];
   if (!s) return;
@@ -5360,62 +5426,285 @@ function renderDrillDone() {
 }
 
 /* ============================================================================
- * 9. OMNISCIENT AI ASSISTANT (CHAT, SCRIPT DIRECTOR & NPC PSYCHOLOGY EDITOR)
+ * 9. AI助手 — MULTI-SESSION CONVERSATIONAL ASSISTANT & STORY CONTEXT DIRECTOR
  * ============================================================================ */
-function openAssistantModal() {
-  const life = getActiveLife();
-  const badge = document.getElementById('asst-context-badge');
-  if (badge && life) {
-    const hsk = life.config?.hsk || appState.settings.hskLevel || 'HSK 2';
-    const dens = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
-    badge.textContent = `Trò chuyện tự nhiên (${hsk} · Hán ${dens}%) · Phát âm & Mic zh-CN`;
+let assistantHistoryOpen = false;
+
+function getAssistantStore() {
+  if (window.NshnAssistantStore) {
+    return window.NshnAssistantStore;
   }
+  return null;
+}
+
+function getAssistantReadingContext() {
+  const store = getAssistantStore();
+  if (!store) return null;
+  const life = currentView === 'story' ? getActiveLife() : null;
+  return store.buildReadingContext(life, currentView, appState.settings, normalizeDensity);
+}
+
+function renderAssistantHeaderAndQuickPrompts() {
+  const store = getAssistantStore();
+  const badge = document.getElementById('asst-context-badge');
+  const countEl = document.getElementById('asst-session-count');
+  const quickEl = document.getElementById('assistant-quick-prompts');
+  const ctx = getAssistantReadingContext();
+
+  if (store) {
+    const data = store.ensureAssistantStore(appState);
+    if (countEl) countEl.textContent = String(data.sessions.length);
+  }
+
+  if (badge) {
+    if (ctx) {
+      const chTag = ctx.chapterNumber > 0 ? ` · Chương ${ctx.chapterNumber}` : '';
+      badge.textContent = `Ngữ cảnh: ${ctx.lifeTitle}${chTag} (${ctx.hsk})`;
+    } else {
+      badge.textContent = `Trò chuyện nhiều lượt · Luyện tiếng Trung (${appState.settings.hskLevel || 'HSK 2'})`;
+    }
+  }
+
+  if (quickEl) {
+    const prompts = ctx ? [
+      { icon: 'message', label: 'Bắt chuyện tiếng Trung', text: '你好！最近怎么样？Mình muốn luyện hội thoại tiếng Trung theo bối cảnh chương hiện tại.' },
+      { icon: 'bookOpen', label: 'Giải thích đoạn vừa đọc', text: 'Hãy giải thích ngắn gọn các cụm từ tiếng Trung hay và cách dùng tự nhiên trong chương hiện tại.' },
+      { icon: 'clapper', label: 'Tạo bước ngoặt mới', text: 'Chương sau đẩy câu chuyện sang một bước ngoặt bất ngờ mới nhé.' },
+      { icon: 'edit', label: 'Sửa tâm lý NPC', text: 'Điều chỉnh tâm lý NPC chủ chốt cởi mở và tin tưởng nhân vật chính hơn.' }
+    ] : [
+      { icon: 'message', label: 'Luyện hội thoại đời sống', text: '你好！Mình muốn luyện hội thoại tiếng Trung giao tiếp tự nhiên hàng ngày.' },
+      { icon: 'edit', label: 'Sửa & nâng cấp câu', text: 'Hãy giúp mình kiểm tra và sửa cách diễn đạt tiếng Trung cho tự nhiên như người bản xứ.' },
+      { icon: 'bookOpen', label: 'Giải thích ngữ pháp', text: 'Giải thích ngắn gọn kèm ví dụ thực tế cách phân biệt 就 và 才 trong giao tiếp.' }
+    ];
+    quickEl.innerHTML = prompts.map((p) => {
+      const safeTxt = p.text.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      return `<button type="button" onclick="sendAssistantQuick('${esc(safeTxt)}')" class="subtle px-2.5 py-1 rounded-lg shrink-0 inline-flex items-center gap-1 hover:border-[var(--accent)] transition">${ico(p.icon, 13)}<span>${esc(p.label)}</span></button>`;
+    }).join('');
+  }
+}
+
+function toggleAssistantHistoryPanel(forceState = null) {
+  assistantHistoryOpen = typeof forceState === 'boolean' ? forceState : !assistantHistoryOpen;
+  const panel = document.getElementById('assistant-sessions-panel');
+  const btn = document.getElementById('btn-asst-history');
+  if (panel) panel.classList.toggle('hidden', !assistantHistoryOpen);
+  if (btn) btn.style.borderColor = assistantHistoryOpen ? 'var(--accent)' : '';
+  if (assistantHistoryOpen) renderAssistantSessionsList();
+}
+
+function renderAssistantSessionsList() {
+  const store = getAssistantStore();
+  const listEl = document.getElementById('assistant-sessions-list');
+  const countEl = document.getElementById('asst-session-count');
+  if (!store || !listEl) return;
+
+  const data = store.ensureAssistantStore(appState);
+  if (countEl) countEl.textContent = String(data.sessions.length);
+
+  listEl.innerHTML = data.sessions.map((s) => {
+    const isActive = s.id === data.activeSessionId;
+    const msgCount = Array.isArray(s.messages) ? s.messages.length : 0;
+    const timeLabel = store.formatSessionTime(s.updatedAt || s.createdAt);
+    const safeId = String(s.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    return `
+      <div onclick="selectAssistantSession('${esc(safeId)}')" class="card px-2.5 py-2 flex items-center justify-between gap-2 cursor-pointer transition max-w-full min-w-0 ${isActive ? 'border-[var(--accent)]' : 'hover:border-[var(--accent)]'}" style="${isActive ? 'background-color: var(--bg-accent-soft);' : ''}">
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-semibold truncate" style="${isActive ? 'color:var(--accent);' : ''}">${esc(s.title || store.DEFAULT_SESSION_TITLE)}</div>
+          <div class="text-[10px] opacity-65 truncate mt-0.5">${msgCount} tin nhắn${timeLabel ? ` · ${esc(timeLabel)}` : ''}${s.lifeTitle ? ` · ${esc(s.lifeTitle)}` : ''}</div>
+        </div>
+        <button type="button" onclick="event.stopPropagation(); deleteAssistantSession('${esc(safeId)}')" class="icon-btn-sm hover:text-rose-600 shrink-0" title="Xóa cuộc trò chuyện này" aria-label="Xóa cuộc trò chuyện">${ico('trash', 13)}</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function createNewAssistantSession(notify = false) {
+  const store = getAssistantStore();
+  if (!store) return;
+  if (busyState.assistant.active) {
+    cancelScopeRun('assistant', true);
+  }
+  const ctx = getAssistantReadingContext();
+  const res = store.createSession(appState, {
+    reuseIfEmpty: true,
+    lifeId: ctx?.lifeId || null,
+    lifeTitle: ctx?.lifeTitle || ''
+  });
+  saveState();
+  toggleAssistantHistoryPanel(false);
+  renderAssistantSessionsList();
+  renderAssistantFeed();
+  document.getElementById('assistant-input')?.focus();
+  if (notify) {
+    showToast(res.reused ? 'Đang ở cuộc trò chuyện mới sẵn sàng.' : 'Đã mở cuộc trò chuyện mới.');
+  }
+}
+
+function selectAssistantSession(sessionId) {
+  const store = getAssistantStore();
+  if (!store) return;
+  if (busyState.assistant.active) {
+    cancelScopeRun('assistant', true);
+  }
+  const switched = store.selectSession(appState, sessionId);
+  if (!switched) return;
+  saveState();
+  toggleAssistantHistoryPanel(false);
+  renderAssistantSessionsList();
+  renderAssistantFeed();
+}
+
+function deleteAssistantSession(sessionId) {
+  const store = getAssistantStore();
+  if (!store) return;
+  if (busyState.assistant.active) {
+    cancelScopeRun('assistant', true);
+  }
+  const res = store.deleteSession(appState, sessionId);
+  if (!res.deleted) return;
+  saveState();
+  renderAssistantSessionsList();
+  renderAssistantFeed();
+  showToast(res.createdFresh ? 'Đã xóa cuộc trò chuyện và mở phiên mới.' : 'Đã xóa cuộc trò chuyện.');
+}
+
+function confirmClearAllAssistantSessions() {
+  showConfirm(
+    'Xóa toàn bộ lịch sử AI助手?',
+    'Tất cả các cuộc trò chuyện đã lưu trong AI助手 sẽ bị xóa và mở một phiên mới sạch sẽ.',
+    () => {
+      const store = getAssistantStore();
+      if (!store) return;
+      if (busyState.assistant.active) {
+        cancelScopeRun('assistant', true);
+      }
+      const ctx = getAssistantReadingContext();
+      store.clearAllSessions(appState, {
+        lifeId: ctx?.lifeId || null,
+        lifeTitle: ctx?.lifeTitle || ''
+      });
+      saveState();
+      toggleAssistantHistoryPanel(false);
+      renderAssistantSessionsList();
+      renderAssistantFeed();
+      showToast('Đã xóa toàn bộ lịch sử trò chuyện AI助手.');
+    }
+  );
+}
+
+function openAssistantModal() {
+  const store = getAssistantStore();
+  if (store) {
+    store.ensureAssistantStore(appState);
+  }
+  toggleAssistantHistoryPanel(false);
+  renderAssistantHeaderAndQuickPrompts();
+  renderAssistantSessionsList();
   renderAssistantFeed();
   openModal('modal-assistant');
 }
 
+function copyAssistantMessage(msgIdx) {
+  const store = getAssistantStore();
+  if (!store) return;
+  const session = store.getActiveSession(appState);
+  const m = session?.messages?.[msgIdx];
+  if (!m) return;
+  copyZhText(m.text || '', 'Đã sao chép nội dung tin nhắn.');
+}
+
+function speakAssistantMessage(msgIdx, speedMode = 'normal') {
+  const store = getAssistantStore();
+  if (!store) return;
+  const session = store.getActiveSession(appState);
+  const m = session?.messages?.[msgIdx];
+  if (!m) return;
+  const plainZh = m.zhSpeech
+    ? stripRichMarkup(m.zhSpeech)
+    : (stripRichMarkup(m.text || '').match(/[\u4e00-\u9fff，。！？、；：“”‘’（）\s]+/g)?.join(' ').trim() || '');
+  if (!plainZh) return;
+  const rate = speedMode === 'slow'
+    ? (appState.settings.audio.slowRate || 0.7)
+    : (appState.settings.audio.rate || 1.0);
+  speakZh(plainZh, rate, 'Trợ lý nữ', { context: 'assistant' });
+}
+
+function retryAssistantMessage(msgIdx) {
+  const store = getAssistantStore();
+  if (!store) return;
+  const session = store.getActiveSession(appState);
+  const m = session?.messages?.[msgIdx];
+  if (!m || !m.retryText) return;
+  const retryText = m.retryText;
+  // Remove the error bubble before resending cleanly
+  session.messages.splice(msgIdx, 1);
+  saveState();
+  renderAssistantFeed();
+  submitAssistantMsg(retryText, true);
+}
+
 function renderAssistantFeed() {
-  const life = getActiveLife();
+  const store = getAssistantStore();
   const feed = document.getElementById('assistant-feed');
-  if (!life || !feed) return;
-  const msgs = life.assistantChat || [];
+  if (!store || !feed) return;
+
+  renderAssistantHeaderAndQuickPrompts();
+  const session = store.getActiveSession(appState);
+  const msgs = Array.isArray(session?.messages) ? session.messages : [];
+  const ctx = getAssistantReadingContext();
+
   if (!msgs.length) {
+    const introTitle = ctx
+      ? `Xin chào! AI助手 đang đồng hành cùng "${ctx.lifeTitle}"${ctx.chapterNumber > 0 ? ` (Chương ${ctx.chapterNumber})` : ''}.`
+      : 'Xin chào! Mình là AI助手 của 人生汉语.';
+    const introBody = ctx
+      ? 'Bạn có thể hỏi nghĩa từ, giải thích câu trong chương hiện tại, luyện hội thoại tiếng Trung nhiều lượt, hoặc nhờ chỉnh tâm lý NPC / tạo bước ngoặt cho chương tới.'
+      : 'Bạn có thể trò chuyện nhiều lượt, luyện phản xạ tiếng Trung, hỏi ngữ pháp/từ vựng hoặc nhờ sửa câu tự nhiên như người bản xứ. Mọi phiên trò chuyện đều được lưu cục bộ an toàn.';
     feed.innerHTML = `
-      <div class="subtle p-3.5 text-xs space-y-1.5 leading-relaxed">
-        <div class="font-bold" style="color:var(--accent);">Chào bạn! Mình là người bạn đồng hành của "${esc(life.title)}".</div>
-        <p class="opacity-85">Cứ trò chuyện tự nhiên bằng tiếng Trung hoặc tiếng Việt (có thể bấm biểu tượng micro bên dưới để nói trực tiếp). Mình sẽ bắt nhịp theo ngữ cảnh &amp; mức HSK hiện tại — chỉ hiện gợi ý sửa câu khi bạn chủ động bấm xem, hoặc giúp chỉnh tâm lý NPC / tạo bước ngoặt chương tới bất cứ lúc nào.</p>
+      <div class="subtle p-3.5 text-xs space-y-1.5 leading-relaxed selectable-text max-w-full min-w-0">
+        <div class="font-bold break-words" style="color:var(--accent);">${esc(introTitle)}</div>
+        <p class="opacity-85 break-words">${esc(introBody)}</p>
       </div>`;
     return;
   }
+
   feed.innerHTML = msgs.map((m, idx) => {
-    const plainZhSegments = m.role === 'assistant'
-      ? (m.zhSpeech || (m.text || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1').match(/[\u4e00-\u9fff，。！？、；：“”‘’（）\s]+/g)?.join(' ').trim() || '')
+    const plainZhSegments = m.role === 'assistant' && !m.isError
+      ? (m.zhSpeech
+          ? stripRichMarkup(m.zhSpeech)
+          : (stripRichMarkup(m.text || '').match(/[\u4e00-\u9fff，。！？、；：“”‘’（）\s]+/g)?.join(' ').trim() || ''))
       : '';
     const hasZhAudio = /[\u4e00-\u9fff]/.test(plainZhSegments);
-    const safeZh = plainZhSegments.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const hasTip = !!(m.correctionTip && (m.correctionTip.naturalZh || m.correctionTip.note));
+    const bubbleCls = m.role === 'user'
+      ? 'btn-primary rounded-tr-sm'
+      : (m.isError ? 'subtle border-rose-500/40 rounded-tl-sm' : 'subtle rounded-tl-sm');
 
     return `
-    <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
-      <div class="max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed space-y-2 ${m.role === 'user' ? 'btn-primary rounded-tr-sm' : 'subtle rounded-tl-sm'}">
-        <div class="${m.role === 'assistant' ? 'rich-text' : ''}">${m.role === 'user' ? esc(m.text) : renderRichText(m.text)}</div>
-        ${m.role === 'assistant' && (hasZhAudio || hasTip) ? `
-          <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-black/10">
-            ${hasZhAudio ? `
-              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.slowRate || 0.7, 'Trợ lý nữ', { context: 'assistant' })" class="icon-btn-pill" title="Nghe chậm 0.7×">${ico('volumeSlow', 13)}<span>0.7×</span></button>
-              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0, 'Trợ lý nữ', { context: 'assistant' })" class="icon-btn-pill icon-btn-accent" title="Nghe thường 1.0×">${ico('volume', 13)}<span>1.0×</span></button>
-              <button type="button" onclick="copyZhText('${esc(safeZh)}')" class="icon-btn-sm" title="Sao chép tiếng Trung">${ico('copy', 13)}</button>
-            ` : ''}
-            ${hasTip ? `
-              <button type="button" onclick="document.getElementById('asst-tip-${idx}')?.classList.toggle('hidden')" class="icon-btn-pill" title="Xem gợi ý sửa câu">${ico('edit', 13)}<span>Gợi ý sửa câu</span></button>
-            ` : ''}
-          </div>` : ''}
+    <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} max-w-full min-w-0">
+      <div class="max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed space-y-2 min-w-0 break-words selectable-text ${bubbleCls}">
+        <div class="${m.role === 'assistant' && !m.isError ? 'rich-text' : 'whitespace-pre-wrap break-words'} ${m.isError ? 'text-rose-600 font-medium' : ''}">${m.role === 'user' || m.isError ? esc(m.text) : renderRichText(m.text)}</div>
+        <div class="flex flex-wrap items-center gap-1 pt-1 border-t ${m.role === 'user' ? 'border-white/20 justify-end' : 'border-black/10'}">
+          ${m.role === 'assistant' && hasZhAudio ? `
+            <button type="button" onclick="speakAssistantMessage(${idx}, 'slow')" class="icon-btn-pill" title="Nghe chậm 0.7×">${ico('volumeSlow', 13)}<span>0.7×</span></button>
+            <button type="button" onclick="speakAssistantMessage(${idx}, 'normal')" class="icon-btn-pill icon-btn-accent" title="Nghe thường 1.0×">${ico('volume', 13)}<span>1.0×</span></button>
+          ` : ''}
+          ${!m.isError ? `
+            <button type="button" onclick="copyAssistantMessage(${idx})" class="icon-btn-sm ${m.role === 'user' ? 'text-white/90 hover:text-white' : ''}" title="Sao chép tin nhắn" aria-label="Sao chép">${ico('copy', 13)}</button>
+          ` : ''}
+          ${m.isError && m.retryText ? `
+            <button type="button" onclick="retryAssistantMessage(${idx})" class="icon-btn-pill icon-btn-accent" title="Gửi lại tin nhắn này">${ico('refresh', 12)}<span>Thử lại</span></button>
+          ` : ''}
+          ${hasTip ? `
+            <button type="button" onclick="document.getElementById('asst-tip-${idx}')?.classList.toggle('hidden')" class="icon-btn-pill" title="Xem gợi ý sửa câu">${ico('edit', 13)}<span>Gợi ý sửa câu</span></button>
+          ` : ''}
+        </div>
         ${hasTip ? `
-          <div id="asst-tip-${idx}" class="hidden card p-2.5 text-xs space-y-1">
+          <div id="asst-tip-${idx}" class="hidden card p-2.5 text-xs space-y-1 selectable-text">
             ${m.correctionTip.naturalZh ? `<div class="zh-font text-sm font-semibold" style="color:var(--zh-color);">${renderRichText(m.correctionTip.naturalZh)}</div>` : ''}
-            ${m.correctionTip.note ? `<div class="opacity-85">${esc(m.correctionTip.note)}</div>` : ''}
+            ${m.correctionTip.note ? `<div class="opacity-85 break-words">${esc(stripRichMarkup(m.correctionTip.note))}</div>` : ''}
           </div>` : ''}
-        ${m.appliedNote ? `<div class="pt-1.5 border-t border-black/10 text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1">${ico('check', 13)}<span>${esc(m.appliedNote)}</span></div>` : ''}
+        ${m.appliedNote ? `<div class="pt-1.5 border-t border-black/10 text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1 break-words">${ico('check', 13)}<span>${esc(m.appliedNote)}</span></div>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -5428,111 +5717,121 @@ function sendAssistantQuick(txt) {
   submitAssistantMsg();
 }
 
-async function submitAssistantMsg() {
-  const life = getActiveLife();
+async function submitAssistantMsg(overrideText = null, skipAppendUser = false) {
+  const store = getAssistantStore();
+  if (!store) return;
   const inp = document.getElementById('assistant-input');
-  const txt = (inp?.value || '').trim();
-  if (!life || !txt) return;
+  const txt = String(overrideText != null ? overrideText : (inp?.value || '')).trim();
+  if (!txt) return;
 
   const ctrl = acquireBusy('assistant', true);
-  if (!ctrl) { showToast('Trợ lý AI đang trả lời...'); return; }
+  if (!ctrl) { showToast('AI助手 đang trả lời...'); return; }
+
+  const session = store.getActiveSession(appState);
+  const sessionId = session.id;
+  const readingContext = getAssistantReadingContext();
+  if (readingContext && !session.lifeId) {
+    session.lifeId = readingContext.lifeId;
+    session.lifeTitle = readingContext.lifeTitle;
+  }
 
   setSendButtonState('btn-asst-send', true, 'Gửi', 13);
-  inp.value = '';
+  if (inp && overrideText == null) inp.value = '';
 
-  life.assistantChat = life.assistantChat || [];
-  life.assistantChat.push({ role: 'user', text: txt });
+  if (!skipAppendUser) {
+    store.appendMessage(appState, sessionId, { role: 'user', text: txt });
+    saveState();
+  }
+  renderAssistantSessionsList();
   renderAssistantFeed();
 
   const feed = document.getElementById('assistant-feed');
-  const loadEl = document.createElement('div');
-  loadEl.id = 'asst-loading-card';
-  loadEl.className = 'subtle p-3 text-xs flex items-center justify-between gap-2';
-  loadEl.innerHTML = `<div class="flex items-center gap-2 min-w-0"><span class="audio-bar"></span><span class="audio-bar"></span><span id="asst-load-sub" class="truncate">Đang kết nối Trợ lý AI...</span></div><button onclick="cancelScopeRun('assistant')" class="text-rose-600 font-semibold inline-flex items-center gap-1 shrink-0">${ico('stop', 12)}<span>Dừng</span></button>`;
-  feed.appendChild(loadEl);
-  feed.scrollTop = feed.scrollHeight;
+  if (feed) {
+    const loadEl = document.createElement('div');
+    loadEl.id = 'asst-loading-card';
+    loadEl.className = 'subtle p-3 text-xs flex items-center justify-between gap-2 max-w-full min-w-0';
+    loadEl.innerHTML = `<div class="flex items-center gap-2 min-w-0"><span class="audio-bar"></span><span class="audio-bar"></span><span id="asst-load-sub" class="truncate">Đang kết nối AI助手...</span></div><button type="button" onclick="cancelScopeRun('assistant')" class="text-rose-600 font-semibold inline-flex items-center gap-1 shrink-0">${ico('stop', 12)}<span>Dừng</span></button>`;
+    feed.appendChild(loadEl);
+    feed.scrollTop = feed.scrollHeight;
+  }
 
   try {
-    const hsk = life.config?.hsk || appState.settings.hskLevel || 'HSK 2';
-    const dens = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
-    const npcList = (life.npcs || []).map((n) => `${n.nameVi} (${n.nameZh}): ${n.role}, thiện cảm ${n.affection}, tâm lý: ${n.psychology}`).join('\n');
-    const st = life.storyState || defaultStoryState(life.opening || '');
-    const recentChat = life.assistantChat.slice(-6).map((m) => `${m.role === 'user' ? 'Người dùng' : 'Trợ lý'}: ${m.text}`).join('\n');
+    const payload = store.buildPromptPayload({
+      session,
+      readingContext,
+      settings: appState.settings,
+      normalizeDensity
+    });
 
-    const sys = `Bạn là người bạn trò chuyện bản xứ thông minh & cộng sự đạo diễn của truyện "${life.title}".
-PHONG CÁCH GIAO TIẾP BẮT BUỘC:
-1. Trò chuyện tự nhiên, gần gũi như người bạn hoặc nhân vật thật đang bắt nhịp theo câu của người dùng — TUYỆT ĐỐI KHÔNG lên lớp giảng bài, không liệt kê gạch đầu dòng ngữ pháp khô cứng, không ngắt mạch để sửa lỗi rập khuôn trong phần "reply".
-2. Nếu người dùng diễn đạt chưa chuẩn, cứ đáp lời tự nhiên và khéo léo dùng lại cụm từ chuẩn trong câu trả lời của mình; đồng thời đặt gợi ý sửa ngắn gọn vào trường "correctionTip" (hệ thống sẽ ẩn đi và chỉ hiện nếu người dùng bấm nút "Gợi ý sửa câu").
-3. Điều chỉnh mức hòa trộn tiếng Trung trong "reply" theo mật độ khoảng ${dens}% và trình độ ${hsk}. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc theo cú pháp {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}}.
-4. Nếu người dùng yêu cầu chỉnh cốt truyện chương tới hoặc sửa tâm lý/thông tin NPC, điền vào "setDirective", "addCausalSeed", hoặc "npcEdits".
-Trả về DUY NHẤT JSON hợp lệ:
-{
-  "reply": "Câu trò chuyện tự nhiên, có cảm xúc, hòa trộn tiếng Trung ở mức ${dens}% (${hsk})",
-  "zhSpeech": "Phần câu tiếng Trung liền mạch (nếu có trong reply) để phát âm zh-CN",
-  "correctionTip": { "naturalZh": "Câu nói tự nhiên hơn (nếu người dùng có dùng tiếng Trung chưa mượt, còn không thì để rỗng)", "note": "Ghi chú cực ngắn 1 câu nếu cần" },
-  "setDirective": "",
-  "addCausalSeed": "",
-  "npcEdits": [
-    { "nameVi": "Tên NPC cần sửa", "nameZh": "Chữ Hán nếu biết", "affection": 70, "psychology": "Tâm lý mới", "thought": "Suy nghĩ mới", "role": "Vai trò mới nếu đổi" }
-  ]
-}`;
-    const usr = `Nhân vật chính: ${life.protagonist.nameVi} (${life.protagonist.nameZh}) - ${life.protagonist.role}
-Giai đoạn cốt truyện hiện tại: ${st.currentStage || life.opening}
-Danh sách NPC:
-${npcList || '(Chưa có)'}
-Lịch sử trò chuyện gần đây:
-${recentChat}`;
-
-    const res = await callAI(sys, usr, {
+    const res = await callAI(payload.sys, payload.usr, {
       expectJson: true,
       maxTokens: 2048,
       timeoutMs: 35000,
       signal: ctrl.signal,
       onProgress: (m) => { const sub = document.getElementById('asst-load-sub'); if (sub) sub.textContent = m; }
     });
-    const parsed = extractCleanJSON(res.text);
+
+    let parsed = null;
+    try {
+      parsed = extractCleanJSON(res.text);
+    } catch {
+      parsed = { reply: String(res.text || '').trim(), zhSpeech: '', correctionTip: null };
+    }
 
     const notes = [];
-    if (parsed.setDirective?.trim()) {
-      life.directive = parsed.setDirective.trim();
-      notes.push('Đã cài chỉ đạo cho chương tiếp theo');
-    }
-    if (parsed.addCausalSeed?.trim()) {
-      life.causalSeeds = life.causalSeeds || [];
-      life.causalSeeds.push(parsed.addCausalSeed.trim());
-      notes.push('Đã thêm hạt giống nhân quả');
-    }
-    if (Array.isArray(parsed.npcEdits) && parsed.npcEdits.length) {
-      life.npcs = life.npcs || [];
-      for (const ed of parsed.npcEdits) {
-        const target = life.npcs.find((n) =>
-          (ed.nameZh && n.nameZh === ed.nameZh) ||
-          (ed.nameVi && n.nameVi.toLowerCase().includes(ed.nameVi.toLowerCase()))
-        );
-        if (target) {
-          if (typeof ed.affection === 'number') target.affection = Math.max(0, Math.min(100, ed.affection));
-          if (ed.psychology) target.psychology = ed.psychology;
-          if (ed.thought) target.thought = ed.thought;
-          if (ed.role) target.role = ed.role;
-          notes.push(`Đã cập nhật NPC ${target.nameVi}`);
+    const activeLife = readingContext ? getActiveLife() : null;
+    if (activeLife && parsed && typeof parsed === 'object') {
+      if (parsed.setDirective?.trim()) {
+        activeLife.directive = parsed.setDirective.trim();
+        notes.push('Đã cài chỉ đạo cho chương tiếp theo');
+      }
+      if (parsed.addCausalSeed?.trim()) {
+        activeLife.causalSeeds = activeLife.causalSeeds || [];
+        activeLife.causalSeeds.push(parsed.addCausalSeed.trim());
+        notes.push('Đã thêm hạt giống nhân quả');
+      }
+      if (Array.isArray(parsed.npcEdits) && parsed.npcEdits.length) {
+        activeLife.npcs = activeLife.npcs || [];
+        for (const ed of parsed.npcEdits) {
+          const target = activeLife.npcs.find((n) =>
+            (ed.nameZh && n.nameZh === ed.nameZh) ||
+            (ed.nameVi && n.nameVi.toLowerCase().includes(ed.nameVi.toLowerCase()))
+          );
+          if (target) {
+            if (typeof ed.affection === 'number') target.affection = Math.max(0, Math.min(100, ed.affection));
+            if (ed.psychology) target.psychology = ed.psychology;
+            if (ed.thought) target.thought = ed.thought;
+            if (ed.role) target.role = ed.role;
+            notes.push(`Đã cập nhật NPC ${target.nameVi}`);
+          }
         }
       }
     }
 
-    life.assistantChat.push({
+    store.appendMessage(appState, sessionId, {
       role: 'assistant',
-      text: parsed.reply || 'Mình nghe rõ rồi, cứ tiếp tục nhé!',
-      zhSpeech: parsed.zhSpeech || '',
-      correctionTip: parsed.correctionTip || null,
+      text: parsed?.reply || 'Mình nghe rõ rồi, cứ tiếp tục nhé!',
+      zhSpeech: parsed?.zhSpeech || '',
+      correctionTip: parsed?.correctionTip || null,
       appliedNote: notes.join(' · ')
     });
     saveState();
-    syncStoryControls();
-    renderNotebook();
+    if (activeLife) {
+      syncStoryControls();
+      renderNotebook();
+    }
+    renderAssistantSessionsList();
     renderAssistantFeed();
   } catch (e) {
     if (e.code !== 'USER_CANCELLED') {
-      life.assistantChat.push({ role: 'assistant', text: `Lỗi gọi AI: ${e.message}` });
+      store.appendMessage(appState, sessionId, {
+        role: 'assistant',
+        text: `Không thể nhận phản hồi từ AI助手: ${e.message || 'Lỗi kết nối API.'}`,
+        isError: true,
+        retryText: txt
+      });
+      saveState();
+      renderAssistantSessionsList();
       renderAssistantFeed();
     }
   } finally {
@@ -6197,8 +6496,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v10';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=8', './audio-engine.js?v=10', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v11';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=8', './audio-engine.js?v=10', './assistant-chat.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -6211,7 +6510,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
   if (new URL(req.url).pathname.startsWith('/api/')) return;
-  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
+  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('assistant-chat.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
   e.respondWith(fetch(isCore ? new Request(req, { cache: 'no-cache' }) : req).then((r) => {
     if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cl)).catch(() => {}); }
     return r;
@@ -6326,11 +6625,15 @@ async function initApp() {
     applyTypographyAndTheme();
     updateApiHeaderBadge();
     renderHome();
+    if (!document.getElementById('modal-assistant')?.classList.contains('hidden')) {
+      renderAssistantSessionsList();
+      renderAssistantFeed();
+    }
   }
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=10')
+    navigator.serviceWorker.register('./sw.js?v=11')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

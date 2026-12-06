@@ -1,9 +1,10 @@
-const CACHE_NAME = 'nshn-pwa-v10';
+const CACHE_NAME = 'nshn-pwa-v11';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './api-client.js?v=8',
   './audio-engine.js?v=10',
+  './assistant-chat.js?v=1',
   './manifest.json?v=7',
   './icon-192.png?v=7',
   './icon-512.png?v=7'
@@ -34,6 +35,7 @@ self.addEventListener('fetch', (event) => {
     req.mode === 'navigate' ||
     req.url.includes('api-client.js') ||
     req.url.includes('audio-engine.js') ||
+    req.url.includes('assistant-chat.js') ||
     req.url.includes('manifest.json') ||
     req.url.includes('icon-192.png') ||
     req.url.includes('icon-512.png');
