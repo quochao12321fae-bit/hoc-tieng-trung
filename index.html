@@ -3532,9 +3532,9 @@ function switchView(view) {
     storyToolsOpen = window.innerWidth >= 768;
     hTitle.textContent = life.title || '人生汉语';
     syncStoryControls();
-    renderStoryFeed();
-    renderNotebook();
     renderSuggestions();
+    renderStoryFeed({ mode: 'chapter_start', smooth: false });
+    renderNotebook();
   } else if (view === 'sandbox') {
     sandboxToolsOpen = false;
     hTitle.textContent = appState.sandbox?.canonWork ? `Mô phỏng · ${appState.sandbox.canonWork}` : 'Mô Phỏng Tùy Ý';
@@ -3665,7 +3665,7 @@ function toggleBlindMode() {
   life.config.blindMode = !life.config.blindMode;
   saveState();
   syncStoryControls();
-  renderStoryFeed();
+  renderStoryFeed({ mode: 'preserve' });
   showToast(life.config.blindMode ? 'Đã bật Ẩn đáp án (chạm từng lời thoại để xem nghĩa & Pinyin).' : 'Đã hiện đầy đủ Pinyin & bản dịch.');
 }
 
@@ -3680,14 +3680,19 @@ function getActiveDeviceProfile() {
   return appState.settings.deviceProfiles[getCurrentDeviceKey()] || appState.settings.deviceProfiles.mobile;
 }
 
-function renderStoryFeed() {
+let lastAnchoredChapterKey = '';
+let chapterAnchorTimer = null;
+
+function renderStoryFeed(scrollOptions = {}) {
   const life = getActiveLife();
   const feed = document.getElementById('story-feed');
   if (!life || !feed) return;
   const dp = getActiveDeviceProfile();
   const blindCls = life.config?.blindMode ? 'blind-active' : '';
+  const prevScrollTop = feed.scrollTop;
 
   if (!life.chapters || life.chapters.length === 0) {
+    lastAnchoredChapterKey = `${life.id}:empty`;
     const hasApi = hasAnyConfiguredApi();
     feed.innerHTML = `
       <div class="card p-5 space-y-4 shadow-xs scene-enter">
@@ -3706,6 +3711,8 @@ function renderStoryFeed() {
         <button onclick="generateChapter('', true)" class="btn-primary w-full py-3 rounded-xl text-sm font-semibold shadow-xs inline-flex items-center justify-center gap-1.5">${ico('sparkles', 15)}<span>Khởi tạo Chương 1 bằng AI</span></button>
       </div>
     `;
+    feed.scrollTo({ top: 0, behavior: 'auto' });
+    syncScrollBottomButton();
     return;
   }
 
@@ -3808,10 +3815,11 @@ function renderStoryFeed() {
       </div>
     ` : '';
 
+    const chapterAnchorId = ch.id || `ch_${idx}`;
     return `
-      <article class="space-y-3 scene-enter">
+      <article id="story-chapter-${idx}" data-chapter-id="${esc(chapterAnchorId)}" data-chapter-index="${idx}" class="space-y-3 scene-enter scroll-mt-3">
         ${userBubble}
-        <div class="card p-4 sm:p-5 space-y-3.5 shadow-xs">
+        <div id="story-chapter-head-${idx}" class="card p-4 sm:p-5 space-y-3.5 shadow-xs scroll-mt-3">
           <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5" style="border-color:var(--border);">
             <div>
               <div class="text-[11px] font-bold uppercase tracking-wider" style="color:var(--accent);">Chương ${ch.number || (idx + 1)}${ch.timeLocation ? ` · ${esc(ch.timeLocation)}` : ''}</div>
@@ -3829,7 +3837,22 @@ function renderStoryFeed() {
     `;
   }).join('');
 
-  scrollFeedToBottom(false);
+  const lastIdx = life.chapters.length - 1;
+  const lastCh = life.chapters[lastIdx];
+  const chapterKey = `${life.id}:${lastCh?.id || lastIdx}:${life.chapters.length}`;
+  const isChapterChanged = chapterKey !== lastAnchoredChapterKey;
+  lastAnchoredChapterKey = chapterKey;
+
+  const requestedMode = scrollOptions?.mode || (isChapterChanged ? 'chapter_start' : 'preserve');
+  if (requestedMode === 'chapter_start') {
+    const smooth = typeof scrollOptions?.smooth === 'boolean' ? scrollOptions.smooth : isChapterChanged;
+    scrollToChapterStart(lastIdx, smooth);
+  } else if (requestedMode === 'bottom') {
+    scrollFeedToBottom(Boolean(scrollOptions?.smooth));
+  } else {
+    feed.scrollTop = prevScrollTop;
+    syncScrollBottomButton();
+  }
 }
 
 function renderSuggestions() {
@@ -3855,10 +3878,17 @@ function renderSuggestions() {
       : `<span>Mở rộng</span>${ico('chevronRight', 13)}`;
   }
 
+  const protagonistRole = [life?.protagonist?.nameVi, life?.protagonist?.role]
+    .filter(Boolean)
+    .join(' · ')
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'");
+
   panel.innerHTML = sugs.map((s) => {
     const plainZh = (s.zh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1');
     const actionText = (s.action || plainZh || s.vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const safePlain = plainZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const safeTone = String(s.label || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     return `
       <div class="subtle px-3 py-2 flex items-start justify-between gap-2 hover:border-[var(--accent)] transition">
         <div class="flex-1 min-w-0 cursor-pointer" onclick="pickSuggestion('${esc(actionText)}')">
@@ -3867,9 +3897,10 @@ function renderSuggestions() {
           <div class="text-xs opacity-80 leading-snug">${esc(s.vi || s.action || '')}</div>
         </div>
         <div class="flex items-center gap-0.5 shrink-0 pt-0.5" onclick="event.stopPropagation()">
-          ${plainZh ? `<button onclick="speakZh('${esc(safePlain)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe câu gợi ý" aria-label="Nghe câu gợi ý">${ico('volume', 14)}</button>` : ''}
-          ${plainZh ? `<button onclick="copyZhText('${esc(safePlain)}')" class="icon-btn-sm" title="Sao chép tiếng Trung" aria-label="Sao chép">${ico('copy', 13)}</button>` : ''}
-          <button onclick="pickSuggestion('${esc(actionText)}')" class="icon-btn-sm icon-btn-accent" title="Chọn gợi ý này" aria-label="Chọn gợi ý">${ico('arrowUpRight', 14)}</button>
+          ${plainZh ? `<button type="button" onclick="speakZh('${esc(safePlain)}', appState.settings.audio.slowRate || 0.7, '${esc(protagonistRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>` : ''}
+          ${plainZh ? `<button type="button" onclick="speakZh('${esc(safePlain)}', appState.settings.audio.rate || 1.0, '${esc(protagonistRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-sm icon-btn-accent" title="Nghe câu gợi ý 1.0×" aria-label="Nghe câu gợi ý 1x">${ico('volume', 14)}</button>` : ''}
+          ${plainZh ? `<button type="button" onclick="copyZhText('${esc(safePlain)}')" class="icon-btn-sm" title="Sao chép tiếng Trung" aria-label="Sao chép">${ico('copy', 13)}</button>` : ''}
+          <button type="button" onclick="pickSuggestion('${esc(actionText)}')" class="icon-btn-sm icon-btn-accent" title="Chọn gợi ý này" aria-label="Chọn gợi ý">${ico('arrowUpRight', 14)}</button>
         </div>
       </div>
     `;
@@ -3889,10 +3920,41 @@ function pickSuggestion(text) {
   inp.focus();
 }
 
+function scrollToChapterStart(chapterIndex, smooth = true) {
+  const feed = document.getElementById('story-feed');
+  if (!feed) return;
+  if (chapterAnchorTimer) {
+    clearTimeout(chapterAnchorTimer);
+    chapterAnchorTimer = null;
+  }
+  const runAnchor = () => {
+    const targetEl =
+      document.getElementById(`story-chapter-head-${chapterIndex}`) ||
+      document.getElementById(`story-chapter-${chapterIndex}`);
+    if (!targetEl) return;
+    const feedRect = feed.getBoundingClientRect();
+    const targetRect = targetEl.getBoundingClientRect();
+    const targetTop = Math.max(0, feed.scrollTop + (targetRect.top - feedRect.top) - 12);
+    feed.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });
+    setTimeout(syncScrollBottomButton, smooth ? 260 : 40);
+  };
+  requestAnimationFrame(() => {
+    chapterAnchorTimer = setTimeout(() => {
+      chapterAnchorTimer = null;
+      runAnchor();
+    }, 35);
+  });
+}
+
 function scrollFeedToBottom(smooth = true) {
   const feed = document.getElementById('story-feed');
   if (!feed) return;
+  if (chapterAnchorTimer) {
+    clearTimeout(chapterAnchorTimer);
+    chapterAnchorTimer = null;
+  }
   feed.scrollTo({ top: feed.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  setTimeout(syncScrollBottomButton, smooth ? 260 : 40);
 }
 
 /* ============================================================================
@@ -4255,8 +4317,8 @@ async function generateChapter(userAction = '', isFirst = false) {
     saveState(true);
     document.getElementById('story-loading-card')?.remove();
     syncStoryControls();
-    renderStoryFeed();
     renderSuggestions();
+    renderStoryFeed({ mode: 'chapter_start', smooth: true });
     renderNotebook();
 
     // Auto-read first NPC dialogue if user enabled autoRead
@@ -5153,7 +5215,7 @@ function saveDeviceProfile() {
   p.feedback = document.getElementById('dp-feedback').checked;
   p.suggestions = document.getElementById('dp-suggestions').checked;
   saveState();
-  if (currentView === 'story') { renderStoryFeed(); renderSuggestions(); }
+  if (currentView === 'story') { renderSuggestions(); renderStoryFeed({ mode: 'preserve' }); }
 }
 
 function setTheme(theme) {
@@ -5498,14 +5560,18 @@ window.addEventListener('beforeinstallprompt', (e) => {
 /* ============================================================================
  * 12. SCROLL WATCHER, ONLINE/OFFLINE, KEYBOARD SHORTCUTS & INIT
  * ============================================================================ */
-function initFeedScrollWatcher() {
+function syncScrollBottomButton() {
   const feed = document.getElementById('story-feed');
   const btn = document.getElementById('btn-scroll-bottom');
   if (!feed || !btn) return;
-  feed.addEventListener('scroll', () => {
-    const distFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
-    btn.classList.toggle('hidden', distFromBottom < 180);
-  });
+  const distFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+  btn.classList.toggle('hidden', distFromBottom < 180);
+}
+
+function initFeedScrollWatcher() {
+  const feed = document.getElementById('story-feed');
+  if (!feed) return;
+  feed.addEventListener('scroll', syncScrollBottomButton);
 }
 
 function syncOnlineBanner() {
