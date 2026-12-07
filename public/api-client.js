@@ -1,14 +1,22 @@
 /**
  * Nhan Sinh Han Ngu (人生汉语) — Standardized Multi-Provider API Client
- * Supports: Gemini, OpenRouter, Groq (+ optional Custom OpenAI-compatible endpoint)
- * Works seamlessly on both:
- *   - GitHub Pages static hosting (./ or /hoc-tieng-trung/) using user-provided localStorage keys
- *   - Full-stack Node/Express runtime (AI Studio preview) using /api/gemini/* server routes
+ *
+ * Upgraded Architecture:
+ * 1. Task-Aware Model Routing (Flexible Downgrade & Auto-Upgrade):
+ *    - `assistant` (AI助手): prefers Hydrogen / Flash-Lite first -> downgrades on 429 -> auto-upgrades when higher tier recovers or lower tier fails/returns empty.
+ *    - `story` / `adapt` / `sandbox` / `forge`: prefers standard Flash first for coherent plot & strict HSK/Han density -> downgrades to Flash-Lite on 429 -> auto-upgrades when recovered.
+ *    - `word_lookup`: prefers Flash-Lite first + anti-storm key cap (max 2 keys) so a single word tap never triggers cascading 429 across all 5 keys.
+ * 2. Per-(Key + Model) Cooldown Matrix:
+ *    - HTTP 429 (`RESOURCE_EXHAUSTED`) ONLY cools down the exact `(Key + Model)` pair that hit quota.
+ *    - Immediately switches to the next available model on the SAME API key BEFORE rotating to another key.
+ *    - Automatically prunes expired cooldowns so higher-tier models are re-promoted cleanly.
+ * 3. Works seamlessly on both GitHub Pages static hosting and Express/AI Studio runtime.
  */
 (function initNshnApiClient(global) {
   'use strict';
 
   const PROVIDER_STORAGE_KEY = 'nshn_api_providers_v1';
+  const COOLDOWN_SESSION_KEY = 'nshn_km_cooldowns_v1';
   const PROVIDER_IDS = ['gemini', 'openrouter', 'groq'];
 
   const GEMINI_DEFAULT_MODELS = [
@@ -17,6 +25,83 @@
     'gemini-2.5-flash',
     'gemini-2.5-flash-lite'
   ];
+
+  // Task-specific routing profiles (valid, non-deprecated Gemini models only)
+  const TASK_MODEL_PROFILES = {
+    assistant: {
+      label: 'AI助手',
+      models: [
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash'
+      ],
+      upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      maxKeysToTry: 3
+    },
+    story: {
+      label: 'Sinh chương truyện',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      maxKeysToTry: 5
+    },
+    adapt: {
+      label: 'Chuyển đổi HSK / % Hán',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      maxKeysToTry: 3
+    },
+    word_lookup: {
+      label: 'Tra ngữ cảnh từ vựng',
+      models: [
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite',
+        'gemini-4-hydrogen',
+        'gemini-2.5-flash'
+      ],
+      upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      // Anti-storm cap: never blast all 5 keys on a single word lookup
+      maxKeysToTry: 2
+    },
+    sandbox: {
+      label: 'Mô phỏng tự do',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      maxKeysToTry: 4
+    },
+    forge: {
+      label: 'Kiến tạo cuộc đời',
+      models: [
+        'gemini-4-hydrogen',
+        'gemini-2.5-flash',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      maxKeysToTry: 3
+    },
+    default: {
+      label: 'Mặc định',
+      models: [...GEMINI_DEFAULT_MODELS],
+      upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      maxKeysToTry: 4
+    }
+  };
 
   const PROVIDER_DEFAULTS = {
     gemini: {
@@ -31,7 +116,7 @@
         'gemini-2.5-flash-lite'
       ],
       keyPlaceholder: 'AIzaSy...',
-      desc: 'Tự động dò model khả dụng, xoay vòng nhiều Key và né lỗi 404/503. Trên GitHub Pages gọi trực tiếp REST API chính thức bằng header x-goog-api-key.'
+      desc: 'Định tuyến model tối ưu theo tác vụ, hạ/nâng cấp linh hoạt và cooldown riêng theo từng cặp Key + Model (không khóa oan cả Key khi 1 model gặp 429).'
     },
     openrouter: {
       id: 'openrouter',
@@ -69,10 +154,158 @@
     serverGeminiReady: false,
     serverDefaultModel: 'gemini-4-hydrogen',
     discoveredModels: Object.create(null), // fingerprint -> { models: string[], ts: number }
-    deadModels: new Set(),
-    modelCooldowns: Object.create(null),   // model -> expireTimestamp
+    deadModels: new Set(),                 // global 404 non-existent models
+    keyModelDead: new Set(),               // `${keyFp}::${model}` dead/403 for a specific key
+    keyModelCooldowns: Object.create(null),// `${keyFp}::${model}` -> { until: number, reason: string }
+    modelCooldowns: Object.create(null),   // legacy alias kept for compatibility
     logger: null
   };
+
+  // Restore unexpired Key+Model cooldowns within current tab session so quick reloads respect 429 backoff
+  (function hydrateSessionCooldowns() {
+    try {
+      const raw = global.sessionStorage && global.sessionStorage.getItem(COOLDOWN_SESSION_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      const now = Date.now();
+      if (parsed && typeof parsed === 'object') {
+        Object.keys(parsed).forEach((k) => {
+          const rec = parsed[k];
+          if (rec && Number(rec.until) > now) {
+            runtime.keyModelCooldowns[k] = {
+              until: Number(rec.until),
+              reason: String(rec.reason || '429')
+            };
+          }
+        });
+      }
+    } catch (_) {
+      // ignore sessionStorage error
+    }
+  })();
+
+  function persistSessionCooldowns() {
+    try {
+      if (!global.sessionStorage) return;
+      const now = Date.now();
+      const clean = {};
+      Object.keys(runtime.keyModelCooldowns).forEach((k) => {
+        const rec = runtime.keyModelCooldowns[k];
+        if (rec && rec.until > now) clean[k] = rec;
+        else delete runtime.keyModelCooldowns[k];
+      });
+      global.sessionStorage.setItem(COOLDOWN_SESSION_KEY, JSON.stringify(clean));
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function keyFingerprint(apiKey) {
+    const clean = String(apiKey || '').trim();
+    if (!clean) return 'server';
+    let hash = 2166136261;
+    for (let i = 0; i < clean.length; i++) {
+      hash ^= clean.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 'k_' + (hash >>> 0).toString(36) + '_' + clean.slice(-4);
+  }
+
+  function makeKeyModelPair(apiKey, model) {
+    return `${keyFingerprint(apiKey)}::${String(model || '').trim()}`;
+  }
+
+  function isKeyModelCoolingDown(apiKey, model) {
+    const pair = makeKeyModelPair(apiKey, model);
+    const rec = runtime.keyModelCooldowns[pair];
+    if (!rec) return false;
+    if (rec.until <= Date.now()) {
+      delete runtime.keyModelCooldowns[pair];
+      persistSessionCooldowns();
+      return false;
+    }
+    return true;
+  }
+
+  function getKeyModelCooldownRemainingMs(apiKey, model) {
+    const pair = makeKeyModelPair(apiKey, model);
+    const rec = runtime.keyModelCooldowns[pair];
+    if (!rec) return 0;
+    const rem = rec.until - Date.now();
+    if (rem <= 0) {
+      delete runtime.keyModelCooldowns[pair];
+      persistSessionCooldowns();
+      return 0;
+    }
+    return rem;
+  }
+
+  function markKeyModelCooldown(apiKey, model, durationMs = 60000, reason = 'HTTP 429') {
+    const pair = makeKeyModelPair(apiKey, model);
+    const ms = Math.max(5000, Math.min(30 * 60 * 1000, Number(durationMs) || 60000));
+    runtime.keyModelCooldowns[pair] = {
+      until: Date.now() + ms,
+      reason: String(reason || 'HTTP 429')
+    };
+    persistSessionCooldowns();
+  }
+
+  function clearKeyModelCooldown(apiKey, model) {
+    const pair = makeKeyModelPair(apiKey, model);
+    if (runtime.keyModelCooldowns[pair]) {
+      delete runtime.keyModelCooldowns[pair];
+      persistSessionCooldowns();
+    }
+  }
+
+  function getKeyCooldownSummary(apiKey, taskType = 'default') {
+    const profile = getTaskProfile(taskType);
+    const now = Date.now();
+    const cooling = [];
+    const available = [];
+    profile.models.forEach((m) => {
+      if (runtime.deadModels.has(m)) return;
+      const pair = makeKeyModelPair(apiKey, m);
+      if (runtime.keyModelDead.has(pair)) return;
+      const rec = runtime.keyModelCooldowns[pair];
+      if (rec && rec.until > now) {
+        cooling.push({ model: m, remainSec: Math.ceil((rec.until - now) / 1000), reason: rec.reason });
+      } else {
+        available.push(m);
+      }
+    });
+    return { available, cooling, allCooling: available.length === 0 && cooling.length > 0 };
+  }
+
+  function parseRetryAfterMs(res, rawMsg, fallbackMs = 60000) {
+    try {
+      const hdr = res && res.headers ? res.headers.get('retry-after') : null;
+      if (hdr) {
+        const secs = Number(hdr);
+        if (Number.isFinite(secs) && secs > 0) {
+          return Math.max(10000, Math.min(180000, Math.round(secs * 1000)));
+        }
+      }
+    } catch (_) {}
+    const msg = String(rawMsg || '');
+    const m = msg.match(/retry\s*(?:in|after)\s*(\d+(?:\.\d+)?)\s*s/i);
+    if (m) {
+      const secs = parseFloat(m[1]);
+      if (Number.isFinite(secs) && secs > 0) {
+        return Math.max(10000, Math.min(180000, Math.round(secs * 1000)));
+      }
+    }
+    // Daily RPD exhaustion hint -> slightly longer cooldown (3 min) for that specific Key+Model pair
+    if (/per\s*day|daily|rpd/i.test(msg)) {
+      return 180000;
+    }
+    return fallbackMs;
+  }
+
+  function getTaskProfile(taskType) {
+    const key = String(taskType || 'default').toLowerCase();
+    return TASK_MODEL_PROFILES[key] || TASK_MODEL_PROFILES.default;
+  }
 
   function emitLog(level, provider, detail) {
     if (typeof runtime.logger === 'function') {
@@ -122,16 +355,19 @@
     return false;
   }
 
-  function rankGeminiModel(name) {
+  function rankGeminiModel(name, taskType = 'default') {
     const m = String(name || '').toLowerCase();
-    if (m === 'gemini-4-hydrogen') return 1;
-    if (m === 'gemini-3.1-flash-lite') return 2;
-    if (m === 'gemini-2.5-flash') return 3;
-    if (m === 'gemini-2.5-flash-lite') return 4;
-    if (m.includes('flash-lite')) return 5;
-    if (m.includes('flash') && !m.includes('exp')) return 6;
-    if (m.includes('flash')) return 7;
-    return 15;
+    const profile = getTaskProfile(taskType);
+    const idx = profile.models.indexOf(m);
+    if (idx >= 0) return idx;
+    if (m === 'gemini-4-hydrogen') return 10;
+    if (m === 'gemini-3.1-flash-lite') return 11;
+    if (m === 'gemini-2.5-flash') return 12;
+    if (m === 'gemini-2.5-flash-lite') return 13;
+    if (m.includes('flash-lite')) return 14;
+    if (m.includes('flash') && !m.includes('exp')) return 15;
+    if (m.includes('flash')) return 16;
+    return 25;
   }
 
   function createDefaultConfig() {
@@ -183,7 +419,6 @@
       custom: { ...def.custom, ...(src.custom || {}) }
     };
 
-    // Migrate cleanly from legacy appState.settings.api if new storage is empty
     if (legacyApi && typeof legacyApi === 'object') {
       if (!out.providers.gemini.model && legacyApi.geminiCustomModel) {
         out.providers.gemini.model = String(legacyApi.geminiCustomModel).trim();
@@ -210,7 +445,6 @@
       if (!out.custom.model && legacyApi.custom?.model) out.custom.model = String(legacyApi.custom.model).trim();
     }
 
-    // Sanitize endpoints & strings
     PROVIDER_IDS.forEach((pid) => {
       const p = out.providers[pid];
       p.apiKey = String(p.apiKey || '').trim();
@@ -293,7 +527,6 @@
     const raw = String(bodyText || rawErr?.message || '').trim();
     const lower = raw.toLowerCase();
 
-    // Network / CORS failure (status === 0)
     if (
       !status &&
       (rawErr instanceof TypeError ||
@@ -513,7 +746,7 @@
   }
 
   async function discoverGeminiModelsServer(apiKey, signal) {
-    const fp = 'srv_' + (apiKey ? apiKey.slice(-8) : 'default');
+    const fp = 'srv_' + keyFingerprint(apiKey);
     const cached = runtime.discoveredModels[fp];
     if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return cached.models;
 
@@ -545,7 +778,7 @@
   async function discoverGeminiModelsDirect(apiKey, endpointBase, signal) {
     if (!apiKey) return [];
     const base = validateEndpointUrl(endpointBase, PROVIDER_DEFAULTS.gemini.endpoint);
-    const fp = 'dir_' + apiKey.slice(-8) + '_' + base;
+    const fp = 'dir_' + keyFingerprint(apiKey) + '_' + base;
     const cached = runtime.discoveredModels[fp];
     if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return cached.models;
 
@@ -577,26 +810,73 @@
     }
   }
 
-  async function getGeminiCandidateModels(apiKey, customModel, endpointBase, useServer, signal) {
+  /**
+   * Build ordered candidate model queue for a specific (Key, TaskType):
+   * - Respects user's explicit custom model if set (first), followed by Task Profile order.
+   * - Filters out dead models and ONLY skips models that are currently cooling down FOR THIS SPECIFIC KEY.
+   * - Automatically re-promotes higher-tier models as soon as their cooldown expires!
+   */
+  async function getGeminiCandidateModels(apiKey, customModel, endpointBase, useServer, signal, taskType = 'default', skipDiscovery = false) {
     const cleanCustom = String(customModel || '').trim();
+    const profile = getTaskProfile(taskType);
+
+    // Avoid unnecessary model-list discovery RPC on lightweight tasks unless we have no active preset models
+    const baseList = [
+      ...(cleanCustom ? [cleanCustom] : []),
+      ...profile.models,
+      ...(useServer && runtime.serverDefaultModel ? [runtime.serverDefaultModel] : []),
+      ...GEMINI_DEFAULT_MODELS
+    ].filter((m) => m && !isDeprecatedOrNonTextGeminiModel(m));
+
+    const dedupedBase = [...new Set(baseList)];
+    const isEligible = (m) => {
+      if (runtime.deadModels.has(m)) return false;
+      const pair = makeKeyModelPair(apiKey, m);
+      if (runtime.keyModelDead.has(pair)) return false;
+      return !isKeyModelCoolingDown(apiKey, m);
+    };
+
+    const activeBase = dedupedBase.filter(isEligible);
+    if (activeBase.length > 0 || skipDiscovery) {
+      return activeBase;
+    }
+
+    // All preset models for this key are cooling down or dead -> discover additional models once
     const discovered = useServer
       ? await discoverGeminiModelsServer(apiKey, signal)
       : await discoverGeminiModelsDirect(apiKey, endpointBase, signal);
 
-    const rawList = [
-      ...(cleanCustom ? [cleanCustom] : []),
-      ...(useServer && runtime.serverDefaultModel ? [runtime.serverDefaultModel] : []),
-      ...(discovered.length ? discovered : []),
-      ...GEMINI_DEFAULT_MODELS
-    ];
-    const deduped = [...new Set(rawList.filter(Boolean))];
-    const now = Date.now();
-    const active = deduped.filter(
-      (m) => !runtime.deadModels.has(m) && !((runtime.modelCooldowns[m] || 0) > now)
-    );
-    if (active.length) return active;
-    const nonDead = deduped.filter((m) => !runtime.deadModels.has(m));
-    return nonDead.length ? nonDead : [...GEMINI_DEFAULT_MODELS];
+    const merged = [...new Set([...dedupedBase, ...discovered])]
+      .sort((a, b) => rankGeminiModel(a, taskType) - rankGeminiModel(b, taskType));
+
+    return merged.filter(isEligible);
+  }
+
+  function updateKeyUiStatus(keyObj, apiKey, taskType, onKeyMutate, extra = {}) {
+    if (!keyObj) return;
+    const summary = getKeyCooldownSummary(apiKey, taskType);
+    if (extra.status) {
+      keyObj.status = extra.status;
+    } else if (summary.allCooling) {
+      keyObj.status = 'cooldown';
+    } else if (summary.cooling.length > 0 && summary.available.length > 0) {
+      // Key is STILL usable via other models -> never falsely mark whole key as dead/blocked!
+      keyObj.status = 'ok';
+    }
+    if (typeof extra.lastModel === 'string' && extra.lastModel) {
+      keyObj.lastModel = extra.lastModel;
+    }
+    if (typeof extra.lastError === 'string') {
+      keyObj.lastError = extra.lastError;
+    }
+    // Only set key-level cooldownUntil if ALL models on this key are cooling down
+    if (summary.allCooling) {
+      const minRemain = Math.min(...summary.cooling.map((c) => c.remainSec)) * 1000;
+      keyObj.cooldownUntil = Date.now() + Math.max(10000, minRemain);
+    } else {
+      keyObj.cooldownUntil = 0;
+    }
+    if (typeof onKeyMutate === 'function') onKeyMutate(keyObj);
   }
 
   async function callGeminiSingleKey(keyObj, providerCfg, systemPrompt, userPrompt, opts = {}) {
@@ -607,9 +887,11 @@
       signal = null,
       onProgress = null,
       isTest = false,
-      onKeyMutate = null
+      onKeyMutate = null,
+      taskType = 'default'
     } = opts;
 
+    const profile = getTaskProfile(taskType);
     const apiKey = keyObj && keyObj.key ? String(keyObj.key).trim() : '';
     const isCustomKey = !!apiKey;
     const keyLabel = isCustomKey ? (keyObj.label || 'Gemini') : 'Server';
@@ -632,13 +914,36 @@
       providerCfg?.model || '',
       endpointBase,
       useServer,
-      signal
+      signal,
+      taskType,
+      isTest || taskType === 'word_lookup'
     );
+
+    if (!candidates.length) {
+      const summary = getKeyCooldownSummary(apiKey, taskType);
+      const minSec = summary.cooling.length ? Math.min(...summary.cooling.map((c) => c.remainSec)) : 45;
+      updateKeyUiStatus(keyObj, apiKey, taskType, onKeyMutate, {
+        status: 'cooldown',
+        lastError: `Tất cả model trên key này đang nghỉ (~${minSec}s)`
+      });
+      throw makeTaggedError(
+        'QUOTA_429',
+        providerTag,
+        `Tất cả model trên ${providerTag} đang tạm nghỉ hạn mức (~${minSec}s).`,
+        429
+      );
+    }
+
+    const queue = [...candidates];
+    const triedModels = new Set();
     let lastError = null;
 
-    for (let mIdx = 0; mIdx < candidates.length; mIdx++) {
-      const model = candidates[mIdx];
-      if (runtime.deadModels.has(model)) continue;
+    while (queue.length > 0) {
+      const model = queue.shift();
+      if (!model || triedModels.has(model)) continue;
+      if (runtime.deadModels.has(model) || runtime.keyModelDead.has(makeKeyModelPair(apiKey, model))) continue;
+      if (isKeyModelCoolingDown(apiKey, model)) continue;
+      triedModels.add(model);
 
       let tokenBudget = isTest ? 64 : maxTokens;
 
@@ -664,6 +969,7 @@
               userPrompt,
               systemPrompt: systemPrompt || '',
               model,
+              taskType,
               expectJson: !!expectJson,
               maxTokens: tokenBudget,
               isTest: !!isTest
@@ -731,31 +1037,56 @@
             break;
           }
 
+          if (res.status === 403) {
+            // Model-level permission denied on this key -> try another model on the same key before failing key
+            runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
+            emitLog('warn', `${providerTag}/${model}`, 'HTTP 403 -> khóa riêng cặp Key+Model này, thử model khác.');
+            lastError = makeTaggedError(info.code, providerTag, info.message, 403);
+            break;
+          }
+
           if (res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) {
-            runtime.modelCooldowns[model] = Date.now() + 90000;
-            emitLog('warn', `${providerTag}/${model}`, `HTTP ${res.status} quá tải -> tạm né model 90s.`);
+            markKeyModelCooldown(apiKey, model, 45000, `HTTP ${res.status}`);
+            emitLog('warn', `${providerTag}/${model}`, `HTTP ${res.status} quá tải -> tạm né cặp Key+Model 45s, chuyển model kế tiếp.`);
             lastError = makeTaggedError(info.code, providerTag, info.message, res.status);
             break;
           }
 
           if (res.status === 429) {
-            if (isCustomKey && keyObj) {
-              keyObj.cooldownUntil = Date.now() + 60000;
-              keyObj.status = 'cooldown';
-              keyObj.lastError = 'HTTP 429: Vượt hạn mức / nghỉ 60s';
-              if (onKeyMutate) onKeyMutate(keyObj);
-            }
-            emitLog('warn', providerTag, `${info.message} [${model}]`);
-            throw makeTaggedError(info.code, providerTag, info.message, 429);
+            // CRITICAL: Cooldown ONLY this specific (Key + Model) pair — keep same key active for other models!
+            const cooldownMs = parseRetryAfterMs(res, msgRaw, 60000);
+            markKeyModelCooldown(apiKey, model, cooldownMs, 'HTTP 429');
+            const sec = Math.ceil(cooldownMs / 1000);
+            const remaining = queue.filter((m) => !triedModels.has(m) && !isKeyModelCoolingDown(apiKey, m));
+            emitLog(
+              'warn',
+              `${providerTag}/${model}`,
+              remaining.length > 0
+                ? `HTTP 429 -> cooldown riêng [${model}] ${sec}s, chuyển ngay sang ${remaining[0]} trên cùng Key.`
+                : `HTTP 429 -> cooldown riêng [${model}] ${sec}s, đã hết model dự phòng trên Key này.`
+            );
+            updateKeyUiStatus(keyObj, apiKey, taskType, onKeyMutate, {
+              lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã chuyển ${remaining[0]})` : ''}`
+            });
+            lastError = makeTaggedError(info.code, providerTag, info.message, 429);
+            // Break retry loop -> continue while(queue) to next model on SAME KEY!
+            break;
           }
 
-          if (isCustomKey && keyObj) {
-            keyObj.status = 'error';
-            keyObj.lastError = info.message;
-            if (onKeyMutate) onKeyMutate(keyObj);
+          if (res.status === 401 || info.code === 'AUTH_401') {
+            if (isCustomKey && keyObj) {
+              keyObj.status = 'error';
+              keyObj.lastError = info.message;
+              if (onKeyMutate) onKeyMutate(keyObj);
+            }
+            emitLog('err', providerTag, `${info.message} [${model}]`);
+            throw makeTaggedError(info.code, providerTag, info.message, info.status);
           }
-          emitLog('err', providerTag, `${info.message} [${model}]`);
-          throw makeTaggedError(info.code, providerTag, info.message, info.status);
+
+          // Other 400 errors -> try next model on same key
+          emitLog('warn', `${providerTag}/${model}`, `${info.message} -> thử model khác.`);
+          lastError = makeTaggedError(info.code, providerTag, info.message, info.status);
+          break;
         }
 
         const data = await res.json();
@@ -783,6 +1114,8 @@
               extractCleanJSON(text);
             } catch (_) {
               lastError = makeTaggedError('MAX_TOKENS', providerTag, `Model ${usedModel} bị cắt chữ trước khi đóng JSON.`, 502);
+              // Promote to a stronger available model if a lighter tier got truncated
+              promoteHigherTierIfAvailable(queue, triedModels, apiKey, profile, usedModel);
               break;
             }
           }
@@ -790,7 +1123,8 @@
 
         if (!text) {
           lastError = makeTaggedError('EMPTY_RESPONSE', providerTag, `Phản hồi rỗng (finishReason: ${finish}).`, 502);
-          emitLog('warn', `${providerTag}/${usedModel}`, lastError.message);
+          emitLog('warn', `${providerTag}/${usedModel}`, `${lastError.message} -> thử nâng/chuyển model dự phòng.`);
+          promoteHigherTierIfAvailable(queue, triedModels, apiKey, profile, usedModel);
           break;
         }
 
@@ -802,23 +1136,38 @@
             tokenBudget = Math.min(16384, tokenBudget + 3072);
             lastError = makeTaggedError('JSON_ERROR', providerTag, je.message, 502);
             if (retry < 2) continue;
+            promoteHigherTierIfAvailable(queue, triedModels, apiKey, profile, usedModel);
             break;
           }
         }
 
-        if (isCustomKey && keyObj) {
-          keyObj.status = 'ok';
-          keyObj.lastModel = usedModel;
-          keyObj.lastError = '';
-          keyObj.cooldownUntil = 0;
-          if (onKeyMutate) onKeyMutate(keyObj);
-        }
-        emitLog('ok', providerTag, `Thành công · ${usedModel} (${finish})`);
-        return { text, model: usedModel, provider: providerTag, providerId: 'gemini' };
+        // Success -> clear any stale cooldown on this pair and mark key healthy
+        clearKeyModelCooldown(apiKey, usedModel);
+        updateKeyUiStatus(keyObj, apiKey, taskType, onKeyMutate, {
+          status: 'ok',
+          lastModel: usedModel,
+          lastError: ''
+        });
+        emitLog('ok', providerTag, `Thành công · ${usedModel} [${profile.label}] (${finish})`);
+        return { text, model: usedModel, provider: providerTag, providerId: 'gemini', taskType };
       }
     }
 
-    throw lastError || makeTaggedError('ALL_MODELS_FAILED', providerTag, 'Tất cả model Gemini khả dụng đều đang quá tải hoặc không phản hồi.', 503);
+    throw lastError || makeTaggedError('ALL_MODELS_FAILED', providerTag, 'Tất cả model Gemini khả dụng đều đang nghỉ hạn mức hoặc không phản hồi.', 503);
+  }
+
+  function promoteHigherTierIfAvailable(queue, triedModels, apiKey, profile, failedModel) {
+    const upgrades = Array.isArray(profile?.upgradeOrder) ? profile.upgradeOrder : [];
+    for (let i = upgrades.length - 1; i >= 0; i--) {
+      const up = upgrades[i];
+      if (!up || up === failedModel || triedModels.has(up)) continue;
+      if (runtime.deadModels.has(up) || runtime.keyModelDead.has(makeKeyModelPair(apiKey, up))) continue;
+      if (isKeyModelCoolingDown(apiKey, up)) continue;
+      const existingIdx = queue.indexOf(up);
+      if (existingIdx >= 0) queue.splice(existingIdx, 1);
+      queue.unshift(up);
+      emitLog('info', 'Router', `Tự động nâng cấp lên ${up} sau khi ${failedModel} gặp lỗi/rỗng.`);
+    }
   }
 
   async function callOpenAICompatible(providerId, providerLabel, endpoint, apiKey, model, systemPrompt, userPrompt, opts = {}) {
@@ -853,11 +1202,9 @@
     if (providerId === 'openrouter' || cleanEndpoint.includes('openrouter.ai')) {
       const originPath = (global.location?.origin || 'https://github.io') + (global.location?.pathname || '/');
       headers['HTTP-Referer'] = originPath;
-      // Must be strictly ISO-8859-1 / ASCII for Fetch Headers API
       headers['X-Title'] = 'Nhan Sinh Han Ngu';
     }
 
-    // Groq requires the word "JSON" in prompt when response_format=json_object is used
     let effectiveSystem = systemPrompt || '';
     if (expectJson && !isTest && !/json/i.test(effectiveSystem + ' ' + userPrompt)) {
       effectiveSystem = (effectiveSystem ? effectiveSystem + '\n' : '') + 'Return ONLY valid JSON.';
@@ -920,7 +1267,6 @@
           msgRaw = parsed?.error?.message || parsed?.message || errText;
         } catch (_) {}
 
-        // If provider/model rejects response_format: json_object with 400, retry cleanly without it
         if (res.status === 400 && allowResponseFormat && attempt === 0) {
           allowResponseFormat = false;
           emitLog('warn', providerLabel, `Model ${cleanModel} không hỗ trợ response_format -> thử lại JSON thuần.`);
@@ -977,10 +1323,11 @@
 
   async function executeGeminiPool(config, legacyApiState, systemPrompt, userPrompt, opts) {
     const gemCfg = config.providers.gemini;
+    const taskType = opts.taskType || 'default';
+    const profile = getTaskProfile(taskType);
+    const maxKeysToTry = Number(opts.maxKeysToTry) || profile.maxKeysToTry || 5;
     const errors = [];
-    const now = Date.now();
 
-    // Build effective key pool: include both multi-key pool and primary gemini.apiKey (deduplicated)
     const poolRaw = Array.isArray(legacyApiState?.geminiKeys)
       ? legacyApiState.geminiKeys.filter((k) => k && k.enabled !== false && String(k.key || '').trim())
       : [];
@@ -997,19 +1344,40 @@
     }
 
     if (enabledKeys.length > 0) {
-      const readyKeys = enabledKeys.filter((k) => !(k.cooldownUntil > now));
-      const pool = readyKeys.length > 0 ? readyKeys : enabledKeys;
-      const ordered = [];
+      // Sort keys so keys with the most available models (especially top-priority model) go FIRST!
+      const scored = enabledKeys.map((kObj, idx) => {
+        const sum = getKeyCooldownSummary(kObj.key, taskType);
+        const topAvailable = sum.available.length > 0 && sum.available[0] === profile.models[0];
+        return { kObj, idx, availableCount: sum.available.length, topAvailable };
+      });
 
+      const usable = scored.filter((s) => s.availableCount > 0);
+      const basePool = usable.length > 0 ? usable : scored;
+
+      // Apply round-robin rotation among equally healthy keys
+      const ordered = [];
       if (legacyApiState && legacyApiState.rotationMode === 'round_robin') {
-        const start = (legacyApiState.rrIndex || 0) % pool.length;
-        legacyApiState.rrIndex = (start + 1) % pool.length;
-        for (let i = 0; i < pool.length; i++) ordered.push(pool[(start + i) % pool.length]);
+        const sortedByHealth = [...basePool].sort((a, b) => {
+          if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
+          return b.availableCount - a.availableCount;
+        });
+        const start = (legacyApiState.rrIndex || 0) % sortedByHealth.length;
+        legacyApiState.rrIndex = (start + 1) % sortedByHealth.length;
+        for (let i = 0; i < sortedByHealth.length; i++) {
+          ordered.push(sortedByHealth[(start + i) % sortedByHealth.length].kObj);
+        }
       } else {
-        ordered.push(...pool);
+        basePool
+          .sort((a, b) => {
+            if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
+            if (a.availableCount !== b.availableCount) return b.availableCount - a.availableCount;
+            return a.idx - b.idx;
+          })
+          .forEach((s) => ordered.push(s.kObj));
       }
 
-      for (const kObj of ordered) {
+      const cappedKeys = ordered.slice(0, Math.max(1, maxKeysToTry));
+      for (const kObj of cappedKeys) {
         if (opts.signal && opts.signal.aborted) {
           const err = new Error('USER_CANCELLED');
           err.code = 'USER_CANCELLED';
@@ -1024,7 +1392,6 @@
       }
     }
 
-    // Try server-managed Gemini key if running on AI Studio / Express backend
     if (runtime.serverGeminiReady) {
       try {
         return await callGeminiSingleKey(null, gemCfg, systemPrompt, userPrompt, opts);
@@ -1113,7 +1480,6 @@
       }
     }
 
-    // Final fallback: Custom OpenAI-compatible Endpoint (if configured & autoFallback enabled)
     const cu = config.custom || {};
     if (config.autoFallback !== false && cu.url && cu.key && cu.model) {
       try {
@@ -1156,7 +1522,7 @@
           pCfg,
           '',
           'Reply OK only.',
-          { expectJson: false, maxTokens: 32, timeoutMs, signal, isTest: true }
+          { expectJson: false, maxTokens: 32, timeoutMs, signal, isTest: true, taskType: 'assistant' }
         );
       } else if (Array.isArray(legacyApiState?.geminiKeys) && legacyApiState.geminiKeys.some((k) => k.enabled !== false && k.key?.trim())) {
         const first = legacyApiState.geminiKeys.find((k) => k.enabled !== false && k.key?.trim());
@@ -1165,7 +1531,8 @@
           maxTokens: 32,
           timeoutMs,
           signal,
-          isTest: true
+          isTest: true,
+          taskType: 'assistant'
         });
       } else if (runtime.serverGeminiReady) {
         res = await callGeminiSingleKey(null, pCfg, '', 'Reply OK only.', {
@@ -1173,7 +1540,8 @@
           maxTokens: 32,
           timeoutMs,
           signal,
-          isTest: true
+          isTest: true,
+          taskType: 'assistant'
         });
       } else {
         throw makeTaggedError('NO_API_KEY', 'Gemini', 'Hãy nhập API Key Gemini trước khi bấm Test API.', 401);
@@ -1204,8 +1572,11 @@
 
   function resetRuntimeCooldowns() {
     runtime.deadModels.clear();
+    runtime.keyModelDead.clear();
+    for (const k in runtime.keyModelCooldowns) delete runtime.keyModelCooldowns[k];
     for (const k in runtime.modelCooldowns) delete runtime.modelCooldowns[k];
     for (const k in runtime.discoveredModels) delete runtime.discoveredModels[k];
+    persistSessionCooldowns();
   }
 
   function getRuntimeInfo() {
@@ -1222,7 +1593,16 @@
     PROVIDER_IDS,
     PROVIDER_DEFAULTS,
     GEMINI_DEFAULT_MODELS,
+    TASK_MODEL_PROFILES,
     runtime,
+    getTaskProfile,
+    keyFingerprint,
+    makeKeyModelPair,
+    isKeyModelCoolingDown,
+    getKeyModelCooldownRemainingMs,
+    markKeyModelCooldown,
+    clearKeyModelCooldown,
+    getKeyCooldownSummary,
     getRuntimeInfo,
     setLogger,
     maskKey,
@@ -1245,4 +1625,4 @@
     testProvider,
     resetRuntimeCooldowns
   };
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

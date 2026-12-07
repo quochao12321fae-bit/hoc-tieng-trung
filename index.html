@@ -254,6 +254,13 @@
       -webkit-text-security: disc;
       text-security: disc;
     }
+    /* Scope touch-action strictly to the Hanzi writing pad so text remains selectable everywhere else */
+    .hanzi-stage-pad {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     .accent-soft {
       background-color: var(--bg-accent-soft);
       border: 1px solid rgba(179, 63, 46, 0.24);
@@ -664,7 +671,7 @@
       <option value="HSK 6">HSK 6</option>
     </select>
     <select id="ctrl-density" onchange="updateStoryConfig('density', parseInt(this.value,10))" class="subtle px-2 py-1 rounded-lg font-semibold outline-none" title="Mật độ tiếng Trung trong lời dẫn">
-      <option value="15">Hán 15%</option>
+      <option value="10">Hán 10%</option>
       <option value="30">Hán 30%</option>
       <option value="50">Hán 50%</option>
       <option value="70">Hán 70%</option>
@@ -878,7 +885,7 @@
           <div>
             <label class="text-[11px] font-semibold opacity-75">Mật độ Hán</label>
             <select id="forge-density" class="w-full subtle px-2.5 py-2 mt-0.5 text-xs outline-none">
-              <option value="15">Hán 15%</option>
+              <option value="10">Hán 10%</option>
               <option value="30" selected>Hán 30%</option>
               <option value="50">Hán 50%</option>
               <option value="70">Hán 70%</option>
@@ -930,19 +937,23 @@
     <div class="flex-1 overflow-y-auto px-5 pb-5 safe-bottom space-y-3.5">
       <div id="wi-vi" class="subtle px-3.5 py-2.5 text-sm font-medium">mắt</div>
 
-      <!-- Audio & Mic Buttons -->
-      <div class="grid grid-cols-3 gap-2">
-        <button onclick="speakZh(currentInspectWord.zh, appState.settings.audio.slowRate || 0.7, '', { context: 'inspect' })" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+      <!-- Audio, Mic & Writing Buttons -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button type="button" onclick="speakZh(currentInspectWord.zh, appState.settings.audio.slowRate || 0.7, '', { context: 'inspect' })" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
           <span><span id="wi-slow-lbl">0.7</span>×</span>
         </button>
-        <button onclick="speakZh(currentInspectWord.zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' })" class="btn-primary py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+        <button type="button" onclick="speakZh(currentInspectWord.zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' })" class="btn-primary py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <span><span id="wi-norm-lbl">1.0</span>×</span>
         </button>
-        <button id="wi-mic-btn" onclick="runPronunciationTest(currentInspectWord.zh, 'wi-mic-result', this)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+        <button type="button" id="wi-mic-btn" onclick="runPronunciationTest(currentInspectWord.zh, 'wi-mic-result', this)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           <span>Thử đọc</span>
+        </button>
+        <button type="button" id="wi-write-btn" onclick="openHanziPractice(currentInspectWord.zh, currentInspectWord.py, currentInspectWord.vi)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5" title="Tập viết chuẩn bút thuận ô điền tự">
+          <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
+          <span>Tập viết</span>
         </button>
       </div>
 
@@ -954,6 +965,78 @@
         <div class="text-xs font-bold opacity-80">Cách người Trung Quốc dùng theo từng hoàn cảnh:</div>
         <div id="wi-contexts-list" class="space-y-2"></div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: HANZI WRITING PRACTICE (TẬP VIẾT CHUẨN BÚT THUẬN) ==================== -->
+<div id="modal-hanzi-write" class="hidden fixed inset-0 z-[55] bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4" onclick="if(event.target===this) window.NshnHanziPractice?.close()">
+  <div translate="no" class="card w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl max-w-full min-w-0">
+    <!-- Top Header -->
+    <div class="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0 min-w-0" style="border-color: var(--border);">
+      <div class="min-w-0 flex-1">
+        <div class="font-bold text-sm sm:text-[15px] section-heading">
+          <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
+          <span class="truncate">Luyện Viết Chữ Hán · 田字格</span>
+        </div>
+        <div id="hw-word-header" class="text-xs opacity-75 truncate mt-0.5 selectable-text"></div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="window.NshnHanziPractice?.speakActiveChar()" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center" title="Nghe phát âm chữ hiện tại" aria-label="Nghe phát âm">
+          <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <button type="button" onclick="window.NshnHanziPractice?.close()" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center" title="Đóng" aria-label="Đóng">
+          <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Practice Body -->
+    <div class="flex-1 overflow-y-auto overflow-x-clip px-4 py-3.5 safe-bottom space-y-3 max-w-full min-w-0">
+      <!-- Character Switcher (for multi-character words) -->
+      <div id="hw-char-tabs" class="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full"></div>
+
+      <!-- Mode Switcher (Trace vs Memory) -->
+      <div class="grid grid-cols-2 gap-1.5">
+        <button type="button" id="hw-mode-trace" onclick="window.NshnHanziPractice?.setMode('trace')" class="btn-primary py-2 px-2.5 rounded-xl text-xs font-semibold truncate">Tô theo nét mờ</button>
+        <button type="button" id="hw-mode-memory" onclick="window.NshnHanziPractice?.setMode('memory')" class="btn-outline py-2 px-2.5 rounded-xl text-xs font-semibold truncate">Ẩn chữ · Tự viết</button>
+      </div>
+
+      <!-- Active Character Meta & Stroke Progress -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-0.5 min-w-0">
+        <div id="hw-active-char-meta" class="font-semibold break-words min-w-0 selectable-text"></div>
+        <div id="hw-stroke-counter" class="text-[11px] font-semibold tabular-nums opacity-80 shrink-0"></div>
+      </div>
+
+      <!-- Tian Zi Ge Interactive Drawing Stage -->
+      <div class="flex flex-col items-center gap-2.5">
+        <div id="hw-stage-pad" class="hanzi-stage-pad relative w-[240px] h-[240px] sm:w-[260px] sm:h-[260px] rounded-2xl border-2 flex items-center justify-center overflow-hidden shadow-xs" style="background-color: var(--bg-subtle); border-color: var(--border);"></div>
+
+        <!-- Primary Stroke Controls -->
+        <div class="grid grid-cols-3 gap-2 w-full max-w-[320px]">
+          <button type="button" onclick="window.NshnHanziPractice?.animateFull()" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">
+            <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Xem mẫu</span>
+          </button>
+          <button type="button" onclick="window.NshnHanziPractice?.animateNextStroke()" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">
+            <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+            <span>Gợi ý nét</span>
+          </button>
+          <button type="button" onclick="window.NshnHanziPractice?.resetCurrent()" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">
+            <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+            <span>Viết lại</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Feedback Status Line -->
+      <div id="hw-feedback" class="subtle px-3 py-2 text-xs font-medium break-words selectable-text"></div>
+
+      <!-- Radical & Structure Info -->
+      <div id="hw-radical-info" class="text-[11px] opacity-80 leading-relaxed px-0.5 break-words selectable-text"></div>
+
+      <!-- Original Chapter Context Sentence -->
+      <div id="hw-context-box" class="subtle p-3 space-y-1.5 max-w-full min-w-0 selectable-text"></div>
     </div>
   </div>
 </div>
@@ -1123,7 +1206,7 @@
           <div class="space-y-1.5">
             <div class="text-[11px] font-bold uppercase opacity-75">Mật độ tiếng Trung</div>
             <div id="st-density-pills" class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="setStudioLearningConfig('density', 15)" data-density="15" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">15%</button>
+              <button type="button" onclick="setStudioLearningConfig('density', 10)" data-density="10" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">10%</button>
               <button type="button" onclick="setStudioLearningConfig('density', 30)" data-density="30" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">30%</button>
               <button type="button" onclick="setStudioLearningConfig('density', 50)" data-density="50" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">50%</button>
               <button type="button" onclick="setStudioLearningConfig('density', 70)" data-density="70" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">70%</button>
@@ -1629,10 +1712,11 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=8"></script>
-<script src="./audio-engine.js?v=10"></script>
+<script src="./api-client.js?v=9"></script>
+<script src="./audio-engine.js?v=11"></script>
 <script src="./assistant-chat.js?v=1"></script>
-<script src="./level-adapter.js?v=1"></script>
+<script src="./level-adapter.js?v=2"></script>
+<script src="./hanzi-writer-studio.js?v=1"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -1760,12 +1844,12 @@ function normalizeDensity(val) {
   if (window.NshnLevelAdapter && typeof window.NshnLevelAdapter.normalizeDensity === 'function') {
     return window.NshnLevelAdapter.normalizeDensity(val);
   }
-  const allowed = [15, 30, 50, 70, 100];
+  const allowed = [10, 30, 50, 70, 100];
   const numMatch = String(val ?? '').match(/\d+/);
   const n = numMatch ? parseInt(numMatch[0], 10) : NaN;
   if (!Number.isFinite(n)) return 30;
   if (allowed.includes(n)) return n;
-  if (n <= 22) return 15;
+  if (n <= 20) return 10;
   if (n <= 40) return 30;
   if (n <= 60) return 50;
   if (n <= 85) return 70;
@@ -3766,13 +3850,24 @@ function renderGeminiKeyList() {
   }
 
   const now = Date.now();
+  const apiClient = window.NshnApiClient;
   listEl.innerHTML = keys.map((k) => {
-    const cooling = k.cooldownUntil > now;
-    const secLeft = cooling ? Math.ceil((k.cooldownUntil - now) / 1000) : 0;
+    const cooldownSummary = apiClient && typeof apiClient.getKeyCooldownSummary === 'function'
+      ? apiClient.getKeyCooldownSummary(k.key)
+      : { available: [], cooling: [], allCooling: false };
+    const modelCooldowns = Array.isArray(cooldownSummary?.cooling) ? cooldownSummary.cooling : [];
+    const cooling = k.cooldownUntil > now || !!cooldownSummary?.allCooling;
+    const secLeft = k.cooldownUntil > now
+      ? Math.ceil((k.cooldownUntil - now) / 1000)
+      : (modelCooldowns[0]?.remainSec || 0);
     let badge = `<span class="opacity-65">Sẵn sàng</span>`;
     if (k.enabled === false) badge = `<span class="opacity-50">Đã tắt</span>`;
     else if (k.status === 'testing') badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Đang kiểm tra...</span></span>`;
-    else if (cooling) badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Nghỉ ${secLeft}s (429)</span></span>`;
+    else if (cooling) badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Nghỉ toàn bộ ${secLeft}s (429)</span></span>`;
+    else if (modelCooldowns.length) {
+      const mInfo = modelCooldowns.slice(0, 2).map((x) => `${x.model} (${x.remainSec}s)`).join(', ');
+      badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Nghỉ riêng: ${esc(mInfo)} · Model khác sẵn sàng</span></span>`;
+    }
     else if (k.status === 'ok') badge = `<span class="text-emerald-600 font-semibold inline-flex items-center gap-1">${ico('check', 12)}<span>Hoạt động${k.lastModel ? ` · ${esc(k.lastModel)}` : ''}</span></span>`;
     else if (k.status === 'error') badge = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1">${ico('x', 12)}<span>Lỗi</span></span>`;
 
@@ -4047,10 +4142,14 @@ function toggleWordStar() {
     life.vocab.splice(idx, 1);
     showToast(`Đã bỏ lưu từ "${currentInspectWord.zh}".`);
   } else {
+    const contextSentence = window.NshnHanziPractice?.findContextSentenceFromLife
+      ? window.NshnHanziPractice.findContextSentenceFromLife(life, currentInspectWord.zh)
+      : null;
     life.vocab.unshift({
       zh: currentInspectWord.zh,
       py: currentInspectWord.py || '',
       vi: currentInspectWord.vi || '',
+      contextSentence: contextSentence || null,
       savedAt: Date.now()
     });
     showToast(`Đã lưu "${currentInspectWord.zh}" vào Sổ Tay.`);
@@ -4058,6 +4157,59 @@ function toggleWordStar() {
   saveState();
   updateStarIcon();
   renderNotebook();
+}
+
+function openHanziPractice(word, py = '', vi = '', contextSentence = null) {
+  const studio = window.NshnHanziPractice;
+  if (!studio) {
+    showToast('Bộ luyện viết chữ Hán đang khởi tạo, vui lòng thử lại.');
+    return;
+  }
+  const cleanWord = stripRichMarkup(word || '');
+  const chars = studio.extractUniqueHanzi ? studio.extractUniqueHanzi(cleanWord) : [];
+  if (!chars.length) {
+    showToast('Mục này chưa có chữ Hán để tập viết.');
+    return;
+  }
+  const life = getActiveLife();
+  let resolvedCtx = contextSentence;
+  if (!resolvedCtx && life && Array.isArray(life.vocab)) {
+    const saved = life.vocab.find((v) => stripRichMarkup(v.zh || '') === cleanWord && v.contextSentence);
+    if (saved) resolvedCtx = saved.contextSentence;
+  }
+  studio.open({
+    word: cleanWord,
+    py: py || '',
+    vi: vi || '',
+    life,
+    contextSentence: resolvedCtx,
+    onProgressChange: () => {
+      if (currentView === 'story') renderNotebook();
+    },
+    onSpeak: (txt) => {
+      speakZh(txt, appState.settings.audio.rate || 1.0, '', { context: 'vocab' });
+    }
+  });
+}
+
+function openSavedVocabWriting() {
+  const life = getActiveLife();
+  const vocab = Array.isArray(life?.vocab) ? life.vocab : [];
+  const studio = window.NshnHanziPractice;
+  if (!vocab.length) {
+    showToast('Hãy lưu ít nhất 1 chữ Hán vào Sổ Tay trước khi tập viết.');
+    return;
+  }
+  // Prefer the first saved word that is not yet mastered
+  let target = vocab[0];
+  if (studio?.getWordMasteryStats) {
+    const unmastered = vocab.find((v) => {
+      const st = studio.getWordMasteryStats(stripRichMarkup(v.zh || ''));
+      return st.total > 0 && st.mastered < st.total;
+    });
+    if (unmastered) target = unmastered;
+  }
+  openHanziPractice(target.zh, target.py || '', target.vi || '', target.contextSentence || null);
 }
 
 function renderWordContexts(contexts) {
@@ -4090,17 +4242,26 @@ function renderWordContexts(contexts) {
   }).join('');
 }
 
-async function inspectWord(zh, py, vi) {
-  if (hasActiveTextSelection()) return;
+async function inspectWord(zh, py, vi, opts = {}) {
+  if (!opts.forceRefresh && hasActiveTextSelection()) return;
   if (!zh) return;
-  const cached = appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
+
+  const adapter = window.NshnLevelAdapter;
+  const effHsk = normalizeHskLevel(getActiveLife()?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+  const hskCacheKey = adapter?.makeWordContextKey ? adapter.makeWordContextKey(zh, effHsk) : `${zh}|${effHsk}`;
+  const memCached = !opts.forceRefresh
+    ? (appState.wordCache[hskCacheKey] || appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh])
+    : null;
+
   currentInspectWord = {
     zh,
-    py: py || cached?.py || '',
-    vi: vi || cached?.vi || ''
+    py: py || memCached?.py || '',
+    vi: vi || memCached?.vi || ''
   };
 
-  speakZh(zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' });
+  if (!opts.forceRefresh) {
+    speakZh(zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' });
+  }
 
   document.getElementById('wi-zh').textContent = zh;
   document.getElementById('wi-py').textContent = currentInspectWord.py || 'Đang tra Pinyin...';
@@ -4112,42 +4273,60 @@ async function inspectWord(zh, py, vi) {
   updateStarIcon();
   openModal('modal-word');
 
-  if (cached && Array.isArray(cached.contexts) && cached.contexts.length) {
-    renderWordContexts(cached.contexts);
+  if (memCached && Array.isArray(memCached.contexts) && memCached.contexts.length) {
+    renderWordContexts(memCached.contexts);
     return;
+  }
+
+  // Check IndexedDB Word Context cache (word + HSK) before calling AI
+  if (!opts.forceRefresh && adapter?.getCachedWordContext) {
+    try {
+      const idbCached = await adapter.getCachedWordContext(zh, effHsk);
+      if (idbCached && Array.isArray(idbCached.contexts) && idbCached.contexts.length && currentInspectWord.zh === zh) {
+        appState.wordCache[hskCacheKey] = idbCached;
+        currentInspectWord.py = idbCached.py || currentInspectWord.py;
+        currentInspectWord.vi = idbCached.vi || currentInspectWord.vi;
+        document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
+        document.getElementById('wi-vi').textContent = currentInspectWord.vi || '—';
+        renderWordContexts(idbCached.contexts);
+        return;
+      }
+    } catch (_) {}
   }
 
   const list = document.getElementById('wi-contexts-list');
   if (!hasAnyConfiguredApi()) {
     list.innerHTML = `
       <div class="subtle p-3 text-xs space-y-2">
-        <div class="opacity-80">Nạp API Key để AI tự phân tích 4 hoàn cảnh sử dụng tự nhiên (Đời thường · Công sở · Thân mật · Văn chương) cho từ <b class="zh-font">${esc(zh)}</b>.</div>
+        <div class="opacity-80">Nạp API Key để AI tự phân tích 4 hoàn cảnh sử dụng tự nhiên (${esc(effHsk)}: Đời thường · Công sở · Thân mật · Văn chương) cho từ <b class="zh-font">${esc(zh)}</b>.</div>
         <button onclick="closeModal('modal-word'); openStudioModal('api')" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">${ico('key', 13)}<span>Mở Kho API Key</span></button>
       </div>`;
     return;
   }
 
-  list.innerHTML = `<div class="subtle p-3 text-xs flex items-center gap-2"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span>Đang phân tích cách người Trung Quốc dùng "${esc(zh)}" theo 4 hoàn cảnh...</span></div>`;
+  list.innerHTML = `<div class="subtle p-3 text-xs flex items-center gap-2"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span>Đang tra 4 hoàn cảnh (${esc(effHsk)}) cho "${esc(zh)}"...</span></div>`;
 
   // Abort any in-flight word lookup before starting a new one
   if (busyState.word.active) releaseBusy('word', true);
   const wordCtrl = acquireBusy('word', true);
 
   try {
-    const sys = 'Bạn là từ điển tiếng Trung ngữ dụng học bản xứ. Trả về DUY NHẤT JSON hợp lệ, không markdown.';
-    const usr = `Phân tích từ/cụm từ tiếng Trung: "${zh}" (Pinyin gợi ý: "${py || ''}", nghĩa gợi ý: "${vi || ''}").
+    const hskSpec = adapter?.getHskSpec ? adapter.getHskSpec(effHsk) : { level: effHsk, styleGuide: '' };
+    const sys = `Bạn là từ điển tiếng Trung ngữ dụng học bản xứ. Viết ví dụ sát trình độ ${effHsk} (${hskSpec.styleGuide || ''}). Trả về DUY NHẤT JSON hợp lệ, không markdown.`;
+    const usr = `Phân tích từ/cụm từ tiếng Trung: "${zh}" (Pinyin gợi ý: "${py || ''}", nghĩa gợi ý: "${vi || ''}", trình độ người học: ${effHsk}).
 Trả về JSON đúng cấu trúc:
 {
   "py": "pinyin có dấu thanh chuẩn",
   "vi": "nghĩa tiếng Việt ngắn gọn, chính xác",
   "contexts": [
-    { "tag": "Đời thường", "tone": "Tự nhiên", "zh": "câu ví dụ chữ Hán giản thể tự nhiên", "py": "pinyin đầy đủ", "vi": "dịch tiếng Việt" },
+    { "tag": "Đời thường", "tone": "Tự nhiên", "zh": "câu ví dụ chữ Hán giản thể tự nhiên sát trình độ ${effHsk}", "py": "pinyin đầy đủ", "vi": "dịch tiếng Việt" },
     { "tag": "Công sở / Chuyên nghiệp", "tone": "Lịch sự", "zh": "...", "py": "...", "vi": "..." },
     { "tag": "Thân mật / Tình cảm", "tone": "Gần gũi", "zh": "...", "py": "...", "vi": "..." },
     { "tag": "Văn chương / Nghệ thuật", "tone": "Giàu hình ảnh", "zh": "...", "py": "...", "vi": "..." }
   ]
 }`;
     const res = await callAI(sys, usr, {
+      taskType: 'word_lookup',
       expectJson: true,
       maxTokens: 1600,
       timeoutMs: 25000,
@@ -4155,11 +4334,16 @@ Trả về JSON đúng cấu trúc:
     });
     const parsed = extractCleanJSON(res.text);
     const entry = {
+      hsk: effHsk,
       py: parsed.py || currentInspectWord.py || '',
       vi: parsed.vi || currentInspectWord.vi || '',
       contexts: Array.isArray(parsed.contexts) ? parsed.contexts : []
     };
+    appState.wordCache[hskCacheKey] = entry;
     appState.wordCache[zh] = entry;
+    if (adapter?.putCachedWordContext) {
+      adapter.putCachedWordContext(zh, effHsk, entry).catch(() => {});
+    }
     saveState();
 
     if (currentInspectWord.zh === zh) {
@@ -4171,9 +4355,12 @@ Trả về JSON đúng cấu trúc:
     }
   } catch (e) {
     if (e?.code !== 'USER_CANCELLED' && currentInspectWord.zh === zh) {
+      const safeZhArg = String(zh).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safePyArg = String(py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const safeViArg = String(vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       list.innerHTML = `<div class="subtle p-3 text-xs text-rose-600 space-y-2">
         <div class="inline-flex items-center gap-1.5">${ico('alert', 14)}<span>Không tra được ngữ cảnh: ${esc(e.message)}</span></div>
-        <button onclick="inspectWord('${esc(zh)}','${esc(py)}','${esc(vi)}')" class="btn-outline px-3 py-1 rounded-lg font-semibold inline-flex items-center gap-1.5">${ico('refresh', 13)}<span>Thử lại</span></button>
+        <button type="button" onclick="inspectWord('${esc(safeZhArg)}','${esc(safePyArg)}','${esc(safeViArg)}',{forceRefresh:true})" class="btn-outline px-3 py-1 rounded-lg font-semibold inline-flex items-center gap-1.5">${ico('refresh', 13)}<span>Thử lại</span></button>
       </div>`;
     }
   } finally {
@@ -4428,8 +4615,8 @@ async function adaptActiveStoryToConfig(opts = {}) {
     }
 
     if (!hasAnyConfiguredApi()) {
-      const glossary = adapter.buildLocalGlossary(life, appState.wordCache, WORD_CONTEXT_CACHE);
-      const localText = adapter.transformTextLocally(life.openingOriginal, targetDensity, glossary);
+      const glossary = adapter.buildLocalGlossary(life, appState.wordCache, WORD_CONTEXT_CACHE, targetHsk);
+      const localText = adapter.transformTextLocally(life.openingOriginal, targetDensity, glossary, life.openingOriginal);
       life.openingDisplay = localText;
       life.openingDisplayVi = '';
       life.openingConfigMeta = { hsk: targetHsk, density: targetDensity };
@@ -4453,6 +4640,7 @@ async function adaptActiveStoryToConfig(opts = {}) {
     try {
       const { sysPrompt, usrPrompt } = adapter.buildOpeningAdaptPrompt(life, targetHsk, targetDensity);
       const res = await callAI(sysPrompt, usrPrompt, {
+        taskType: 'adapt',
         expectJson: true,
         maxTokens: 1536,
         timeoutMs: 30000,
@@ -4518,14 +4706,16 @@ async function adaptActiveStoryToConfig(opts = {}) {
 
   // 2. Offline / No API Key fallback: transform locally right away so display still responds
   if (!hasAnyConfiguredApi()) {
-    const baseVariant = Object.values(ch.variants || {})[0];
+    const baseVariant = adapter.pickCleanestSourceVariant
+      ? adapter.pickCleanestSourceVariant(ch)
+      : Object.values(ch.variants || {})[0];
     const sourceBlocks = Array.isArray(baseVariant?.blocks) ? baseVariant.blocks : (ch.blocks || []);
-    const glossary = adapter.buildLocalGlossary(life, appState.wordCache, WORD_CONTEXT_CACHE);
+    const glossary = adapter.buildLocalGlossary(life, appState.wordCache, WORD_CONTEXT_CACHE, targetHsk);
     ch.blocks = sourceBlocks.map((b) => {
       if (b.type === 'dialogue') return { ...b };
       return {
         ...b,
-        text: adapter.transformTextLocally(b.text || '', targetDensity, glossary)
+        text: adapter.transformTextLocally(b.text || '', targetDensity, glossary, b.vi || '')
       };
     });
     ch.configMeta = { hsk: targetHsk, density: targetDensity };
@@ -4554,6 +4744,7 @@ async function adaptActiveStoryToConfig(opts = {}) {
   try {
     const { sysPrompt, usrPrompt } = adapter.buildChapterAdaptPrompt(life, ch, targetHsk, targetDensity);
     const res = await callAI(sysPrompt, usrPrompt, {
+      taskType: 'adapt',
       expectJson: true,
       maxTokens: 6144,
       timeoutMs: 55000,
@@ -5125,9 +5316,10 @@ NGUYÊN TẮC CỐT LÕI:
    - Chương mới PHẢI nối tiếp trực tiếp từ điểm kết/hệ quả ngay trước đó, tuyệt đối không quay lại lặp vòng lặp tình huống hay mở màn cũ.
    - Mỗi chương phải đẩy câu chuyện tiến thêm một bước thực sự (bước ngoặt, thông tin mới, quyết định mới, chuyển địa điểm/nhiệm vụ hoặc thay đổi quan hệ nhân vật), không dậm chân tại chỗ.
    - Tránh lặp lại toàn bộ các tình huống/motip đã dùng gần đây. Tự do biến hóa nhịp mở đầu và cấu trúc cảnh theo nhân quả tự nhiên, không ép vào một công thức cố định.
-4. MẬT ĐỘ TIẾNG TRUNG (${cfg.density}%) & CẤP ĐỘ ${cfg.hsk} (BẮT BUỘC TUÂN THỦ NGHIÊM NGẶT):
+4. MẬT ĐỘ TIẾNG TRUNG (${cfg.density}%) & CẤP ĐỘ ${cfg.hsk} (BẮT BUỘC TUÂN THỦ NGHIÊM NGẶT — KHÔNG LÀM MỜ GIỮA CÁC MỨC):
    - Trình độ từ vựng & cấu trúc câu: ${hskSpec.level} (${hskSpec.vocabRange}) — ${hskSpec.styleGuide}
-   - Tỷ lệ tiếng Trung: ${densSpec.rule}
+   - Tỷ lệ tiếng Trung mục tiêu: ${densSpec.rule}
+${adapter && typeof adapter.buildDensityCalibrationBlock === 'function' ? adapter.buildDensityCalibrationBlock(cfg.hsk, cfg.density) : ''}
    - Quy tắc gắn thẻ ruby: MỌI từ/cụm tiếng Trung trong "narrative.text", "dialogue.zh" và "suggestions[].zh" bọc thành từng từ/cụm ngắn 1–4 chữ Hán theo cú pháp {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}}. TUYỆT ĐỐI KHÔNG bọc cả câu dài vào một cặp {{...}}.
 5. ĐỘ DÀI CHƯƠNG (${cfg.length}): ${lengthGuide}
 6. Trong mỗi block "dialogue", chia câu thoại thành các cụm {{zh|py|vi}} chuẩn ${cfg.hsk}, kèm "zhRaw" (chữ Hán liền mạch để đọc TTS) và "vi" (bản dịch mượt).
@@ -5321,6 +5513,7 @@ async function generateChapter(userAction = '', isFirst = false) {
     const maxTokens = maxTokMap[normLen] || 7168;
 
     const res = await callAI(sysPrompt, usrPrompt, {
+      taskType: 'story',
       expectJson: true,
       maxTokens,
       timeoutMs: 55000,
@@ -5576,25 +5769,37 @@ function renderNotebook() {
     `;
   } else if (currentNotebookTab === 'vocab') {
     const vocab = life.vocab || [];
+    const studio = window.NshnHanziPractice;
     body.innerHTML = `
-      <button onclick="startReflexDrill()" class="btn-primary w-full py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">${ico('zap', 14)}<span>Ôn phản xạ 60 giây (Offline)</span></button>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button type="button" onclick="startReflexDrill()" class="btn-primary py-2 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">${ico('zap', 13)}<span>Ôn 60 giây</span></button>
+        <button type="button" onclick="openSavedVocabWriting()" class="btn-outline py-2 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">${ico('edit', 13)}<span>Tập viết Hán tự</span></button>
+      </div>
       ${vocab.length ? vocab.map((v, i) => {
         const cleanZh = stripRichMarkup(v.zh || '');
         const cleanVi = stripRichMarkup(v.vi || '');
         const safeZh = cleanZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safePy = String(v.py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeVi = cleanVi.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const stats = studio?.getWordMasteryStats ? studio.getWordMasteryStats(cleanZh) : { total: 0, mastered: 0, practiced: 0 };
+        const masteryMeta = stats.total > 0 && stats.practiced > 0
+          ? `<div class="text-[10.5px] opacity-70 mt-0.5 tabular-nums">${stats.mastered >= stats.total ? `Đã thuộc nét ${stats.mastered}/${stats.total}` : `Đã tập viết ${stats.practiced}/${stats.total} chữ`}</div>`
+          : '';
         return `
         <div class="subtle p-2.5 flex items-center justify-between gap-2 text-xs max-w-full min-w-0">
-          <div class="min-w-0 cursor-pointer flex-1" onclick="inspectWord('${esc(safeZh)}','${esc(v.py)}','${esc(cleanVi)}')">
+          <div class="min-w-0 cursor-pointer flex-1" onclick="inspectWord('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')">
             <div class="zh-font text-lg font-bold leading-tight break-words" style="color:var(--zh-color);">${esc(cleanZh)}</div>
-            <div class="text-[11px] opacity-75 break-words">${esc(v.py)} — ${esc(cleanVi)}</div>
+            <div class="text-[11px] opacity-75 break-words">${esc(v.py || '')}${v.py && cleanVi ? ' — ' : ''}${esc(cleanVi)}</div>
+            ${masteryMeta}
           </div>
           <div class="flex items-center gap-0.5 shrink-0">
-            <button onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="icon-btn-sm" title="Nghe phát âm" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
-            <button onclick="copyZhText('${esc(safeZh)}')" class="icon-btn-sm" title="Sao chép chữ Hán" aria-label="Sao chép">${ico('copy', 13)}</button>
-            <button onclick="removeVocab(${i})" class="icon-btn-sm icon-btn-danger" title="Xóa khỏi Sổ Tay" aria-label="Xóa từ">${ico('x', 14)}</button>
+            <button type="button" onclick="openHanziPractice('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')" class="icon-btn-sm" title="Tập viết chữ Hán (田字格)" aria-label="Tập viết chữ Hán">${ico('edit', 13)}</button>
+            <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="icon-btn-sm" title="Nghe phát âm" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
+            <button type="button" onclick="copyZhText('${esc(safeZh)}')" class="icon-btn-sm" title="Sao chép chữ Hán" aria-label="Sao chép">${ico('copy', 13)}</button>
+            <button type="button" onclick="removeVocab(${i})" class="icon-btn-sm icon-btn-danger" title="Xóa khỏi Sổ Tay" aria-label="Xóa từ">${ico('x', 14)}</button>
           </div>
         </div>`;
-      }).join('') : `<div class="text-xs opacity-65 text-center py-4">Bấm vào bất kỳ chữ Hán nào trong truyện rồi chọn biểu tượng sao để lưu vào đây.</div>`}
+      }).join('') : `<div class="text-xs opacity-65 text-center py-4">Bấm vào bất kỳ chữ Hán nào trong truyện rồi chọn biểu tượng sao để lưu và tập viết tại đây.</div>`}
     `;
   } else if (currentNotebookTab === 'frames') {
     const frames = life.frames || [];
@@ -6124,6 +6329,7 @@ async function submitAssistantMsg(overrideText = null, skipAppendUser = false) {
     });
 
     const res = await callAI(payload.sys, payload.usr, {
+      taskType: 'assistant',
       expectJson: true,
       maxTokens: 2048,
       timeoutMs: 35000,
@@ -6312,6 +6518,7 @@ async function submitSandboxTurn() {
 - Khi diễn cảnh, viết bằng ngôi thứ 3 sinh động, giàu chi tiết, lồng từ/câu thoại tiếng Trung theo đúng định dạng {{Chữ Hán|pinyin có dấu thanh|nghĩa tiếng Việt}} để người dùng chạm vào nghe phát âm & tra 4 hoàn cảnh.
 - Khi bàn luận đồng nhân, giữ đúng tên nhân vật, cảnh giới và tính cách chuẩn nguyên tác.`;
     const res = await callAI(sys, history, {
+      taskType: 'sandbox',
       expectJson: false,
       maxTokens: 4096,
       timeoutMs: 45000,
@@ -6427,7 +6634,7 @@ async function aiQuickForge() {
   "personality": "Tính cách 1-2 câu",
   "opening": "Bối cảnh mở màn Chương 1 giàu hình ảnh 2-3 câu"
 }`;
-    const res = await callAI(sys, usr, { expectJson: true, maxTokens: 1200, timeoutMs: 30000, signal: ctrl.signal });
+    const res = await callAI(sys, usr, { taskType: 'forge', expectJson: true, maxTokens: 1200, timeoutMs: 30000, signal: ctrl.signal });
     const d = extractCleanJSON(res.text);
     if (d.worldType) {
       document.getElementById('forge-world').value = d.worldType;
@@ -6628,42 +6835,42 @@ function getEffectiveLearningConfig() {
 function getDynamicPreviewSentence(hsk, density) {
   const bank = {
     'HSK 1': {
-      15: 'Hôm nay trời mưa nhẹ, Gia Huy bước vào quán và mỉm cười chào {{你好|nǐ hǎo|xin chào}}, rồi gọi một ly {{茶|chá|trà}} nóng.',
+      10: 'Hôm nay trời mưa nhẹ, Gia Huy bước vào quán và mỉm cười chào {{你好|nǐ hǎo|xin chào}}, rồi gọi một ly {{茶|chá|trà}} nóng.',
       30: '{{今天|jīntiān|hôm nay}} trời mát mẻ, Gia Huy gặp {{朋友|péngyou|bạn bè}} ở quán và nói: "{{你好|nǐ hǎo|xin chào}}，{{喝茶|hē chá|uống trà}}吧！"',
       50: '{{今天|jīntiān|hôm nay}} {{天气|tiānqì|thời tiết}} rất đẹp, Gia Huy và {{朋友|péngyou|bạn bè}} cùng ngồi {{喝茶|hē chá|uống trà}} rồi hỏi: "{{你|nǐ|bạn}}{{忙|máng|bận}}{{吗|ma|không}}？"',
       70: '{{今天|jīntiān|hôm nay}}{{下午|xiàwǔ|buổi chiều}}，Gia Huy {{在|zài|ở}}{{茶馆|cháguǎn|quán trà}}{{看见|kànjiàn|nhìn thấy}}{{朋友|péngyou|bạn bè}}，{{高兴|gāoxìng|vui vẻ}}地说："{{好久不见|hǎojiǔ bùjiàn|lâu rồi không gặp}}！"',
       100: '{{今天|jīntiān|hôm nay}}{{下午|xiàwǔ|buổi chiều}}，{{我|wǒ|tôi}}{{在|zài|ở}}{{这里|zhèlǐ|đây}}{{看见|kànjiàn|nhìn thấy}}{{老朋友|lǎo péngyou|bạn cũ}}。{{他|tā|anh ấy}}{{笑着|xiàozhe|mỉm cười}}{{说|shuō|nói}}："{{你好|nǐ hǎo|xin chào}}，{{请坐|qǐng zuò|mời ngồi}}，{{喝点茶|hē diǎn chá|uống chút trà}}吧！"'
     },
     'HSK 2': {
-      15: 'Bước vào phòng họp tầng 18, Gia Huy đặt bản {{方案|fāng\'àn|phương án}} xuống bàn và khẽ nói {{谢谢|xièxie|cảm ơn}}.',
+      10: 'Bước vào phòng họp tầng 18, Gia Huy đặt bản {{方案|fāng\'àn|phương án}} xuống bàn và khẽ nói {{谢谢|xièxie|cảm ơn}}.',
       30: 'Ngoài cửa kính mưa vừa tạnh, Gia Huy cầm bản {{方案|fāng\'àn|phương án}} mỉm cười chào: "{{你好|nǐ hǎo|xin chào}}，{{准备|zhǔnbèi|chuẩn bị}}好了吗？"',
       50: '{{刚才|gāngcái|vừa nãy}} mưa vừa tạnh, Gia Huy mang theo {{方案|fāng\'àn|phương án}} bước vào {{办公室|bàngōngshì|văn phòng}} và nói: "{{我们|wǒmen|chúng ta}}{{开始|kāishǐ|bắt đầu}}{{吧|ba|nhé}}！"',
       70: '{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，Gia Huy {{拿着|názhe|cầm theo}}{{方案|fāng\'àn|phương án}}{{走进|zǒujìn|bước vào}}{{会议室|huìyìshì|phòng họp}}，{{轻声|qīngshēng|khẽ giọng}}问："{{现在|xiànzài|bây giờ}}{{可以|kěyǐ|có thể}}{{开始|kāishǐ|bắt đầu}}吗？"',
       100: '{{外面|wàimiàn|bên ngoài}}的{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，{{他|tā|anh ấy}}{{拿着|názhe|cầm}}{{方案|fāng\'àn|phương án}}{{走进|zǒujìn|bước vào}}{{会议室|huìyìshì|phòng họp}}，{{笑着|xiàozhe|cười}}{{说|shuō|nói}}："{{大家|dàjiā|mọi người}}{{好|hǎo|chào}}，{{我们|wǒmen|chúng ta}}{{开始|kāishǐ|bắt đầu}}{{吧|ba|nhé}}！"'
     },
     'HSK 3': {
-      15: 'Nhìn ánh mắt điềm tĩnh của đối phương, Gia Huy lập tức {{明白|míngbai|hiểu rõ}} cuộc {{合作|hézuò|hợp tác}} này không hề đơn giản.',
+      10: 'Nhìn ánh mắt điềm tĩnh của đối phương, Gia Huy lập tức {{明白|míngbai|hiểu rõ}} cuộc {{合作|hézuò|hợp tác}} này không hề đơn giản.',
       30: 'Lâm Vĩ đặt tách trà xuống, giọng trầm xuống khi nhắc tới {{细节|xìjié|chi tiết}}: "{{关于|guānyú|về}} cái {{方案|fāng\'àn|phương án}} này, chúng ta cần bàn lại."',
       50: 'Nghe Lâm Vĩ nhắc đến {{进度|jìndù|tiến độ}}, Gia Huy {{冷静|lěngjìng|bình tĩnh}} mở sổ ghi chép rồi đáp: "{{其实|qíshí|thật ra}}，{{我|wǒ|tôi}}{{已经|yǐjīng|đã}}{{调整|tiáozhěng|điều chỉnh}}好了。"',
       70: '{{听完|tīngwán|nghe xong}}{{对方|duìfāng|đối phương}}的{{意见|yìjiàn|ý kiến}}，Gia Huy {{并没有|bìng méiyǒu|không hề}}{{着急|zhāojí|nóng vội}}，而是{{认真|rènzhēn|nghiêm túc}}地回应："{{这个|zhège|cái này}}{{问题|wèntí|vấn đề}}{{完全|wánquán|hoàn toàn}}{{可以|kěyǐ|có thể}}{{解决|jiějué|giải quyết}}。"',
       100: '{{听完|tīngwán|nghe xong}}{{对方|duìfāng|đối phương}}的{{顾虑|gùlǜ|băn khoăn}}，{{他|tā|anh ấy}}{{并没有|bìng méiyǒu|không hề}}{{慌张|huāngzhāng|luống cuống}}，{{反而|fǎn\'ér|trái lại}}{{冷静|lěngjìng|bình tĩnh}}地{{摊开|tānkāi|trải ra}}{{方案|fāng\'àn|phương án}}："{{只要|zhǐyào|chỉ cần}}{{分工|fēngōng|phân công}}{{明确|míngquè|rõ ràng}}，{{进度|jìndù|tiến độ}}{{绝对|juéduì|chắc chắn}}{{没问题|méi wèntí|không vấn đề}}。"'
     },
     'HSK 4': {
-      15: 'Không khí trong phòng họp thoáng chốc {{紧张|jǐnzhāng|căng thẳng}}, buộc Gia Huy phải đưa ra một {{判断|pànduàn|phán đoán}} dứt khoát.',
+      10: 'Không khí trong phòng họp thoáng chốc {{紧张|jǐnzhāng|căng thẳng}}, buộc Gia Huy phải đưa ra một {{判断|pànduàn|phán đoán}} dứt khoát.',
       30: 'Giữa lúc hai bên còn {{犹豫|yóuyù|do dự}}, Gia Huy khéo léo chuyển hướng cuộc trò chuyện: "{{与其|yǔqí|thay vì}} tranh cãi, chi bằng xem {{实际|shíjì|thực tế}} số liệu."',
       50: 'Đối mặt với áp lực {{预算|yùsuàn|ngân sách}}, Gia Huy {{不慌不忙|bù huāng bù máng|bình tĩnh không vội}} phân tích từng {{环节|huánjié|khâu}} rồi đề xuất: "{{咱们|zánmen|chúng ta}}{{先|xiān|trước hết}}{{试运行|shì yùnxíng|chạy thử}}一周。"',
       70: '{{面对|miànduì|đối mặt}}{{突发|tūfā|đột xuất}}的{{变动|biàndòng|biến động}}，Gia Huy {{迅速|xùnsù|nhanh chóng}}{{理清|lǐqīng|làm rõ}}{{思路|sīlù|mạch suy nghĩ}}，{{诚恳|chéngkěn|chân thành}}地说："{{只要|zhǐyào|chỉ cần}}{{守住|shǒuzhù|giữ vững}}{{底线|dǐxiàn|giới hạn cốt lõi}}，{{风险|fēngxiǎn|rủi ro}}{{是|shì|là}}{{可控|kěkòng|kiểm soát được}}的。"',
       100: '{{面对|miànduì|đối mặt}}{{突如其来|tūrúqílái|bất ngờ ập đến}}的{{变故|biàngù|biến cố}}，{{他|tā|anh ấy}}{{迅速|xùnsù|nhanh chóng}}{{权衡|quánhéng|cân nhắc}}{{利弊|lìbì|lợi hại}}，{{语气|yǔqì|giọng điệu}}{{沉稳|chénwěn|điềm tĩnh}}地{{开口|kāikǒu|lên tiếng}}："{{既然|jìrán|đã}}选择{{并肩|bìngjiān|sát cánh}}{{合作|hézuò|hợp tác}}，{{我们|wǒmen|chúng ta}}就{{把|bǎ|đem}}{{最难|zuì nán|khó nhất}}的{{环节|huánjié|khâu}}{{先|xiān|trước}}拿下。"'
     },
     'HSK 5': {
-      15: 'Ẩn sau nụ cười nhã nhặn ấy là một sự {{试探|shìtàn|thăm dò}} tinh tế, khiến mọi lời đáp đều mang {{分量|fènliàng|sức nặng}}.',
+      10: 'Ẩn sau nụ cười nhã nhặn ấy là một sự {{试探|shìtàn|thăm dò}} tinh tế, khiến mọi lời đáp đều mang {{分量|fènliàng|sức nặng}}.',
       30: 'Ánh đèn hắt lên mặt bàn gỗ, Lâm Vĩ khẽ gõ ngón tay đầy {{深意|shēnyì|hàm ý sâu xa}}: "{{机会|jīhuì|cơ hội}} và {{博弈|bóyì|cuộc đấu trí}} vốn luôn đi cùng nhau."',
       50: 'Trong khoảnh khắc {{沉默|chénmò|im lặng}} ngắn ngủi, Gia Huy nhận ra {{弦外之音|xiánwàizhīyīn|ẩn ý ngoài lời}} nên đáp lại vừa {{得体|détǐ|chừng mực}} vừa sắc bén: "{{这步棋|zhè bù qí|nước cờ này}}，{{我|wǒ|tôi}}{{接下了|jiēxià le|xin nhận lấy}}。"',
       70: '{{察觉到|chájuédào|nhận ra}}对方话里的{{试探|shìtàn|thăm dò}}，Gia Huy {{不动声色|bù dòng shēngsè|giữ vẻ thản nhiên}}，{{目光|mùguāng|ánh mắt}}{{坦然|tǎnrán|thẳng thắn}}地迎上去："{{与其|yǔqí|thay vì}}{{彼此|bǐcǐ|đôi bên}}{{猜忌|cāijì|nghi kỵ}}，不如{{坦诚相待|tǎnchéng xiāngdài|thẳng thắn với nhau}}。"',
       100: '{{夜色|yèsè|màn đêm}}{{渐深|jiàn shēn|dần buông}}，{{他|tā|hắn}}{{察觉到|chájuédào|nhận ra}}对方{{言辞|yáncí|lời lẽ}}间的{{试探|shìtàn|thăm dò}}，却{{不动声色|bù dòng shēngsè|chẳng lộ sắc mặt}}，只{{淡然|dànrán|điềm nhiên}}一笑："{{局势|júshì|cục diện}}{{已然|yǐrán|đã}}至此，{{进退|jìntuì|tiến thoái}}之间，{{正见|zhèng jiàn|mới thấy rõ}}{{真心|zhēnxīn|chân tâm}}。"'
     },
     'HSK 6': {
-      15: 'Cục diện tưởng chừng êm ả phút chốc hóa thành một ván {{暗流涌动|ànliú yǒngdòng|sóng ngầm cuộn chảy}} đầy {{玄机|xuánjī|huyền cơ}}.',
+      10: 'Cục diện tưởng chừng êm ả phút chốc hóa thành một ván {{暗流涌动|ànliú yǒngdòng|sóng ngầm cuộn chảy}} đầy {{玄机|xuánjī|huyền cơ}}.',
       30: 'Chỉ một ánh mắt lướt qua, Gia Huy đã {{洞悉|dòngxī|nhìn thấu}} tâm tư đối phương: "{{风起于青萍之末|fēng qǐ yú qīngpíng zhī mò|gió lớn khởi từ ngọn cỏ nhỏ}}, không thể xem nhẹ."',
       50: 'Giữa tầng sương lạnh và tiếng gió rít, hắn vẫn giữ nét {{从容不迫|cóngróng bùpò|ung dung không vội}}, khẽ đáp: "{{世事如棋|shìshì rú qí|thế sự như cờ}}，{{落子无悔|luòzǐ wúhuǐ|đã đi không hối hận}}。"',
       70: '{{听罢|tīngbà|nghe xong}}那番{{滴水不漏|dīshuǐ bùlòu|kín kẽ không kẽ hở}}的说辞，Gia Huy {{眸色|móusè|ánh mắt}}{{微敛|wēiliǎn|hơi thu lại}}，{{神情|shénqíng|thần sắc}}{{波澜不惊|bōlán bùjīng|bình lặng không gợn sóng}}："{{既然|jìrán|đã}}{{势在必行|shìzài bìxíng|tất yếu phải làm}}，何必{{瞻前顾后|zhānqián gùhòu|do dự trước sau}}？"',
@@ -6867,8 +7074,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v12';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=8', './audio-engine.js?v=10', './assistant-chat.js?v=1', './level-adapter.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v13';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=9', './audio-engine.js?v=11', './assistant-chat.js?v=1', './level-adapter.js?v=2', './hanzi-writer-studio.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -6881,7 +7088,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith(self.location.origin)) return;
   if (new URL(req.url).pathname.startsWith('/api/')) return;
-  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('assistant-chat.js') || req.url.includes('level-adapter.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
+  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('assistant-chat.js') || req.url.includes('level-adapter.js') || req.url.includes('hanzi-writer-studio.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
   e.respondWith(fetch(isCore ? new Request(req, { cache: 'no-cache' }) : req).then((r) => {
     if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cl)).catch(() => {}); }
     return r;
@@ -6954,6 +7161,7 @@ window.addEventListener('offline', () => { syncOnlineBanner(); showToast('Bạn 
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    window.NshnHanziPractice?.close();
     ['modal-word', 'modal-add-npc', 'modal-confirm', 'modal-pwa', 'modal-forge', 'modal-assistant'].forEach((id) => closeModal(id));
     if (!document.getElementById('modal-studio')?.classList.contains('hidden')) {
       saveApiHub(false);
@@ -7004,7 +7212,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=12')
+    navigator.serviceWorker.register('./sw.js?v=13')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

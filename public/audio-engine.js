@@ -436,8 +436,12 @@
 
   async function synthesizeViaDirectGemini({ text, voiceName, styleDesc, apiKey, endpoint, signal }) {
     if (!apiKey) throw new Error('NO_GEMINI_KEY');
+    const apiClient = global.NshnApiClient;
     let lastErr = null;
     for (const model of GEMINI_TTS_MODELS) {
+      if (apiClient && typeof apiClient.isKeyModelCoolingDown === 'function' && apiClient.isKeyModelCoolingDown(apiKey, model)) {
+        continue;
+      }
       const isGemini38 = model.startsWith('gemini-3.8');
       const parts = isGemini38
         ? [{ text, ...(styleDesc ? { speechMetadata: { style: styleDesc } } : {}) }]
@@ -472,7 +476,13 @@
       if (!res.ok) {
         lastErr = new Error(data?.error?.message || `Gemini TTS HTTP ${res.status}`);
         lastErr.status = res.status;
-        if (res.status === 404 || res.status === 400) {
+        if (res.status === 429) {
+          if (apiClient && typeof apiClient.markKeyModelCooldown === 'function') {
+            apiClient.markKeyModelCooldown(apiKey, model, 60000, 'TTS HTTP 429');
+          }
+          continue; // Try fallback TTS model on the SAME key before rotating
+        }
+        if (res.status === 404 || res.status === 400 || res.status === 503) {
           continue; // Try fallback TTS model
         }
         throw lastErr;
@@ -480,6 +490,9 @@
 
       const inlineData = data?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data)?.inlineData;
       if (inlineData?.data) {
+        if (apiClient && typeof apiClient.clearKeyModelCooldown === 'function') {
+          apiClient.clearKeyModelCooldown(apiKey, model);
+        }
         const bytes = base64ToUint8Array(inlineData.data);
         return {
           blob: wrapPcmAsWavBlob(bytes, inlineData.mimeType || 'audio/wav'),
@@ -503,12 +516,21 @@
     const serverReady = !!info.serverGeminiReady;
 
     const { apiKeys, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
+    // Cap TTS retries to at most 2 keys so 429 never cascades across all 5 user keys before speechSynthesis fallback
+    const cappedKeys = apiKeys.slice(0, 2);
     let lastErr = null;
 
-    if (serverBackendAvailable && (serverReady || apiKeys.length > 0)) {
-      const candidates = apiKeys.length > 0 ? [...apiKeys, ...(serverReady ? [''] : [])] : [''];
+    if (serverBackendAvailable && (serverReady || cappedKeys.length > 0)) {
+      const candidates = cappedKeys.length > 0 ? [...cappedKeys, ...(serverReady ? [''] : [])] : [''];
       for (const candidateKey of candidates) {
         if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (
+          apiClient &&
+          typeof apiClient.isKeyModelCoolingDown === 'function' &&
+          GEMINI_TTS_MODELS.every((m) => apiClient.isKeyModelCoolingDown(candidateKey, m))
+        ) {
+          continue;
+        }
         try {
           return await synthesizeViaServerRoute({
             text,
@@ -519,14 +541,17 @@
           });
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
+          if (err?.status === 429 && apiClient && typeof apiClient.markKeyModelCooldown === 'function') {
+            apiClient.markKeyModelCooldown(candidateKey, GEMINI_TTS_MODELS[0], 60000, 'TTS HTTP 429');
+          }
           lastErr = err;
         }
       }
       if (lastErr) throw lastErr;
     }
 
-    if (apiKeys.length > 0) {
-      for (const candidateKey of apiKeys) {
+    if (cappedKeys.length > 0) {
+      for (const candidateKey of cappedKeys) {
         if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
         try {
           return await synthesizeViaDirectGemini({

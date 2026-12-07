@@ -15,13 +15,42 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const DEFAULT_GEMINI_MODELS = [
   'gemini-4-hydrogen',
   'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
 ];
+
+const TASK_GEMINI_MODELS: Record<string, string[]> = {
+  assistant: ['gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'],
+  story: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
+  adapt: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
+  word_lookup: ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen', 'gemini-2.5-flash'],
+  sandbox: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
+  forge: ['gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
+};
 
 const MODEL_NAME_RE = /^[a-zA-Z0-9._-]{2,80}$/;
 
 const deadModels = new Set<string>();
-const modelCooldowns = new Map<string, number>();
+const keyModelCooldowns = new Map<string, number>();
 const discoveredCache = new Map<string, { models: string[]; ts: number }>();
+
+function makeKeyModelKey(cacheKey: string, model: string): string {
+  return `${cacheKey}::${model}`;
+}
+
+function isKeyModelCoolingDown(cacheKey: string, model: string): boolean {
+  const k = makeKeyModelKey(cacheKey, model);
+  const until = keyModelCooldowns.get(k) || 0;
+  if (until <= Date.now()) {
+    keyModelCooldowns.delete(k);
+    return false;
+  }
+  return true;
+}
+
+function markKeyModelCooldown(cacheKey: string, model: string, ms: number): void {
+  keyModelCooldowns.set(makeKeyModelKey(cacheKey, model), Date.now() + ms);
+}
 
 const DEFAULT_TTS_MODELS = [
   'gemini-3.8-flash-lite-tts',
@@ -252,18 +281,26 @@ async function discoverModels(ai: GoogleGenAI, cacheKey: string): Promise<string
   }
 }
 
-async function getCandidateModels(ai: GoogleGenAI, cacheKey: string, requestedModel?: string): Promise<string[]> {
+async function getCandidateModels(
+  ai: GoogleGenAI,
+  cacheKey: string,
+  requestedModel?: string,
+  taskType = 'default',
+): Promise<string[]> {
   const cleanReq = requestedModel && MODEL_NAME_RE.test(requestedModel) && !isDeprecatedOrNonTextModel(requestedModel)
     ? requestedModel
     : '';
-  const now = Date.now();
+  const taskList = TASK_GEMINI_MODELS[taskType] || DEFAULT_GEMINI_MODELS;
 
   const initialList = [
     ...(cleanReq ? [cleanReq] : []),
+    ...taskList,
     ...DEFAULT_GEMINI_MODELS,
   ];
   const dedupedInitial = [...new Set(initialList)];
-  const activeInitial = dedupedInitial.filter((m) => !deadModels.has(m) && !((modelCooldowns.get(m) || 0) > now));
+  const activeInitial = dedupedInitial.filter(
+    (m) => !deadModels.has(m) && !isKeyModelCoolingDown(cacheKey, m),
+  );
 
   if (activeInitial.length > 0) {
     return activeInitial;
@@ -271,11 +308,11 @@ async function getCandidateModels(ai: GoogleGenAI, cacheKey: string, requestedMo
 
   const discovered = await discoverModels(ai, cacheKey);
   const merged = [...new Set([...dedupedInitial, ...discovered])];
-  const active = merged.filter((m) => !deadModels.has(m) && !((modelCooldowns.get(m) || 0) > now));
+  const active = merged.filter((m) => !deadModels.has(m) && !isKeyModelCoolingDown(cacheKey, m));
   if (active.length > 0) return active;
 
   const nonDead = merged.filter((m) => !deadModels.has(m));
-  return nonDead.length > 0 ? nonDead : [...DEFAULT_GEMINI_MODELS];
+  return nonDead.length > 0 ? nonDead : [...taskList];
 }
 
 async function startServer() {
@@ -344,9 +381,10 @@ async function startServer() {
       return;
     }
 
+    const taskType = typeof body.taskType === 'string' ? body.taskType.trim().toLowerCase() : 'default';
     const ai = createGeminiClient(resolved.apiKey);
     const cacheKey = resolved.source === 'server' ? 'server' : `custom_${resolved.apiKey.slice(-6)}`;
-    const candidates = await getCandidateModels(ai, cacheKey, requestedModel);
+    const candidates = await getCandidateModels(ai, cacheKey, requestedModel, taskType);
     let triedDiscovery = false;
     let lastError: { status: number; code: string; message: string } | null = null;
 
@@ -449,12 +487,19 @@ async function startServer() {
           }
 
           if (status === 503 || status === 502 || status === 504 || status === 500) {
-            modelCooldowns.set(model, Date.now() + 90_000);
+            markKeyModelCooldown(cacheKey, model, 45_000);
             lastError = info;
             break;
           }
 
-          // 429, 400 invalid key, 401, 403 -> propagate immediately
+          if (status === 429) {
+            // Cooldown ONLY this (Key + Model) pair so the next model on the SAME key can execute cleanly
+            markKeyModelCooldown(cacheKey, model, 60_000);
+            lastError = info;
+            break;
+          }
+
+          // 400 invalid key, 401, 403 -> propagate immediately
           res.status(info.status).json({ error: info.message, code: info.code });
           return;
         }

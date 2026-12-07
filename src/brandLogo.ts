@@ -1,5 +1,6 @@
 import brandLogoUrl from './assets/brand-logo.png';
 import { pinyin } from 'pinyin-pro';
+import HanziWriter from 'hanzi-writer';
 
 export interface HanziPinyinSegment {
   zh: string;
@@ -15,8 +16,12 @@ export interface NshnPinyinApi {
 declare global {
   interface Window {
     NshnPinyin?: NshnPinyinApi;
+    HanziWriter?: typeof HanziWriter;
   }
 }
+
+window.HanziWriter = HanziWriter;
+window.dispatchEvent(new Event('nshn-hanzi-writer-ready'));
 
 const zhSegmenter: Intl.Segmenter | null =
   typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
