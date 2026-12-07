@@ -960,7 +960,7 @@
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <span><span id="wi-norm-lbl">1.0</span>×</span>
         </button>
-        <button type="button" id="wi-mic-btn" onclick="runPronunciationTest(currentInspectWord.zh, 'wi-mic-result', this)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+        <button type="button" id="wi-mic-btn" onclick="runPronunciationTest(currentInspectWord.zh, 'wi-mic-result', this, { vi: currentInspectWord.vi, pinyin: currentInspectWord.py, contextHint: 'Luyện đọc từ vựng' })" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           <span>Thử đọc</span>
         </button>
@@ -1436,7 +1436,7 @@
             <span id="a-mic-support" class="text-[11px] font-semibold inline-flex items-center gap-1"></span>
           </div>
           <p class="opacity-80">Bấm nút bên dưới và đọc: <b class="zh-font text-base" style="color: var(--zh-color);">你好</b> (Nǐ hǎo) để kiểm tra chấm điểm xanh/đỏ.</p>
-          <button onclick="runPronunciationTest('你好', 'studio-mic-test-res', this)" class="btn-outline px-3.5 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5">
+          <button onclick="runPronunciationTest('你好', 'studio-mic-test-res', this, { vi: 'Xin chào', pinyin: 'nǐ hǎo', contextHint: 'Kiểm tra micro & phát âm' })" class="btn-outline px-3.5 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5">
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
             <span>Thử Mic đọc '你好'</span>
           </button>
@@ -1746,8 +1746,9 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=11"></script>
+<script src="./api-client.js?v=12"></script>
 <script src="./audio-engine.js?v=12"></script>
+<script src="./pronunciation-coach.js?v=1"></script>
 <script src="./assistant-chat.js?v=1"></script>
 <script src="./level-adapter.js?v=3"></script>
 <script src="./hanzi-writer-studio.js?v=2"></script>
@@ -2098,13 +2099,15 @@ let activeProviderTestController = null;
 let activeSpeechRec = null;
 const micSession = {
   active: false,
-  mode: null,        // 'speech' | 'gemini_record'
-  purpose: null,     // 'input' | 'pronunciation'
+  mode: null,        // 'speech' | 'gemini_record' | 'standalone_coach'
+  purpose: null,     // 'input' | 'pronunciation' | 'reflex'
   btnEl: null,
   rec: null,
   recorder: null,
+  shadowRec: null,
   stream: null,
   abortCtrl: null,
+  pronAbortCtrl: null,
   timer: null,
   cancelled: false,
   preferGeminiFallback: false
@@ -2776,8 +2779,14 @@ function canUseGeminiMicFallback() {
   return window.NshnAudioEngine.hasGeminiAudioCapability(apiCfg, appState.settings.api);
 }
 
+function isIosWebkitDevice() {
+  const ua = String(navigator.userAgent || '');
+  return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+}
+
 function stopAllAudioForMic() {
   try { window.NshnAudioEngine?.stopAll(); } catch {}
+  try { window.NshnPronunciationCoach?.stopClipPlayback(); } catch {}
   try {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   } catch {}
@@ -2805,6 +2814,7 @@ function stopActiveMic(opts = {}) {
   const prevBtn = micSession.btnEl;
   const prevRec = micSession.rec || activeSpeechRec;
   const prevRecorder = micSession.recorder;
+  const prevShadow = micSession.shadowRec;
   const prevStream = micSession.stream;
   const prevAbortCtrl = micSession.abortCtrl;
 
@@ -2820,6 +2830,15 @@ function stopActiveMic(opts = {}) {
     return;
   }
 
+  if (micSession.mode === 'standalone_coach' && !abort) {
+    micSession.active = false;
+    micSession.mode = null;
+    micSession.btnEl = null;
+    resetMicVisualState(prevBtn);
+    try { window.NshnPronunciationCoach?.stopStandaloneRecorder({ abort: false }); } catch {}
+    return;
+  }
+
   // Immediate synchronous reset (never wait on unreliable iOS onend)
   micSession.cancelled = true;
   micSession.active = false;
@@ -2828,11 +2847,16 @@ function stopActiveMic(opts = {}) {
   micSession.btnEl = null;
   micSession.rec = null;
   micSession.recorder = null;
+  micSession.shadowRec = null;
   micSession.stream = null;
   micSession.abortCtrl = null;
   activeSpeechRec = null;
   resetMicVisualState(prevBtn);
 
+  try { window.NshnPronunciationCoach?.stopStandaloneRecorder({ abort: true }); } catch {}
+  if (prevShadow) {
+    try { prevShadow.abort(); } catch {}
+  }
   if (prevAbortCtrl) {
     try { prevAbortCtrl.abort(); } catch {}
   }
@@ -2858,7 +2882,7 @@ function describeMicError(code) {
     return 'Chưa cấp quyền Micro. Hãy bật quyền Micro cho trình duyệt trong Cài đặt thiết bị.';
   }
   if (c === 'service-not-allowed') {
-    return 'iOS/trình duyệt đang chặn nhận diện giọng nói (Dictation). Hãy bật Chính tả (Dictation) hoặc dùng thu âm Gemini.';
+    return 'iOS/trình duyệt đang chặn nhận diện giọng nói (Dictation). Hãy bật Chính tả (Dictation) hoặc dùng thu âm MediaRecorder.';
   }
   if (c === 'audio-capture' || c === 'not-found') {
     return 'Không tìm thấy hoặc không thể truy cập Micro (có thể đang bị ứng dụng khác chiếm).';
@@ -2875,22 +2899,73 @@ function describeMicError(code) {
   return `Lỗi Micro (${code || 'không rõ'}).`;
 }
 
-function renderPronunciationScore(targetZh, heard, resEl) {
+function renderPronunciationScore(targetZh, heard, resEl, opts = {}) {
   if (!resEl) return;
+  const coach = window.NshnPronunciationCoach;
   const cleanRawTarget = stripRichMarkup(targetZh);
   const cleanHeardRaw = String(heard || '').trim();
   const cleanTarget = cleanRawTarget.replace(/[^\u4e00-\u9fff]/g, '');
   const cleanHeard = cleanHeardRaw.replace(/[^\u4e00-\u9fff]/g, '');
+  const slotId = resEl.id || ('pron-slot-' + Date.now());
+  if (!resEl.id) resEl.id = slotId;
+
+  const hasBlob = Boolean(opts.blob && opts.blob instanceof Blob && opts.blob.size >= 300);
+  const targetPinyin = opts.pinyin || (coach?.toPinyinText ? coach.toPinyinText(cleanRawTarget) : '');
+
+  if (coach?.savePracticeSlot) {
+    coach.savePracticeSlot(slotId, {
+      blob: hasBlob ? opts.blob : null,
+      targetZh: cleanRawTarget,
+      targetPinyin,
+      targetVi: opts.vi || '',
+      heardText: cleanHeardRaw,
+      contextHint: opts.contextHint || '',
+      analysis: null,
+      meta: null
+    });
+  }
+
+  const safeSlot = slotId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 
   if (!cleanHeardRaw) {
-    resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Không nhận được giọng nói, hãy thử đọc lại rõ hơn.</span></span>`;
+    resEl.innerHTML = `
+      <div class="space-y-2 max-w-full min-w-0">
+        <div class="text-amber-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Chưa nghe rõ câu tiếng Trung từ nhận diện nhanh.</span></div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${coach ? `<button type="button" onclick="analyzePronunciationSlot('${safeSlot}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('sparkles', 12)}<span>${hasBlob ? 'Soi lỗi phát âm' : 'Ghi âm & Soi lỗi phát âm'}</span></button>` : ''}
+          ${hasBlob ? `<button type="button" onclick="playUserRecordedClip('${safeSlot}')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('volume', 12)}<span>Nghe lại mình đọc</span></button>` : ''}
+        </div>
+        <div id="${esc(slotId)}-ai-report" class="space-y-2 max-w-full min-w-0"></div>
+      </div>`;
     return;
   }
+
   if (!cleanHeard.length) {
     resEl.innerHTML = `
-      <div class="text-amber-600 font-bold inline-flex items-center gap-1.5 break-words">${ico('alert', 14)}<span>Máy đang nhận nhầm sang tiếng Việt/chữ Latin: "${esc(cleanHeardRaw)}"</span></div>
-      <div class="opacity-80 break-words">Hệ thống đã khóa <code>lang = 'zh-CN'</code>, nhưng trên iPhone cần bật ngôn ngữ đọc chính tả <b>Tiếng Trung (Giản thể)</b> trong Cài đặt bàn phím.</div>
-    `;
+      <div class="space-y-2 max-w-full min-w-0">
+        <div class="text-amber-600 font-bold inline-flex items-center gap-1.5 break-words">${ico('alert', 14)}<span>Máy đang nhận nhầm sang tiếng Việt/chữ Latin: "${esc(cleanHeardRaw)}"</span></div>
+        <div class="opacity-80 break-words">Hệ thống đã khóa <code>lang = 'zh-CN'</code>, nhưng trên iPhone cần bật ngôn ngữ đọc chính tả <b>Tiếng Trung (Giản thể)</b> — hoặc bấm <b>Soi lỗi phát âm</b> bên dưới để chấm trực tiếp bằng file ghi âm.</div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${coach ? `<button type="button" onclick="analyzePronunciationSlot('${safeSlot}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('sparkles', 12)}<span>${hasBlob ? 'Soi lỗi phát âm' : 'Ghi âm & Soi lỗi phát âm'}</span></button>` : ''}
+          ${hasBlob ? `<button type="button" onclick="playUserRecordedClip('${safeSlot}')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('volume', 12)}<span>Nghe lại mình đọc</span></button>` : ''}
+        </div>
+        <div id="${esc(slotId)}-ai-report" class="space-y-2 max-w-full min-w-0"></div>
+      </div>`;
+    return;
+  }
+
+  if (coach?.alignChineseSpeech && coach?.renderQuickMatchHtml) {
+    const alignment = coach.alignChineseSpeech(cleanRawTarget, cleanHeardRaw);
+    resEl.innerHTML = coach.renderQuickMatchHtml({
+      slotId,
+      alignment,
+      hasAudioClip: hasBlob,
+      modeLabel: opts.modeLabel || 'So khớp nhanh (0 tốn API)',
+      extraActionsHtml: opts.extraActionsHtml || '',
+      retryOnclick: opts.retryOnclick || '',
+      esc,
+      ico
+    });
     return;
   }
 
@@ -2909,6 +2984,220 @@ function renderPronunciationScore(targetZh, heard, resEl) {
     </div>
     <div class="flex flex-wrap items-center gap-1 pt-1">${charsHtml}</div>
   `;
+}
+
+/* ==================== DEEP PRONUNCIATION ANALYSIS & SAFE RECORDING CONTROLLERS ==================== */
+
+function playUserRecordedClip(slotId) {
+  const coach = window.NshnPronunciationCoach;
+  if (!coach) return;
+  const res = coach.playRecordedClip(slotId);
+  if (!res.ok) {
+    showToast(res.error || 'Chưa có bản ghi âm để phát lại.');
+  }
+}
+
+function finishStandalonePronunciationRecord() {
+  stopActiveMic({ abort: false, silent: true });
+}
+
+function cancelStandalonePronunciationRecord(slotId) {
+  stopActiveMic({ abort: true, silent: true });
+  const reportEl = slotId ? document.getElementById(`${slotId}-ai-report`) : null;
+  if (reportEl) reportEl.innerHTML = '';
+}
+
+function cancelPronunciationAnalysis(slotId) {
+  if (micSession.pronAbortCtrl) {
+    try { micSession.pronAbortCtrl.abort(); } catch {}
+    micSession.pronAbortCtrl = null;
+  }
+  const reportEl = slotId ? document.getElementById(`${slotId}-ai-report`) : null;
+  if (reportEl) {
+    reportEl.innerHTML = `<div class="text-[11px] opacity-70">Đã hủy soi lỗi phát âm.</div>`;
+  }
+}
+
+function recordAndAnalyzePronunciationSlot(slotId) {
+  const coach = window.NshnPronunciationCoach;
+  const slot = coach?.getPracticeSlot ? coach.getPracticeSlot(slotId) : null;
+  const resEl = document.getElementById(slotId);
+  if (!coach || !slot || !resEl) {
+    showToast('Không tìm thấy câu cần ghi âm. Hãy bấm nút Mic để luyện đọc trước.');
+    return;
+  }
+
+  stopActiveMic({ abort: true, silent: true });
+  stopAllAudioForMic();
+  resEl.classList.remove('hidden');
+
+  let reportEl = document.getElementById(`${slotId}-ai-report`);
+  if (!reportEl) {
+    resEl.innerHTML = `<div id="${esc(slotId)}-ai-report" class="space-y-2 max-w-full min-w-0"></div>`;
+    reportEl = document.getElementById(`${slotId}-ai-report`);
+  }
+
+  const safeSlot = slotId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const renderRecBox = (secLeft) => {
+    if (!reportEl) return;
+    reportEl.innerHTML = `
+      <div class="subtle p-2.5 space-y-2 border border-rose-500/40 max-w-full min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-rose-600 inline-flex items-center gap-1.5">
+            ${ico('mic', 14)}
+            <span>Đang ghi âm giọng bạn · còn <b class="tabular-nums">${secLeft}s</b></span>
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="finishStandalonePronunciationRecord()" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold">Dừng & Soi lỗi</button>
+            <button type="button" onclick="cancelStandalonePronunciationRecord('${safeSlot}')" class="btn-outline px-2 py-1 rounded-lg text-[11px]">Hủy</button>
+          </div>
+        </div>
+        <div class="text-xs break-words">Hãy đọc rõ: <b class="zh-font text-sm" style="color:var(--zh-color);">${esc(slot.targetZh)}</b>${slot.targetPinyin ? ` <span class="opacity-75">(${esc(slot.targetPinyin)})</span>` : ''}</div>
+      </div>
+    `;
+  };
+
+  micSession.cancelled = false;
+  micSession.active = true;
+  micSession.mode = 'standalone_coach';
+  micSession.purpose = 'pronunciation';
+
+  renderRecBox(12);
+
+  coach.startStandaloneRecorder({
+    maxDurationMs: 12000,
+    onStart: (sec) => renderRecBox(sec),
+    onTick: (sec) => renderRecBox(sec),
+    onComplete: (blob, mimeType) => {
+      micSession.active = false;
+      micSession.mode = null;
+      micSession.purpose = null;
+      resetMicVisualState();
+      coach.savePracticeSlot(slotId, { blob, mimeType });
+      analyzePronunciationSlot(slotId);
+    },
+    onError: (err) => {
+      micSession.active = false;
+      micSession.mode = null;
+      micSession.purpose = null;
+      resetMicVisualState();
+      if (reportEl) {
+        reportEl.innerHTML = `
+          <div class="subtle p-2.5 text-xs text-rose-600 font-semibold flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(err?.message || 'Không ghi âm được.')}</span></span>
+            <button type="button" onclick="recordAndAnalyzePronunciationSlot('${safeSlot}')" class="btn-outline px-2 py-0.5 rounded-lg text-[11px]">Thử lại</button>
+          </div>`;
+      }
+    }
+  });
+}
+
+async function analyzePronunciationSlot(slotId) {
+  const coach = window.NshnPronunciationCoach;
+  const slot = coach?.getPracticeSlot ? coach.getPracticeSlot(slotId) : null;
+  if (!coach || !slot) {
+    showToast('Chưa có dữ liệu luyện đọc cho câu này.');
+    return;
+  }
+
+  // If no audio clip captured yet (e.g. on iPhone Safari to avoid SpeechRec conflict), record cleanly first!
+  if (!slot.blob || !(slot.blob instanceof Blob) || slot.blob.size < 300) {
+    recordAndAnalyzePronunciationSlot(slotId);
+    return;
+  }
+
+  const resEl = document.getElementById(slotId);
+  if (!resEl) return;
+  resEl.classList.remove('hidden');
+
+  let reportEl = document.getElementById(`${slotId}-ai-report`);
+  if (!reportEl) {
+    reportEl = document.createElement('div');
+    reportEl.id = `${slotId}-ai-report`;
+    reportEl.className = 'space-y-2 max-w-full min-w-0';
+    resEl.appendChild(reportEl);
+  }
+
+  const safeSlot = slotId.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+  if (!hasAnyConfiguredApi()) {
+    reportEl.innerHTML = `
+      <div class="subtle p-2.5 space-y-2 text-xs max-w-full min-w-0">
+        <div class="font-semibold inline-flex items-center gap-1.5 text-amber-600">${ico('key', 14)}<span>Cần API Key hỗ trợ âm thanh (khuyên dùng Gemini miễn phí) để phân tích chi tiết lỗi thanh điệu & khẩu hình.</span></div>
+        <div class="opacity-80">Phần so khớp nhanh phía trên hoàn toàn ngoại tuyến (0 tốn API). Bạn vẫn có thể nghe lại bản ghi âm của mình hoặc nạp 1 Gemini Key để mở khóa Soi lỗi phát âm.</div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="openStudioModal('api')" class="btn-primary px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('key', 12)}<span>Mở Kho API Key</span></button>
+          <button type="button" onclick="playUserRecordedClip('${safeSlot}')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('volume', 12)}<span>Nghe lại mình đọc</span></button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (micSession.pronAbortCtrl) {
+    try { micSession.pronAbortCtrl.abort(); } catch {}
+  }
+  const abortCtrl = new AbortController();
+  micSession.pronAbortCtrl = abortCtrl;
+
+  const setLoading = (msg) => {
+    if (!reportEl) return;
+    reportEl.innerHTML = `
+      <div class="subtle p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs max-w-full min-w-0">
+        <span class="inline-flex items-center gap-2 font-medium" style="color:var(--accent);">
+          <span class="audio-bar"></span><span class="audio-bar"></span>
+          <span class="break-words">${esc(msg || 'Đang soi lỗi phát âm từ bản ghi âm...')}</span>
+        </span>
+        <button type="button" onclick="cancelPronunciationAnalysis('${safeSlot}')" class="text-rose-600 font-semibold text-[11px]">Hủy</button>
+      </div>`;
+  };
+
+  setLoading('Đang gửi bản ghi âm để phân tích âm đầu, vần và thanh điệu...');
+
+  try {
+    const apiCfg = ensureProviderConfig();
+    const out = await coach.analyzePronunciation({
+      blob: slot.blob,
+      targetZh: slot.targetZh,
+      targetPinyin: slot.targetPinyin,
+      targetVi: slot.targetVi,
+      heardText: slot.heardText,
+      contextHint: slot.contextHint,
+      apiConfig: apiCfg,
+      legacyApi: appState.settings.api,
+      signal: abortCtrl.signal,
+      onProgress: (m) => setLoading(m),
+      onKeyMutate: () => { saveState(); renderApiHub(); }
+    });
+
+    if (abortCtrl.signal.aborted) return;
+    coach.savePracticeSlot(slotId, { analysis: out.analysis, meta: out.meta });
+    reportEl.innerHTML = coach.renderDeepAnalysisHtml({
+      slotId,
+      analysis: out.analysis,
+      meta: out.meta,
+      targetZh: slot.targetZh,
+      esc,
+      ico
+    });
+  } catch (err) {
+    if (err?.code === 'USER_CANCELLED' || err?.name === 'AbortError' || abortCtrl.signal.aborted) return;
+    const rawMsg = String(err?.message || 'Không thể phân tích bản ghi âm lúc này.');
+    const isAudioUnsupported = err?.code === 'UNSUPPORTED_AUDIO' || /chưa hỗ trợ nhận file ghi âm|input_audio/i.test(rawMsg);
+    reportEl.innerHTML = `
+      <div class="subtle p-2.5 space-y-2 text-xs max-w-full min-w-0">
+        <div class="text-rose-600 font-semibold inline-flex items-start gap-1.5 break-words">
+          ${ico('alert', 14)}
+          <span>${esc(isAudioUnsupported ? 'Các Custom model hiện tại chỉ hỗ trợ chữ, chưa nhận file ghi âm trực tiếp. Hãy bật/nạp 1 Gemini Key (hoặc model OpenRouter hỗ trợ Audio) để soi lỗi phát âm.' : rawMsg)}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="analyzePronunciationSlot('${safeSlot}')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Thử lại</button>
+          <button type="button" onclick="recordAndAnalyzePronunciationSlot('${safeSlot}')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Ghi âm lại</button>
+          <button type="button" onclick="openStudioModal('api')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Kiểm tra API</button>
+        </div>
+      </div>`;
+  } finally {
+    if (micSession.pronAbortCtrl === abortCtrl) micSession.pronAbortCtrl = null;
+  }
 }
 
 /* ==================== 0-AI QUICK SPEECH REFLEX (5-8s MIC + KEYWORD & TONE SCORE) ==================== */
@@ -3019,7 +3308,8 @@ function getLatestNpcDialogueForReflex() {
 function startQuickSpeechReflex(idx, btnEl) {
   const sugs = getCurrentSuggestionsList();
   const s = sugs[idx];
-  const resEl = document.getElementById(`sug-reflex-${idx}`);
+  const slotId = `sug-reflex-${idx}`;
+  const resEl = document.getElementById(slotId);
   if (!s || !resEl) return;
 
   // Toggle off if already running on this button
@@ -3032,21 +3322,50 @@ function startQuickSpeechReflex(idx, btnEl) {
   stopQuickSpeechReflex();
   const myToken = ++quickReflexToken;
   const targetZh = extractSuggestionFullZh(s);
+  const targetVi = stripRichMarkup(s.vi || s.action || '');
   if (!targetZh) {
     showToast('Gợi ý này chưa có câu tiếng Trung để luyện phản xạ.');
     return;
   }
 
-  const Ctor = getSpeechRecCtor();
-  if (!Ctor) {
-    resEl.classList.remove('hidden');
-    resEl.innerHTML = `<div class="text-amber-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Trình duyệt chưa hỗ trợ Web Speech Mic (zh-CN) trên máy. Bạn có thể bấm nghe mẫu 0.7× / 1.0× để nhẩm theo.</span></div>`;
-    return;
-  }
-
+  const coach = window.NshnPronunciationCoach;
   const npcDlg = getLatestNpcDialogueForReflex();
   const npcLineZh = npcDlg ? stripRichMarkup(npcDlg.zhRaw || npcDlg.zh || '') : '';
   const npcRole = npcDlg ? [npcDlg.speaker, npcDlg.speakerRole].filter(Boolean).join(' · ') : '';
+  const contextHint = npcLineZh
+    ? `Đáp lại nhân vật ${npcDlg?.speaker || 'NPC'} (vừa nói: "${npcLineZh}") · Hướng: ${stripRichMarkup(s.label || 'Hội thoại')}`
+    : `Phản xạ giao tiếp · ${stripRichMarkup(s.label || 'Hội thoại')}`;
+
+  if (coach?.savePracticeSlot) {
+    coach.savePracticeSlot(slotId, {
+      blob: null,
+      targetZh,
+      targetVi,
+      heardText: '',
+      contextHint,
+      analysis: null,
+      meta: null
+    });
+  }
+
+  const Ctor = getSpeechRecCtor();
+  if (!Ctor) {
+    resEl.classList.remove('hidden');
+    if (coach?.isMediaRecorderSupported?.()) {
+      resEl.innerHTML = `
+        <div class="space-y-2 max-w-full min-w-0">
+          <div class="text-amber-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Trình duyệt chưa có Web Speech nhận diện nhanh — bạn có thể ghi âm trực tiếp để soi lỗi phát âm.</span></div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="recordAndAnalyzePronunciationSlot('${slotId}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('mic', 12)}<span>Ghi âm & Soi lỗi phát âm</span></button>
+            <button type="button" onclick="pickSuggestionByIndex(${idx})" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Đưa vào ô gửi truyện</button>
+          </div>
+          <div id="${slotId}-ai-report" class="space-y-2 max-w-full min-w-0"></div>
+        </div>`;
+      return;
+    }
+    resEl.innerHTML = `<div class="text-amber-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Trình duyệt chưa hỗ trợ Web Speech Mic (zh-CN) trên máy. Bạn có thể bấm nghe mẫu 0.7× / 1.0× để nhẩm theo.</span></div>`;
+    return;
+  }
 
   resEl.classList.remove('hidden');
 
@@ -3054,12 +3373,18 @@ function startQuickSpeechReflex(idx, btnEl) {
     if (myToken !== quickReflexToken) return;
     let remainingSec = 7;
     let latestHeard = '';
+    let resultRendered = false;
 
     const rec = new Ctor();
     rec.lang = 'zh-CN';
     rec.interimResults = true;
     rec.maxAlternatives = 2;
     rec.continuous = false;
+
+    // On non-iOS browsers, safely capture actual audio alongside SpeechRecognition for 1-click "Soi lỗi phát âm"
+    const shadowRec = (!isIosWebkitDevice() && coach?.createShadowRecorder && coach.isMediaRecorderSupported())
+      ? coach.createShadowRecorder(8500)
+      : null;
 
     activeSpeechRec = rec;
     micSession.cancelled = false;
@@ -3068,7 +3393,9 @@ function startQuickSpeechReflex(idx, btnEl) {
     micSession.purpose = 'reflex';
     micSession.btnEl = btnEl;
     micSession.rec = rec;
+    micSession.shadowRec = shadowRec;
     if (btnEl) btnEl.classList.add('mic-recording');
+    if (shadowRec) shadowRec.start();
 
     const renderListeningUi = () => {
       if (myToken !== quickReflexToken) return;
@@ -3082,48 +3409,71 @@ function startQuickSpeechReflex(idx, btnEl) {
       `;
     };
 
-    const renderReflexResult = (spokenText) => {
-      clearInterval(quickReflexCountdownId);
-      quickReflexCountdownId = null;
-      const cleanSpoken = String(spokenText || '').trim();
-      if (!cleanSpoken) {
-        resEl.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Hết 7 giây chưa nghe rõ câu tiếng Trung.</span></span>
-            <button type="button" onclick="startQuickSpeechReflex(${idx}, this)" class="btn-outline px-2 py-0.5 rounded-lg text-[11px] font-semibold">Thử lại</button>
-          </div>`;
-        return;
-      }
-      const sc = scoreQuickSpeechReflex(targetZh, cleanSpoken);
-      const badgeCls = sc.overallPct >= 78 ? 'text-emerald-600' : (sc.overallPct >= 50 ? 'text-amber-600' : 'text-rose-600');
-      const verdict = sc.overallPct >= 78 ? 'Phản xạ tốt!' : (sc.overallPct >= 50 ? 'Khá ổn — luyện rõ thanh điệu thêm' : 'Cần đọc chậm & rõ từ khóa hơn');
-      resEl.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-1.5">
-          <span class="font-bold ${badgeCls} inline-flex items-center gap-1">${ico(sc.overallPct >= 78 ? 'check' : 'refresh', 13)}<span>${esc(verdict)} (${sc.overallPct}%)</span></span>
-          <span class="text-[11px] opacity-80 tabular-nums">Từ khóa: <b>${sc.keywordPct}%</b> · Thanh điệu: <b>${sc.tonePct}%</b></span>
-        </div>
-        <div class="text-[11px] opacity-85 break-words">Bạn nói: <b class="zh-font">${esc(cleanSpoken)}</b></div>
-        <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-          <button type="button" onclick="pickSuggestionByIndex(${idx})" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold">Đưa vào ô gửi truyện</button>
-          <button type="button" onclick="startQuickSpeechReflex(${idx}, null)" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Luyện lại 7s</button>
-        </div>
-      `;
-    };
-
-    const cleanupRec = () => {
+    const cleanupRec = (keepShadowForStop = false) => {
       clearInterval(quickReflexCountdownId);
       quickReflexCountdownId = null;
       clearTimeout(micSession.timer);
       micSession.timer = null;
+      if (!keepShadowForStop && shadowRec) {
+        try { shadowRec.abort(); } catch {}
+      }
       if (micSession.rec === rec) {
         micSession.active = false;
         micSession.mode = null;
         micSession.purpose = null;
         micSession.btnEl = null;
         micSession.rec = null;
+        micSession.shadowRec = null;
       }
       if (activeSpeechRec === rec) activeSpeechRec = null;
       resetMicVisualState(btnEl);
+    };
+
+    const finalizeReflexResult = async (spokenText) => {
+      if (resultRendered || myToken !== quickReflexToken) return;
+      resultRendered = true;
+      clearInterval(quickReflexCountdownId);
+      quickReflexCountdownId = null;
+
+      let capturedBlob = null;
+      if (shadowRec) {
+        try { capturedBlob = await shadowRec.stop(); } catch { capturedBlob = null; }
+      }
+      if (myToken !== quickReflexToken) return;
+
+      const cleanSpoken = String(spokenText || '').trim();
+      const extraActionsHtml = `
+        <button type="button" onclick="pickSuggestionByIndex(${idx})" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Đưa vào ô gửi truyện</button>
+        <button type="button" onclick="startQuickSpeechReflex(${idx}, null)" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold">Luyện lại 7s</button>
+      `;
+
+      if (!cleanSpoken) {
+        if (coach?.savePracticeSlot) {
+          coach.savePracticeSlot(slotId, { blob: capturedBlob, targetZh, targetVi, heardText: '', contextHint });
+        }
+        const hasBlob = Boolean(capturedBlob && capturedBlob.size >= 300);
+        resEl.innerHTML = `
+          <div class="space-y-2 max-w-full min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Hết 7 giây chưa nghe rõ câu tiếng Trung.</span></span>
+              <button type="button" onclick="startQuickSpeechReflex(${idx}, null)" class="btn-outline px-2 py-0.5 rounded-lg text-[11px] font-semibold">Thử lại 7s</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${coach ? `<button type="button" onclick="analyzePronunciationSlot('${slotId}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('sparkles', 12)}<span>${hasBlob ? 'Soi lỗi phát âm' : 'Ghi âm & Soi lỗi phát âm'}</span></button>` : ''}
+              ${hasBlob ? `<button type="button" onclick="playUserRecordedClip('${slotId}')" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('volume', 12)}<span>Nghe lại mình đọc</span></button>` : ''}
+            </div>
+            <div id="${slotId}-ai-report" class="space-y-2 max-w-full min-w-0"></div>
+          </div>`;
+        return;
+      }
+
+      renderPronunciationScore(targetZh, cleanSpoken, resEl, {
+        blob: capturedBlob,
+        vi: targetVi,
+        contextHint,
+        modeLabel: 'Phản xạ 7s · So khớp nhanh (0 tốn API)',
+        extraActionsHtml
+      });
     };
 
     renderListeningUi();
@@ -3137,8 +3487,9 @@ function startQuickSpeechReflex(idx, btnEl) {
         clearInterval(quickReflexCountdownId);
         quickReflexCountdownId = null;
         const captured = latestHeard;
-        stopActiveMic({ abort: true, silent: true });
-        renderReflexResult(captured);
+        cleanupRec(true);
+        try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); rec.abort(); } catch {}
+        finalizeReflexResult(captured);
       } else {
         renderListeningUi();
       }
@@ -3157,8 +3508,8 @@ function startQuickSpeechReflex(idx, btnEl) {
       if (!combined) return;
       latestHeard = combined;
       if (isFinal) {
-        cleanupRec();
-        renderReflexResult(combined);
+        cleanupRec(true);
+        finalizeReflexResult(combined);
       } else {
         renderListeningUi();
       }
@@ -3166,25 +3517,30 @@ function startQuickSpeechReflex(idx, btnEl) {
 
     rec.onerror = (e) => {
       const code = e?.error || 'unknown';
-      cleanupRec();
+      cleanupRec(false);
       if (code === 'aborted' || myToken !== quickReflexToken) return;
-      resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(describeMicError(code))}</span></span>`;
+      resEl.innerHTML = `
+        <div class="space-y-2 max-w-full min-w-0">
+          <span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(describeMicError(code))}</span></span>
+          ${coach?.isMediaRecorderSupported?.() ? `<div><button type="button" onclick="recordAndAnalyzePronunciationSlot('${slotId}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('mic', 12)}<span>Ghi âm & Soi lỗi phát âm</span></button></div>` : ''}
+          <div id="${slotId}-ai-report" class="space-y-2 max-w-full min-w-0"></div>
+        </div>`;
     };
 
     rec.onend = () => {
       if (myToken !== quickReflexToken) return;
       const had = latestHeard;
       const wasActive = micSession.rec === rec;
-      cleanupRec();
-      if (wasActive && had) {
-        renderReflexResult(had);
+      if (wasActive) {
+        cleanupRec(true);
+        finalizeReflexResult(had);
       }
     };
 
     try {
       rec.start();
     } catch (err) {
-      cleanupRec();
+      cleanupRec(false);
       resEl.innerHTML = `<span class="text-rose-600 font-semibold break-words">Không mở được Micro: ${esc(err?.message || 'lỗi trình duyệt')}</span>`;
     }
   };
@@ -3232,7 +3588,7 @@ function pickSupportedAudioMimeType() {
   return '';
 }
 
-function startGeminiVoiceCapture({ purpose, inputId = '', targetZh = '', resultElId = '', btnEl = null }) {
+function startGeminiVoiceCapture({ purpose, inputId = '', targetZh = '', resultElId = '', btnEl = null, metaOpts = {} }) {
   stopAllAudioForMic();
   const resEl = resultElId ? document.getElementById(resultElId) : null;
 
@@ -3256,7 +3612,7 @@ function startGeminiVoiceCapture({ purpose, inputId = '', targetZh = '', resultE
 
   if (resEl) {
     resEl.classList.remove('hidden');
-    resEl.innerHTML = `<div class="font-semibold inline-flex items-center gap-1.5" style="color:var(--accent);">${ico('mic', 14)}<span>Đang thu âm (Gemini AI zh-CN)... Bấm lại nút Mic khi đọc xong: <span class="zh-font text-base">${esc(stripRichMarkup(targetZh))}</span></span></div>`;
+    resEl.innerHTML = `<div class="font-semibold inline-flex items-center gap-1.5 flex-wrap" style="color:var(--accent);">${ico('mic', 14)}<span>Đang thu âm (Gemini AI zh-CN)... Bấm lại nút Mic khi đọc xong: <span class="zh-font text-base">${esc(stripRichMarkup(targetZh))}</span></span></div>`;
   } else {
     showToast('Đang thu âm tiếng Trung (Gemini AI)... Bấm lại nút Mic khi nói xong.', 4000);
   }
@@ -3329,7 +3685,13 @@ function startGeminiVoiceCapture({ purpose, inputId = '', targetZh = '', resultE
           });
           const transcript = stripRichMarkup(out?.transcript || '');
           if (purpose === 'pronunciation') {
-            renderPronunciationScore(targetZh, transcript, resEl);
+            renderPronunciationScore(targetZh, transcript, resEl, {
+              blob,
+              vi: metaOpts.vi || '',
+              pinyin: metaOpts.pinyin || '',
+              contextHint: metaOpts.contextHint || '',
+              modeLabel: 'Thu âm nhận diện Gemini'
+            });
           } else {
             const input = document.getElementById(inputId);
             if (transcript && input) {
@@ -3513,9 +3875,10 @@ function startVoiceToPlay(inputId, btnEl) {
   }
 }
 
-function runPronunciationTest(targetZh, resultElId, btnEl) {
+function runPronunciationTest(targetZh, resultElId, btnEl, metaOpts = {}) {
   const cleanTargetZh = stripRichMarkup(targetZh);
   const resEl = document.getElementById(resultElId);
+  const coach = window.NshnPronunciationCoach;
   const isSameActive = micSession.active && micSession.btnEl === btnEl;
 
   stopAllAudioForMic();
@@ -3528,10 +3891,27 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
     stopActiveMic({ abort: true, silent: true });
   }
 
+  if (coach?.savePracticeSlot && resultElId) {
+    coach.savePracticeSlot(resultElId, {
+      blob: null,
+      targetZh: cleanTargetZh,
+      targetPinyin: metaOpts.pinyin || '',
+      targetVi: metaOpts.vi || '',
+      heardText: '',
+      contextHint: metaOpts.contextHint || '',
+      analysis: null,
+      meta: null
+    });
+  }
+
   const Ctor = getSpeechRecCtor();
   if (!Ctor || (micSession.preferGeminiFallback && canUseGeminiMicFallback())) {
     if (canUseGeminiMicFallback()) {
-      startGeminiVoiceCapture({ purpose: 'pronunciation', targetZh: cleanTargetZh, resultElId, btnEl });
+      startGeminiVoiceCapture({ purpose: 'pronunciation', targetZh: cleanTargetZh, resultElId, btnEl, metaOpts });
+      return;
+    }
+    if (coach?.isMediaRecorderSupported?.() && resEl) {
+      recordAndAnalyzePronunciationSlot(resultElId);
       return;
     }
     if (resEl) {
@@ -3543,12 +3923,18 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
 
   let latestTranscript = '';
   let gotResult = false;
+  let finalized = false;
 
   const rec = new Ctor();
   rec.lang = 'zh-CN';
   rec.interimResults = true;
   rec.maxAlternatives = 2;
   rec.continuous = false;
+
+  // Capture real voice audio concurrently on non-iOS browsers; on iOS Safari avoid dual-lock and offer conflict-free 1-tap recorder in result
+  const shadowRec = (!isIosWebkitDevice() && coach?.createShadowRecorder && coach.isMediaRecorderSupported())
+    ? coach.createShadowRecorder(MIC_SAFETY_TIMEOUT_MS)
+    : null;
 
   activeSpeechRec = rec;
   micSession.cancelled = false;
@@ -3557,14 +3943,20 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
   micSession.purpose = 'pronunciation';
   micSession.btnEl = btnEl;
   micSession.rec = rec;
+  micSession.shadowRec = shadowRec;
 
   if (btnEl) btnEl.classList.add('mic-recording');
+  if (shadowRec) shadowRec.start();
+
   if (resEl) {
     resEl.classList.remove('hidden');
     resEl.innerHTML = `<div class="font-semibold inline-flex items-center gap-1.5 flex-wrap" style="color:var(--accent);">${ico('mic', 14)}<span>Đang nghe tiếng Trung (zh-CN)... Hãy đọc: <span class="zh-font text-base">${esc(cleanTargetZh)}</span></span></div>`;
   }
 
-  const finishPronSession = () => {
+  const finishPronSession = (keepShadowForStop = false) => {
+    if (!keepShadowForStop && shadowRec) {
+      try { shadowRec.abort(); } catch {}
+    }
     if (micSession.rec !== rec) return;
     clearTimeout(micSession.timer);
     micSession.timer = null;
@@ -3573,18 +3965,33 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
     micSession.purpose = null;
     micSession.btnEl = null;
     micSession.rec = null;
+    micSession.shadowRec = null;
     if (activeSpeechRec === rec) activeSpeechRec = null;
     resetMicVisualState(btnEl);
   };
 
+  const commitPronunciationResult = async (transcriptText) => {
+    if (finalized) return;
+    finalized = true;
+    let blob = null;
+    if (shadowRec) {
+      try { blob = await shadowRec.stop(); } catch { blob = null; }
+    }
+    renderPronunciationScore(cleanTargetZh, transcriptText, resEl, {
+      blob,
+      vi: metaOpts.vi || '',
+      pinyin: metaOpts.pinyin || '',
+      contextHint: metaOpts.contextHint || '',
+      modeLabel: 'So khớp nhanh (0 tốn API)'
+    });
+  };
+
   micSession.timer = setTimeout(() => {
     if (micSession.rec === rec) {
-      stopActiveMic({ abort: true, silent: true });
-      if (latestTranscript) {
-        renderPronunciationScore(cleanTargetZh, latestTranscript, resEl);
-      } else if (resEl) {
-        resEl.innerHTML = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('alert', 14)}<span>Đã tự ngắt Micro sau 18 giây. Hãy bấm Mic và thử đọc lại.</span></span>`;
-      }
+      const hadText = latestTranscript;
+      finishPronSession(true);
+      try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.onaudioend = null; rec.stop(); rec.abort(); } catch {}
+      commitPronunciationResult(hadText);
     }
   }, MIC_SAFETY_TIMEOUT_MS);
 
@@ -3604,7 +4011,8 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
     gotResult = true;
 
     if (isFinal) {
-      renderPronunciationScore(cleanTargetZh, combined, resEl);
+      finishPronSession(true);
+      commitPronunciationResult(combined);
     } else if (resEl) {
       resEl.innerHTML = `<div class="inline-flex items-center gap-1.5 flex-wrap opacity-85">${ico('mic', 14)}<span>Đang nhận: <b class="zh-font">${esc(combined)}</b>...</span></div>`;
     }
@@ -3612,7 +4020,7 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
 
   rec.onerror = (e) => {
     const code = e?.error || 'unknown';
-    finishPronSession();
+    finishPronSession(false);
     if (code === 'aborted') return;
     const msg = describeMicError(code);
     const shouldOfferGemini = (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') && canUseGeminiMicFallback();
@@ -3620,7 +4028,13 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
       micSession.preferGeminiFallback = true;
     }
     if (resEl) {
-      resEl.innerHTML = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(msg)}${shouldOfferGemini ? ' Bấm nút Mic lần nữa để chuyển sang thu âm Gemini AI.' : ''}</span></span>`;
+      const safeSlot = String(resultElId || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      resEl.innerHTML = `
+        <div class="space-y-2 max-w-full min-w-0">
+          <span class="text-rose-600 font-semibold inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>${esc(msg)}${shouldOfferGemini ? ' Bấm nút Mic lần nữa để chuyển sang thu âm trực tiếp.' : ''}</span></span>
+          ${coach?.isMediaRecorderSupported?.() && resultElId ? `<div><button type="button" onclick="recordAndAnalyzePronunciationSlot('${safeSlot}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">${ico('mic', 12)}<span>Ghi âm & Soi lỗi phát âm</span></button></div>` : ''}
+          ${resultElId ? `<div id="${esc(resultElId)}-ai-report" class="space-y-2 max-w-full min-w-0"></div>` : ''}
+        </div>`;
     }
   };
 
@@ -3628,9 +4042,12 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
     if (micSession.rec === rec) {
       setTimeout(() => {
         if (micSession.rec === rec) {
-          finishPronSession();
-          if (gotResult && latestTranscript) {
-            renderPronunciationScore(cleanTargetZh, latestTranscript, resEl);
+          const hadText = latestTranscript;
+          finishPronSession(true);
+          if (gotResult && hadText) {
+            commitPronunciationResult(hadText);
+          } else if (shadowRec) {
+            try { shadowRec.abort(); } catch {}
           }
         }
       }, 1500);
@@ -3639,19 +4056,26 @@ function runPronunciationTest(targetZh, resultElId, btnEl) {
 
   rec.onend = () => {
     const hadText = latestTranscript;
-    finishPronSession();
-    if (hadText) {
-      renderPronunciationScore(cleanTargetZh, hadText, resEl);
+    const wasMine = micSession.rec === rec;
+    if (wasMine) {
+      finishPronSession(true);
+      if (hadText) {
+        commitPronunciationResult(hadText);
+      } else if (shadowRec) {
+        try { shadowRec.abort(); } catch {}
+      }
     }
   };
 
   try {
     rec.start();
   } catch (e) {
-    finishPronSession();
+    finishPronSession(false);
     if (canUseGeminiMicFallback()) {
       micSession.preferGeminiFallback = true;
-      startGeminiVoiceCapture({ purpose: 'pronunciation', targetZh: cleanTargetZh, resultElId, btnEl });
+      startGeminiVoiceCapture({ purpose: 'pronunciation', targetZh: cleanTargetZh, resultElId, btnEl, metaOpts });
+    } else if (coach?.isMediaRecorderSupported?.() && resEl) {
+      recordAndAnalyzePronunciationSlot(resultElId);
     } else if (resEl) {
       resEl.innerHTML = `<span class="text-rose-600 inline-flex items-center gap-1 break-words">${ico('alert', 14)}<span>Không thể bật Mic: ${esc(e?.message || 'lỗi trình duyệt')}</span></span>`;
     }
@@ -5628,6 +6052,7 @@ function renderStoryFeed(scrollOptions = {}) {
       if (b.type === 'dialogue') {
         const plainZh = stripRichMarkup(b.zhRaw || b.zh || '');
         const safePlainZh = plainZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safeVi = stripRichMarkup(b.vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeRole = [b.speaker, b.speakerRole].filter(Boolean).join(' · ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeTone = String(b.tone || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
@@ -5640,7 +6065,7 @@ function renderStoryFeed(scrollOptions = {}) {
               <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
                 <button type="button" onclick="speakZh('${esc(safePlainZh)}', appState.settings.audio.slowRate || 0.7, '${esc(safeRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 14)}<span>0.7×</span></button>
                 <button type="button" onclick="speakZh('${esc(safePlainZh)}', appState.settings.audio.rate || 1.0, '${esc(safeRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn icon-btn-accent" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 15)}</button>
-                <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this)" class="icon-btn" title="Luyện nói zh-CN chấm điểm" aria-label="Bật mic nói zh-CN">${ico('mic', 15)}</button>
+                <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this, { vi: '${esc(safeVi)}', contextHint: '${esc(safeRole)}' })" class="icon-btn" title="Luyện nói zh-CN & Soi lỗi phát âm" aria-label="Bật mic luyện nói zh-CN">${ico('mic', 15)}</button>
                 <button type="button" onclick="saveDialogueToFrames(${idx}, ${bIdx})" class="icon-btn-sm" title="Lưu câu thoại vào Sổ Tay -> Khung" aria-label="Lưu câu thoại">${ico('star', 14)}</button>
                 <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
               </div>
@@ -8057,8 +8482,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v16';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=11', './audio-engine.js?v=12', './assistant-chat.js?v=1', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=2', './hanli-demo.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v17';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=12', './audio-engine.js?v=12', './pronunciation-coach.js?v=1', './assistant-chat.js?v=1', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=2', './hanli-demo.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -8076,7 +8501,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (!req.url.startsWith(self.location.origin) || u.pathname.startsWith('/api/')) return;
-  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('assistant-chat.js') || req.url.includes('level-adapter.js') || req.url.includes('hanzi-writer-studio.js') || req.url.includes('hanli-demo.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
+  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('pronunciation-coach.js') || req.url.includes('assistant-chat.js') || req.url.includes('level-adapter.js') || req.url.includes('hanzi-writer-studio.js') || req.url.includes('hanli-demo.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
   e.respondWith(fetch(isCore ? new Request(req, { cache: 'no-cache' }) : req).then((r) => {
     if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cl)).catch(() => {}); }
     return r;
@@ -8200,11 +8625,22 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=16')
+    navigator.serviceWorker.register('./sw.js?v=17')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
 }
+
+window.addEventListener('pagehide', () => {
+  stopActiveMic({ abort: true, silent: true });
+  try { window.NshnPronunciationCoach?.stopClipPlayback(); } catch {}
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && micSession.active) {
+    stopActiveMic({ abort: true, silent: true });
+  }
+});
 
 initApp();
 </script>

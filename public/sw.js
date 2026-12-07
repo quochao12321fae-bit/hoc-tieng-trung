@@ -1,9 +1,10 @@
-const CACHE_NAME = 'nshn-pwa-v16';
+const CACHE_NAME = 'nshn-pwa-v17';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './api-client.js?v=11',
+  './api-client.js?v=12',
   './audio-engine.js?v=12',
+  './pronunciation-coach.js?v=1',
   './assistant-chat.js?v=1',
   './level-adapter.js?v=3',
   './hanzi-writer-studio.js?v=2',
@@ -62,6 +63,7 @@ self.addEventListener('fetch', (event) => {
     req.mode === 'navigate' ||
     req.url.includes('api-client.js') ||
     req.url.includes('audio-engine.js') ||
+    req.url.includes('pronunciation-coach.js') ||
     req.url.includes('assistant-chat.js') ||
     req.url.includes('level-adapter.js') ||
     req.url.includes('hanzi-writer-studio.js') ||

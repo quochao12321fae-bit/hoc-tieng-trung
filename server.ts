@@ -26,6 +26,7 @@ const TASK_GEMINI_MODELS: Record<string, string[]> = {
   word_lookup: ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite', 'gemini-4-hydrogen', 'gemini-2.5-flash'],
   sandbox: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
   forge: ['gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
+  pronunciation: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
 };
 
 const MODEL_NAME_RE = /^[a-zA-Z0-9._-]{2,80}$/;
@@ -317,7 +318,7 @@ async function getCandidateModels(
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '8mb' }));
 
   app.get('/api/gemini/status', (_req: Request, res: Response) => {
     res.json({
@@ -381,6 +382,31 @@ async function startServer() {
       return;
     }
 
+    const rawAudioPart = body.audioPart && typeof body.audioPart === 'object' ? body.audioPart : null;
+    let validatedAudioPart: { mimeType: string; data: string } | null = null;
+    if (rawAudioPart) {
+      const b64 = typeof rawAudioPart.data === 'string' ? rawAudioPart.data.replace(/\s+/g, '') : '';
+      const rawMime = typeof rawAudioPart.mimeType === 'string' ? rawAudioPart.mimeType.trim().toLowerCase().split(';')[0].trim() : 'audio/webm';
+      const allowedAudioMimes = new Set([
+        'audio/webm',
+        'audio/mp4',
+        'audio/m4a',
+        'audio/x-m4a',
+        'audio/ogg',
+        'audio/wav',
+        'audio/mpeg',
+        'audio/mp3',
+      ]);
+      if (!b64 || b64.length > 5_500_000) {
+        res.status(400).json({ error: 'Dữ liệu ghi âm không hợp lệ hoặc quá dài.', code: 'INVALID_INPUT' });
+        return;
+      }
+      validatedAudioPart = {
+        mimeType: allowedAudioMimes.has(rawMime) ? rawMime : 'audio/webm',
+        data: b64,
+      };
+    }
+
     const taskType = typeof body.taskType === 'string' ? body.taskType.trim().toLowerCase() : 'default';
     const ai = createGeminiClient(resolved.apiKey);
     const cacheKey = resolved.source === 'server' ? 'server' : `custom_${resolved.apiKey.slice(-6)}`;
@@ -405,10 +431,24 @@ async function startServer() {
           if (tc) config.thinkingConfig = tc;
         }
 
+        const contentsPayload = validatedAudioPart
+          ? {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: validatedAudioPart.mimeType,
+                    data: validatedAudioPart.data,
+                  },
+                },
+                { text: userPrompt },
+              ],
+            }
+          : userPrompt;
+
         try {
           const response = await ai.models.generateContent({
             model,
-            contents: userPrompt,
+            contents: contentsPayload,
             config,
           });
 

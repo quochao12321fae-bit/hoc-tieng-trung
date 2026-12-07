@@ -105,6 +105,19 @@
       preferFastCustom: false,
       maxKeysToTry: 3
     },
+    pronunciation: {
+      label: 'Soi lỗi phát âm',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
+      requiresAudioInput: true,
+      maxKeysToTry: 3
+    },
     default: {
       label: 'Mặc định',
       models: [...GEMINI_DEFAULT_MODELS],
@@ -346,6 +359,7 @@
     discoveredModels: Object.create(null), // fingerprint -> { models: string[], ts: number }
     deadModels: new Set(),                 // global 404 non-existent Gemini models
     keyModelDead: new Set(),               // `${keyFp}::${model}` dead/403/404 for a specific key
+    keyModelNoAudio: new Set(),            // `${keyFp}::${model}` rejects input_audio modality
     keyModelCooldowns: Object.create(null),// `${keyFp}::${model}` -> { until: number, reason: string }
     modelCooldowns: Object.create(null),   // legacy alias kept for compatibility
     logger: null
@@ -657,10 +671,29 @@
     };
   }
 
-  function isNonChatCustomModel(modelId) {
+  function isLikelyAudioCapableCustomModel(modelId) {
+    const m = String(modelId || '').toLowerCase();
+    if (!m) return false;
+    return /(gemini-2\.5|gemini-3|gemini-4|gpt-4o-audio|gpt-audio|qwen.*omni|voxtral|gemma-3n|ultravox|phi-4-multimodal)/.test(m);
+  }
+
+  function isNonChatCustomModel(modelId, allowAudioInput = false) {
     const m = String(modelId || '').toLowerCase();
     if (!m) return true;
+    if (allowAudioInput && isLikelyAudioCapableCustomModel(m) && !/(tts|whisper|realtime|transcribe)/.test(m)) {
+      return false;
+    }
     return /(whisper|tts|audio|speech|embed|embedding|rerank|moderation|guard|shield|flux|stable-diffusion|dall-e|imagen|sora|veo|video|ocr|vision-preview-only|transcribe|realtime|bge-|e5-|nomic-embed|text-embedding|jina-embeddings|distil-whisper|playai-tts|kokoro|orpheus)/.test(m);
+  }
+
+  function inferOpenAIAudioFormat(mimeType) {
+    const m = String(mimeType || '').toLowerCase();
+    if (m.includes('wav')) return 'wav';
+    if (m.includes('mpeg') || m.includes('mp3')) return 'mp3';
+    if (m.includes('mp4') || m.includes('m4a')) return 'mp4';
+    if (m.includes('ogg')) return 'ogg';
+    if (m.includes('webm')) return 'webm';
+    return 'wav';
   }
 
   function isFreeOpenRouterModel(itemOrId) {
@@ -684,8 +717,14 @@
     const m = String(modelId || '').toLowerCase();
     const profile = getTaskProfile(taskType);
     const preferFast = !!profile.preferFastCustom;
+    const requiresAudio = !!profile.requiresAudioInput;
     const preset = CUSTOM_PROVIDER_PRESETS[providerId];
     let score = 60;
+
+    if (requiresAudio) {
+      if (isLikelyAudioCapableCustomModel(m)) score -= 70;
+      else score += 45;
+    }
 
     // On OpenRouter, ALWAYS rank :free / openrouter/free models strictly ahead of any paid model
     if (providerId === 'openrouter') {
@@ -957,8 +996,9 @@
       ? (profile.preferFastCustom ? [...(preset.fastModels || []), ...preset.fallbackModels] : [...preset.fallbackModels])
       : [];
 
-    let discoveredClean = [...new Set(discovered)].filter((m) => m && !isNonChatCustomModel(m));
-    let presetClean = [...new Set(presetList)].filter((m) => m && !isNonChatCustomModel(m) && !discoveredClean.includes(m));
+    const allowAudio = !!profile.requiresAudioInput;
+    let discoveredClean = [...new Set(discovered)].filter((m) => m && !isNonChatCustomModel(m, allowAudio));
+    let presetClean = [...new Set(presetList)].filter((m) => m && !isNonChatCustomModel(m, allowAudio) && !discoveredClean.includes(m));
 
     // On OpenRouter, auto-filter out stale paid models (e.g. google/gemini-2.5-flash-lite without :free)
     // whenever free models are available, unless the user explicitly pinned that model in Advanced Options.
@@ -1642,7 +1682,8 @@
       onProgress = null,
       isTest = false,
       onKeyMutate = null,
-      taskType = 'default'
+      taskType = 'default',
+      audioPart = null
     } = opts;
 
     const profile = getTaskProfile(taskType);
@@ -1728,6 +1769,12 @@
               maxTokens: tokenBudget,
               isTest: !!isTest
             };
+            if (audioPart && audioPart.data) {
+              payload.audioPart = {
+                mimeType: String(audioPart.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm',
+                data: String(audioPart.data)
+              };
+            }
             if (isCustomKey) payload.apiKey = apiKey;
 
             res = await fetchWithTimeout(
@@ -1742,8 +1789,18 @@
             );
           } else {
             const directUrl = `${endpointBase}/${encodeURIComponent(model)}:generateContent`;
+            const userParts = [];
+            if (audioPart && audioPart.data) {
+              userParts.push({
+                inlineData: {
+                  mimeType: String(audioPart.mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm',
+                  data: String(audioPart.data)
+                }
+              });
+            }
+            userParts.push({ text: userPrompt });
             const directBody = {
-              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+              contents: [{ role: 'user', parts: userParts }],
               generationConfig: {
                 ...(expectJson ? { responseMimeType: 'application/json' } : {}),
                 ...(tokenBudget ? { maxOutputTokens: tokenBudget } : {})
@@ -1944,7 +2001,8 @@
       signal = null,
       onProgress = null,
       isTest = false,
-      taskType = 'default'
+      taskType = 'default',
+      audioPart = null
     } = opts;
 
     const cleanKey = String(apiKey || '').trim();
@@ -1988,11 +2046,25 @@
         );
       }
 
+      const buildUserContent = (txt) => {
+        if (audioPart && (audioPart.wavBase64 || audioPart.data)) {
+          const audioData = String(audioPart.wavBase64 || audioPart.data);
+          const audioFormat = audioPart.wavBase64
+            ? 'wav'
+            : (audioPart.format || inferOpenAIAudioFormat(audioPart.mimeType));
+          return [
+            { type: 'text', text: txt },
+            { type: 'input_audio', input_audio: { data: audioData, format: audioFormat } }
+          ];
+        }
+        return txt;
+      };
+
       const messages = mergeSystemIntoUser && effectiveSystem
-        ? [{ role: 'user', content: `${effectiveSystem}\n\n${userPrompt}` }]
+        ? [{ role: 'user', content: buildUserContent(`${effectiveSystem}\n\n${userPrompt}`) }]
         : [
             ...(effectiveSystem ? [{ role: 'system', content: effectiveSystem }] : []),
-            { role: 'user', content: userPrompt }
+            { role: 'user', content: buildUserContent(userPrompt) }
           ];
 
       const body = {
@@ -2032,6 +2104,23 @@
           msgRaw = parsed?.error?.message || parsed?.message || errText;
         } catch (_) {}
         const rawLower = String(msgRaw || '').toLowerCase();
+
+        // Detect text-only models rejecting audio input immediately (do not loop uselessly)
+        if (
+          audioPart &&
+          (res.status === 400 || res.status === 422) &&
+          /(input_audio|audio|modality|multimodal|content.*array|unsupported.*type|invalid.*part)/i.test(rawLower)
+        ) {
+          const audioErr = makeTaggedError(
+            'UNSUPPORTED_AUDIO',
+            providerLabel,
+            `Model ${cleanModel} chưa hỗ trợ nhận file ghi âm trực tiếp.`,
+            res.status
+          );
+          audioErr.rawMessage = msgRaw;
+          audioErr.response = res;
+          throw audioErr;
+        }
 
         // Compatibility retry 1: model does not support response_format: json_object
         if ((res.status === 400 || res.status === 422) && allowResponseFormat && attempt < 2) {
@@ -2111,7 +2200,8 @@
       onProgress = null,
       isTest = false,
       onKeyMutate = null,
-      taskType = 'default'
+      taskType = 'default',
+      audioPart = null
     } = opts;
 
     const apiKey = String(customKeyObj?.key || '').trim();
@@ -2168,7 +2258,7 @@
     const queue = [...candidates];
     const triedModels = new Set();
     let lastError = null;
-    const maxModelsPerKey = isTest ? 5 : 10;
+    const maxModelsPerKey = isTest ? 5 : (audioPart ? 5 : 10);
 
     emitLog(
       'info',
@@ -2179,7 +2269,9 @@
     while (queue.length > 0 && triedModels.size < maxModelsPerKey) {
       const model = queue.shift();
       if (!model || triedModels.has(model)) continue;
-      if (runtime.keyModelDead.has(makeKeyModelPair(apiKey, model))) continue;
+      const pair = makeKeyModelPair(apiKey, model);
+      if (runtime.keyModelDead.has(pair)) continue;
+      if (audioPart && runtime.keyModelNoAudio.has(pair)) continue;
       if (isKeyModelCoolingDown(apiKey, model)) continue;
       triedModels.add(model);
 
@@ -2199,7 +2291,8 @@
             signal,
             onProgress,
             isTest,
-            taskType
+            taskType,
+            audioPart
           }
         );
 
@@ -2218,6 +2311,12 @@
       } catch (e) {
         if (e && e.code === 'USER_CANCELLED') throw e;
         lastError = e;
+
+        if (e && e.code === 'UNSUPPORTED_AUDIO') {
+          runtime.keyModelNoAudio.add(pair);
+          emitLog('warn', `${activeTag}/${model}`, `Model ${model} không hỗ trợ nhận âm thanh -> thử model hỗ trợ audio kế tiếp.`);
+          continue;
+        }
 
         const remaining = queue.filter(
           (m) => !triedModels.has(m) && !runtime.keyModelDead.has(makeKeyModelPair(apiKey, m)) && !isKeyModelCoolingDown(apiKey, m)
@@ -2812,6 +2911,7 @@
   function resetRuntimeCooldowns() {
     runtime.deadModels.clear();
     runtime.keyModelDead.clear();
+    runtime.keyModelNoAudio.clear();
     for (const k in runtime.keyModelCooldowns) delete runtime.keyModelCooldowns[k];
     for (const k in runtime.modelCooldowns) delete runtime.modelCooldowns[k];
     for (const k in runtime.discoveredModels) delete runtime.discoveredModels[k];
