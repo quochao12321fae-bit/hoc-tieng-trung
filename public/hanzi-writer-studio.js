@@ -810,6 +810,39 @@
     }
   }
 
+  function exportProgress() {
+    try {
+      return JSON.parse(JSON.stringify(memoryProgress || {}));
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function importProgress(progressObj) {
+    if (!progressObj || typeof progressObj !== 'object') return false;
+    let changed = false;
+    Object.entries(progressObj).forEach(([ch, rec]) => {
+      if (!ch || !rec || typeof rec !== 'object') return;
+      const cur = memoryProgress[ch];
+      if (!cur || (rec.lastPracticedAt || 0) >= (cur.lastPracticedAt || 0)) {
+        const cleanRec = {
+          char: ch,
+          attempts: Number(rec.attempts) || 0,
+          completions: Number(rec.completions) || 0,
+          memoryCompletions: Number(rec.memoryCompletions) || 0,
+          mistakes: Number(rec.mistakes) || 0,
+          mastered: Boolean(rec.mastered),
+          lastPracticedAt: Number(rec.lastPracticedAt) || Date.now()
+        };
+        memoryProgress[ch] = cleanRec;
+        persistCharProgress(cleanRec).catch(() => {});
+        changed = true;
+      }
+    });
+    if (changed) saveLocalProgress();
+    return changed;
+  }
+
   // Hydrate persisted IndexedDB progress silently on boot
   hydrateProgressFromDb();
 
@@ -830,6 +863,8 @@
     getCharProgress,
     getWordMasteryStats,
     findContextSentenceFromLife,
-    hydrateProgressFromDb
+    hydrateProgressFromDb,
+    exportProgress,
+    importProgress
   };
 })(typeof window !== 'undefined' ? window : globalThis);

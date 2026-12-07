@@ -179,7 +179,28 @@
     { vi: 'tâm trạng', zh: '心情', py: 'xīnqíng', minHsk: 4 },
     { vi: 'mục tiêu', zh: '目标', py: 'mùbiāo', minHsk: 4 },
     { vi: 'dự án', zh: '项目', py: 'xiàngmù', minHsk: 4 },
-    { vi: 'tiến độ', zh: '进度', py: 'jìndù', minHsk: 5 }
+    { vi: 'tiến độ', zh: '进度', py: 'jìndù', minHsk: 5 },
+    { vi: 'linh thạch', zh: '灵石', py: 'língshí', minHsk: 2 },
+    { vi: 'dược thảo', zh: '药草', py: 'yàocǎo', minHsk: 2 },
+    { vi: 'đan dược', zh: '丹药', py: 'dānyào', minHsk: 3 },
+    { vi: 'pháp khí', zh: '法器', py: 'fǎqì', minHsk: 3 },
+    { vi: 'phường thị', zh: '坊市', py: 'fāngshì', minHsk: 2 },
+    { vi: 'tiền bối', zh: '前辈', py: 'qiánbèi', minHsk: 2 },
+    { vi: 'đạo hữu', zh: '道友', py: 'dàoyǒu', minHsk: 2 },
+    { vi: 'chưởng quầy', zh: '掌柜', py: 'zhǎngguì', minHsk: 2 },
+    { vi: 'bình tĩnh', zh: '冷静', py: 'lěngjìng', minHsk: 2 },
+    { vi: 'đường lui', zh: '退路', py: 'tuìlù', minHsk: 3 },
+    { vi: 'an toàn', zh: '安全', py: 'ānquán', minHsk: 2 },
+    { vi: 'nguy hiểm', zh: '危险', py: 'wēixiǎn', minHsk: 2 },
+    { vi: 'giao dịch', zh: '交易', py: 'jiāoyì', minHsk: 2 },
+    { vi: 'nhắc nhở', zh: '提醒', py: 'tíxǐng', minHsk: 2 },
+    { vi: 'hiểu lầm', zh: '误会', py: 'wùhuì', minHsk: 2 },
+    { vi: 'thương lượng', zh: '商量', py: 'shāngliang', minHsk: 2 },
+    { vi: 'đồng ý', zh: '答应', py: 'dāying', minHsk: 2 },
+    { vi: 'từ chối', zh: '拒绝', py: 'jùjué', minHsk: 3 },
+    { vi: 'tu vi', zh: '修为', py: 'xiūwéi', minHsk: 3 },
+    { vi: 'phù lục', zh: '符箓', py: 'fúlù', minHsk: 3 },
+    { vi: 'khách điếm', zh: '客栈', py: 'kèzhàn', minHsk: 2 }
   ];
 
   function normalizeDensity(val) {
@@ -249,6 +270,7 @@
         density,
         title: ch.title || '',
         sensory: ch.sensory || '',
+        innerThought: ch.innerThought || '',
         causalSummary: ch.causalSummary || '',
         blocks: cloneJsonSafe(Array.isArray(ch.blocks) ? ch.blocks : []),
         suggestions: cloneJsonSafe(Array.isArray(ch.suggestions) ? ch.suggestions : []),
@@ -258,12 +280,13 @@
     return key;
   }
 
-  function applyVariantToChapter(ch, variant) {
+  function applyVariantToChapter(ch, variant, overrideHsk) {
     if (!ch || !variant) return false;
-    const hsk = normalizeHskLevel(variant.hsk);
+    const hsk = normalizeHskLevel(overrideHsk || variant.hsk);
     const density = normalizeDensity(variant.density);
     if (variant.title) ch.title = variant.title;
     if (typeof variant.sensory === 'string') ch.sensory = variant.sensory;
+    if (typeof variant.innerThought === 'string') ch.innerThought = variant.innerThought;
     if (typeof variant.causalSummary === 'string' && variant.causalSummary) {
       ch.causalSummary = variant.causalSummary;
     }
@@ -280,12 +303,25 @@
       density,
       title: ch.title || '',
       sensory: ch.sensory || '',
+      innerThought: ch.innerThought || '',
       causalSummary: ch.causalSummary || '',
       blocks: cloneJsonSafe(ch.blocks || []),
       suggestions: cloneJsonSafe(ch.suggestions || []),
       adaptedAt: variant.adaptedAt || Date.now()
     };
     return true;
+  }
+
+  function findBestOfflineVariant(ch, targetHsk, targetDensity) {
+    if (!ch || !ch.variants || typeof ch.variants !== 'object') return null;
+    const normHsk = normalizeHskLevel(targetHsk);
+    const normDens = normalizeDensity(targetDensity);
+    const exactKey = makeVariantKey(normHsk, normDens);
+    if (ch.variants[exactKey]) return ch.variants[exactKey];
+    // Match exact density from any pre-calibrated HSK variant (e.g. offline demo chapters)
+    const vals = Object.values(ch.variants);
+    const sameDensity = vals.find((v) => v && normalizeDensity(v.density) === normDens && Array.isArray(v.blocks) && v.blocks.length);
+    return sameDensity || null;
   }
 
   /**
@@ -642,6 +678,7 @@ ${life?.openingOriginal || life?.opening || ''}`;
     buildDensityCalibrationBlock,
     snapshotChapterVariant,
     applyVariantToChapter,
+    findBestOfflineVariant,
     countHanziRatio,
     measureNarrativeDensity,
     chapterMatchesConfig,

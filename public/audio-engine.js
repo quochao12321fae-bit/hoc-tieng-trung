@@ -80,7 +80,7 @@
       return { useApi: false, reason: 'disabled_by_user' };
     }
     const ctx = String(options.context || 'auto').toLowerCase();
-    if (ctx === 'vocab' || ctx === 'inspect' || ctx === 'drill' || ctx === 'short') {
+    if (ctx === 'vocab' || ctx === 'inspect' || ctx === 'drill' || ctx === 'reflex' || ctx === 'short') {
       return { useApi: false, reason: 'vocab_instant' };
     }
     const hanziCount = countHanzi(cleanText);
@@ -656,35 +656,86 @@
     return parts.map((p) => p.trim()).filter(Boolean);
   }
 
-  function speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, chunkLong) {
+  function resolveNativeRoleProfile(roleHint, baseRate, basePitch, rolePitchEnabled) {
+    const safeBaseRate = Math.max(0.5, Math.min(1.5, Number(baseRate) || 1.0));
+    const safeBasePitch = Math.max(0.65, Math.min(1.35, Number(basePitch) || 1.0));
+    const isSlowMode = safeBaseRate <= 0.78;
+    let rate = safeBaseRate;
+    let pitch = safeBasePitch;
+    let profileKey = 'default';
+
+    if (rolePitchEnabled && roleHint) {
+      const h = String(roleHint).toLowerCase();
+      if (/tiền bối|trưởng bối|lão|sư phụ|trưởng lão|đạo trưởng|ông|前辈|长老/.test(h)) {
+        profileKey = 'elder';
+        pitch = safeBasePitch - 0.14;
+        rate = isSlowMode ? safeBaseRate : safeBaseRate - 0.08;
+      } else if (/đối thủ|âm hiểm|sát khí|nguy hiểm|thích khách|kẻ địch|lục sư huynh|陆师兄/.test(h)) {
+        profileKey = 'rival';
+        pitch = safeBasePitch - 0.11;
+        rate = isSlowMode ? safeBaseRate : safeBaseRate + 0.04;
+      } else if (/chưởng quầy|thương nhân|lão bản|chủ tiệm|tiểu nhị|掌柜|老板/.test(h)) {
+        profileKey = 'merchant';
+        pitch = safeBasePitch - 0.05;
+        rate = isSlowMode ? safeBaseRate : safeBaseRate + 0.05;
+      } else if (/nữ|cô|chị|sư tỷ|muội|tiểu thư|bà|mẹ|assistant|trợ lý|师姐|师妹|姑娘/.test(h)) {
+        profileKey = 'female';
+        pitch = safeBasePitch + 0.12;
+        rate = isSlowMode ? safeBaseRate : safeBaseRate + 0.02;
+      } else if (/hàn lập|韩立|nhân vật chính|tại hạ|vãn bối/.test(h)) {
+        profileKey = 'protagonist';
+        pitch = safeBasePitch - 0.07;
+        rate = isSlowMode ? safeBaseRate : safeBaseRate - 0.02;
+      } else if (/dẫn chuyện|narrator|người kể/.test(h)) {
+        profileKey = 'narrator';
+        pitch = safeBasePitch;
+        rate = isSlowMode ? safeBaseRate : safeBaseRate - 0.04;
+      } else if (/nam|anh|sếp|tổng|sư huynh|tán tu|đạo hữu|师兄/.test(h)) {
+        profileKey = 'male';
+        pitch = safeBasePitch - 0.09;
+      }
+    }
+
+    return {
+      profileKey,
+      pitch: Math.max(0.65, Math.min(1.35, Number(pitch.toFixed(2)))),
+      rate: Math.max(0.5, Math.min(1.5, Number(rate.toFixed(2))))
+    };
+  }
+
+  function speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, chunkLong, onNativeEnd) {
     if (!('speechSynthesis' in global)) {
+      if (typeof onNativeEnd === 'function') onNativeEnd({ ok: false });
       return { ok: false, error: 'Trình duyệt không hỗ trợ phát âm Web Speech.' };
     }
-    const baseRate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
-    let adjustedRate = baseRate;
-    let pitch = Number(audioSettings?.pitch || 1.0);
+    const profile = resolveNativeRoleProfile(
+      roleHint,
+      rate,
+      audioSettings?.pitch || 1.0,
+      audioSettings?.rolePitch !== false
+    );
+    const adjustedRate = profile.rate;
+    const pitch = profile.pitch;
 
-    if (audioSettings?.rolePitch && roleHint) {
-      const h = String(roleHint).toLowerCase();
-      if (/nữ|cô|chị|sư tỷ|muội|tiểu thư|bà|mẹ|assistant|trợ lý/.test(h)) {
-        pitch = Math.min(1.25, pitch + 0.1);
-      } else if (/nam|anh|sếp|tổng|sư huynh|lão|ông|sư phụ|trưởng lão/.test(h)) {
-        pitch = Math.max(0.78, pitch - 0.1);
-      }
-      if (/trưởng bối|lão|sư phụ|bà|trưởng lão/.test(h)) {
-        adjustedRate = Math.max(0.65, adjustedRate - 0.08);
-      }
-    }
-
-    pitch = Math.max(0.65, Math.min(1.35, pitch));
     const voices = Array.isArray(availableVoices) ? availableVoices : [];
     const chosen = voices.find((v) => v.voiceURI === audioSettings?.voiceURI) || voices[0] || null;
     // Speak the full sentence in a single utterance (only chunk very long passages > 140 chars)
     // so iOS Safari / mobile browsers never drop trailing clauses after onend.
     const segments = (chunkLong && cleanText.length > 140) ? splitByChinesePunctuation(cleanText) : [cleanText];
+    let endedNotified = false;
+    const notifyDone = (ok) => {
+      if (endedNotified) return;
+      endedNotified = true;
+      if (typeof onNativeEnd === 'function') {
+        try { onNativeEnd({ ok, profileKey: profile.profileKey }); } catch (_) {}
+      }
+    };
 
     const speakSegment = (idx) => {
-      if (token !== currentPlaybackToken || idx >= segments.length) return;
+      if (token !== currentPlaybackToken || idx >= segments.length) {
+        notifyDone(true);
+        return;
+      }
       const u = new SpeechSynthesisUtterance(segments[idx]);
       u.lang = 'zh-CN';
       u.rate = adjustedRate;
@@ -696,10 +747,13 @@
         if (token !== currentPlaybackToken) return;
         if (idx + 1 < segments.length) {
           speechChunkTimer = setTimeout(() => speakSegment(idx + 1), 90);
+        } else {
+          notifyDone(true);
         }
       };
       u.onerror = () => {
         if (currentUtterance === u) currentUtterance = null;
+        notifyDone(false);
       };
       global.speechSynthesis.speak(u);
     };
@@ -707,8 +761,9 @@
     try {
       global.speechSynthesis.cancel();
       speakSegment(0);
-      return { ok: true };
+      return { ok: true, profile };
     } catch (e) {
+      notifyDone(false);
       return { ok: false, error: e?.message || 'SpeechSynthesis error' };
     }
   }
@@ -728,18 +783,21 @@
     const toneHint = String(params.toneHint || '');
     const context = String(params.context || 'auto');
     const availableVoices = params.availableVoices || [];
+    const onNativeEnd = typeof params.onNativeEnd === 'function' ? params.onNativeEnd : null;
 
     const decision = shouldUseApiTts(cleanText, { context }, audioSettings);
 
-    // PATH 1: Short word / phrase (<= 4 Hanzi) or Vocab/Inspect -> Instant zh-CN (0 API calls)
+    // PATH 1: Short word / phrase (<= 4 Hanzi) or Vocab/Inspect/Reflex -> Instant zh-CN (0 API calls)
     if (!decision.useApi) {
       emitStatus({
         state: 'playing',
         route: 'short_instant',
-        label: 'Phát âm từ vựng tức thì (zh-CN · không tốn API)'
+        label: context === 'reflex'
+          ? 'Phát âm luyện phản xạ (zh-CN · 0 tốn quota AI)'
+          : 'Phát âm từ vựng tức thì (zh-CN · không tốn API)'
       });
-      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, false);
-      return { route: 'short_instant', ok: res.ok, error: res.error };
+      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, false, onNativeEnd);
+      return { route: 'short_instant', ok: res.ok, error: res.error, profile: res.profile };
     }
 
     // PATH 2: Long dialogue / Assistant (> 4 Hanzi) -> IndexedDB Cache -> AI TTS -> Fallback
@@ -959,6 +1017,7 @@
     countHanzi,
     shouldUseApiTts,
     resolveVoicePersona,
+    resolveNativeRoleProfile,
     buildCacheKey,
     speak,
     stopAll,
