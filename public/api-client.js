@@ -143,17 +143,25 @@
       hostHints: ['openrouter.ai'],
       baseUrl: 'https://openrouter.ai/api/v1',
       fallbackModels: [
+        'qwen/qwen3-235b-a22b:free',
         'qwen/qwen3-32b:free',
-        'meta-llama/llama-3.3-70b-instruct:free',
         'deepseek/deepseek-chat-v3-0324:free',
-        'google/gemini-2.5-flash-lite',
-        'google/gemini-2.5-flash'
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'openai/gpt-oss-120b:free',
+        'openai/gpt-oss-20b:free',
+        'google/gemma-3-27b-it:free',
+        'mistralai/mistral-small-3.1-24b-instruct:free',
+        'openrouter/free'
       ],
       fastModels: [
+        'openrouter/free',
+        'google/gemma-3-12b-it:free',
+        'openai/gpt-oss-20b:free',
+        'mistralai/mistral-small-3.1-24b-instruct:free',
+        'google/gemma-3-4b-it:free',
+        'meta-llama/llama-3.2-3b-instruct:free',
         'qwen/qwen3-32b:free',
-        'meta-llama/llama-3.3-70b-instruct:free',
-        'google/gemini-2.5-flash-lite',
-        'deepseek/deepseek-chat-v3-0324:free'
+        'meta-llama/llama-3.3-70b-instruct:free'
       ]
     },
     cerebras: {
@@ -303,15 +311,16 @@
       id: 'openrouter',
       label: 'OpenRouter',
       endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-      defaultModel: 'google/gemini-2.5-flash-lite',
+      defaultModel: 'openrouter/free',
       suggestedModels: [
-        'google/gemini-2.5-flash-lite',
-        'google/gemini-2.5-flash',
+        'openrouter/free',
+        'qwen/qwen3-32b:free',
         'meta-llama/llama-3.3-70b-instruct:free',
-        'qwen/qwen-2.5-72b-instruct'
+        'google/gemma-3-27b-it:free',
+        'openai/gpt-oss-20b:free'
       ],
       keyPlaceholder: 'sk-or-v1-...',
-      desc: 'Cổng đa model chuẩn OpenAI (Gemini, Llama, Qwen, DeepSeek...). Tự gửi đầy đủ header Authorization, HTTP-Referer và X-Title chuẩn ASCII.'
+      desc: 'Cổng đa model chuẩn OpenAI ưu tiên model :free (Qwen, Gemma, Llama, GPT-OSS, DeepSeek...). Tự định tuyến theo tác vụ, tránh lỗi 402 và gửi đủ header chuẩn.'
     },
     groq: {
       id: 'groq',
@@ -654,49 +663,99 @@
     return /(whisper|tts|audio|speech|embed|embedding|rerank|moderation|guard|shield|flux|stable-diffusion|dall-e|imagen|sora|veo|video|ocr|vision-preview-only|transcribe|realtime|bge-|e5-|nomic-embed|text-embedding|jina-embeddings|distil-whisper|playai-tts|kokoro|orpheus)/.test(m);
   }
 
+  function isFreeOpenRouterModel(itemOrId) {
+    if (!itemOrId) return false;
+    const id = typeof itemOrId === 'string'
+      ? itemOrId.trim().toLowerCase()
+      : String(itemOrId.id || itemOrId.name || '').trim().toLowerCase();
+    if (!id) return false;
+    if (id === 'openrouter/free' || id.endsWith(':free')) return true;
+    if (typeof itemOrId === 'object' && itemOrId.pricing && typeof itemOrId.pricing === 'object') {
+      const pPrompt = parseFloat(itemOrId.pricing.prompt);
+      const pComp = parseFloat(itemOrId.pricing.completion);
+      if (Number.isFinite(pPrompt) && Number.isFinite(pComp) && pPrompt === 0 && pComp === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function rankCustomModel(modelId, taskType = 'default', providerId = '') {
     const m = String(modelId || '').toLowerCase();
     const profile = getTaskProfile(taskType);
     const preferFast = !!profile.preferFastCustom;
     const preset = CUSTOM_PROVIDER_PRESETS[providerId];
-    let score = 50;
+    let score = 60;
+
+    // On OpenRouter, ALWAYS rank :free / openrouter/free models strictly ahead of any paid model
+    if (providerId === 'openrouter') {
+      if (isFreeOpenRouterModel(m)) {
+        score -= 50;
+      } else {
+        score += 120;
+      }
+    } else if (m.includes(':free')) {
+      score -= 24;
+    }
 
     // Curated preset boost
     if (preset) {
       const list = preferFast ? (preset.fastModels || preset.fallbackModels) : preset.fallbackModels;
       const idx = (list || []).findIndex((x) => x.toLowerCase() === m);
-      if (idx >= 0) score -= (30 - Math.min(20, idx * 4));
+      if (idx >= 0) score -= (28 - Math.min(20, idx * 3));
     }
 
-    // Strongly favor :free models on OpenRouter / aggregators
-    if (m.includes(':free')) score -= 24;
-
-    // Favor proven fast & Chinese-capable model families
-    if (m.includes('flash-lite') || m.includes('4.5-flash') || m.includes('4-flash')) {
-      score -= preferFast ? 22 : 12;
-    } else if (m.includes('flash')) {
-      score -= preferFast ? 18 : 14;
+    // OpenRouter auto-free router: #1 for fast tasks, reliable safety-net for story tasks
+    if (m === 'openrouter/free') {
+      score -= preferFast ? 36 : 12;
     }
 
-    if (m.includes('qwen')) score -= preferFast ? 12 : 18;
-    if (m.includes('glm')) score -= preferFast ? 14 : 16;
-    if (m.includes('llama-3.3-70b') || m.includes('llama-4')) score -= preferFast ? 10 : 15;
-    else if (m.includes('llama')) score -= 9;
-    if (m.includes('deepseek-chat') || m.includes('deepseek-v3')) score -= preferFast ? 8 : 15;
-    if (m.includes('mistral-small') || m.includes('nemo')) score -= preferFast ? 12 : 8;
-
-    // Fast/small boosts for lightweight tasks (`assistant`, `word_lookup`)
+    // Task-specific capability tiering
     if (preferFast) {
-      if (/(8b|7b|9b|instant|mini|small|lite|air|haiku)/.test(m)) score -= 10;
-      if (/(405b|reasoner|r1|thinking|opus)/.test(m)) score += 16;
+      // Lightweight tasks (`assistant`, `word_lookup`): prioritize fast, low-latency, responsive models
+      if (/(flash-lite|4\.5-flash|4-flash|instant|gemma-3-12b|gemma-3-4b|gemma-2-9b|llama-3\.1-8b|llama-3\.2-3b|gpt-oss-20b|mistral-small|nemo|qwen.*(7b|8b|14b))/.test(m)) {
+        score -= 24;
+      } else if (/(flash|mini|small|lite|air|haiku|8b|9b|12b|14b|20b|24b)/.test(m)) {
+        score -= 16;
+      }
+      if (m.includes('qwen') || m.includes('gemma') || m.includes('glm') || m.includes('llama') || m.includes('gpt-oss')) {
+        score -= 8;
+      }
+      // Keep heavy/slow reasoning giants in the upgrade tier (tried if fast tier fails/empty)
+      if (/(235b|405b|120b|reasoner|deepseek-r1|qwq|thinking|opus)/.test(m)) {
+        score += 18;
+      } else if (/(70b|72b)/.test(m)) {
+        score += 6;
+      }
     } else {
-      // Story / Adapt / Sandbox prefers strong instruction-following & rich Chinese
-      if (/(70b|72b|32b|plus|large|v3|chat|versatile|pro|2\.5-flash)/.test(m)) score -= 8;
-      if (/(1b|3b|reasoner|r1)/.test(m)) score += 10;
+      // Heavy narrative/adaptation/reasoning tasks (`story`, `adapt`, `sandbox`, `forge`):
+      // Prioritize strong long-context & Chinese-fluent models (Qwen, DeepSeek, Llama-70B/4, GPT-OSS, Gemma-27B)
+      if (/(qwen3-235b|qwen.*(72b|32b|30b|235b)|qwen-2\.5-72b|qwen2\.5-72b)/.test(m)) score -= 28;
+      else if (m.includes('qwen')) score -= 18;
+
+      if (/(deepseek-chat|deepseek-v3|deepseek-r1)/.test(m)) score -= 24;
+      else if (m.includes('deepseek')) score -= 16;
+
+      if (/(llama-3\.3-70b|llama-3\.1-70b|llama-4)/.test(m)) score -= 22;
+      else if (m.includes('llama')) score -= 10;
+
+      if (/(gpt-oss-120b|gpt-oss-20b|gpt-4o|gpt-4\.1)/.test(m)) score -= 20;
+      if (/(gemma-3-27b|gemma-2-27b)/.test(m)) score -= 19;
+      else if (m.includes('gemma')) score -= 11;
+
+      if (/(glm-4\.5|glm-4-plus|glm-4-air|glm)/.test(m)) score -= 17;
+      if (/(mistral-large|mistral-small-3\.1|mistral-small-24b)/.test(m)) score -= 15;
+
+      // Strong size / instruction-following bonus
+      if (/(235b|120b|72b|70b|32b|27b|24b|plus|large|versatile|pro|v3)/.test(m)) score -= 8;
+      // Keep tiny models as downgrade fallback only
+      if (/(1b|3b|4b|7b|8b|instant)/.test(m)) score += 14;
+      // Pure thinking-only models slightly below standard chat models to avoid token budget exhaustion
+      if (/(reasoner|deepseek-r1|qwq|thinking)/.test(m)) score += 8;
     }
 
     // Penalize deprecated or experimental preview suffixes slightly
-    if (/(deprecated|legacy|preview-0\d|beta)/.test(m)) score += 6;
+    if (/(deprecated|legacy|preview-0\d|beta|free-beta)/.test(m)) score += 6;
     return score;
   }
 
@@ -718,20 +777,37 @@
     const rawArr = Array.isArray(data?.data)
       ? data.data
       : (Array.isArray(data?.models) ? data.models : (Array.isArray(data) ? data : []));
-    const ids = rawArr
-      .map((item) => {
-        if (typeof item === 'string') return item.trim();
-        return String(item?.id || item?.name || '').trim();
-      })
-      .filter((id) => id && !isNonChatCustomModel(id));
 
-    const unique = [...new Set(ids)];
-    // On OpenRouter, if free models exist, keep free & top flash/qwen/llama/glm models ahead
-    const sorted = unique.sort(
+    const freeIds = [];
+    const otherIds = [];
+
+    rawArr.forEach((item) => {
+      const id = typeof item === 'string'
+        ? item.trim()
+        : String(item?.id || item?.name || '').trim();
+      if (!id || isNonChatCustomModel(id)) return;
+      if (providerId === 'openrouter') {
+        if (isFreeOpenRouterModel(item)) freeIds.push(id);
+        else otherIds.push(id);
+      } else {
+        otherIds.push(id);
+      }
+    });
+
+    // On OpenRouter, strictly prioritize FREE models (:free / openrouter/free / $0 pricing)
+    // and exclude paid models whenever free models are present so we never trigger HTTP 402.
+    let pool;
+    if (providerId === 'openrouter' && freeIds.length > 0) {
+      pool = [...new Set(freeIds)];
+    } else {
+      pool = [...new Set([...freeIds, ...otherIds])];
+    }
+
+    const sorted = pool.sort(
       (a, b) => rankCustomModel(a, taskType, providerId) - rankCustomModel(b, taskType, providerId)
     );
-    // Keep top 16 ranked models per key to avoid bloated localStorage while covering full fallback ladder
-    return sorted.slice(0, 16);
+    // Keep up to 24 ranked models per key (covers full 20-model OpenRouter free catalog + fallbacks)
+    return sorted.slice(0, 24);
   }
 
   async function fetchModelsFromEndpoint(baseUrl, apiKey, providerId, signal, timeoutMs = 8000) {
@@ -881,8 +957,23 @@
       ? (profile.preferFastCustom ? [...(preset.fastModels || []), ...preset.fallbackModels] : [...preset.fallbackModels])
       : [];
 
-    const pool = [...new Set([...discovered, ...presetList])].filter((m) => m && !isNonChatCustomModel(m));
-    pool.sort((a, b) => rankCustomModel(a, taskType, providerId) - rankCustomModel(b, taskType, providerId));
+    let discoveredClean = [...new Set(discovered)].filter((m) => m && !isNonChatCustomModel(m));
+    let presetClean = [...new Set(presetList)].filter((m) => m && !isNonChatCustomModel(m) && !discoveredClean.includes(m));
+
+    // On OpenRouter, auto-filter out stale paid models (e.g. google/gemini-2.5-flash-lite without :free)
+    // whenever free models are available, unless the user explicitly pinned that model in Advanced Options.
+    if (providerId === 'openrouter') {
+      const freeDisc = discoveredClean.filter((m) => isFreeOpenRouterModel(m));
+      if (freeDisc.length > 0) {
+        discoveredClean = freeDisc;
+      }
+      presetClean = presetClean.filter((m) => isFreeOpenRouterModel(m));
+    }
+
+    // Prioritize live /models discovered on this key ahead of unverified static preset fallbacks
+    discoveredClean.sort((a, b) => rankCustomModel(a, taskType, providerId) - rankCustomModel(b, taskType, providerId));
+    presetClean.sort((a, b) => rankCustomModel(a, taskType, providerId) - rankCustomModel(b, taskType, providerId));
+    const pool = [...discoveredClean, ...presetClean];
 
     if (pinned) {
       const withoutPinned = pool.filter((m) => m !== pinned);
@@ -967,7 +1058,7 @@
   function promoteCustomHigherTier(queue, triedModels, customKeyObj, failedModel) {
     const apiKey = String(customKeyObj?.key || '').trim();
     // Pick strongest story-grade models on this key that aren't cooling/dead/tried
-    const strongOrder = getCustomKeyAllModels(customKeyObj, 'story').slice(0, 3);
+    const strongOrder = getCustomKeyAllModels(customKeyObj, 'story').slice(0, 4);
     for (let i = strongOrder.length - 1; i >= 0; i--) {
       const up = strongOrder[i];
       if (!up || up === failedModel || triedModels.has(up)) continue;
@@ -976,7 +1067,7 @@
       const existingIdx = queue.indexOf(up);
       if (existingIdx >= 0) queue.splice(existingIdx, 1);
       queue.unshift(up);
-      emitLog('info', `Custom (${customKeyObj.label || 'Key'})`, `Tự động nâng cấp lên ${up} sau khi ${failedModel} gặp lỗi/rỗng.`);
+      emitLog('info', `Custom (${customKeyObj.label || customKeyObj.providerLabel || 'Key'})`, `Tự động nâng cấp lên ${up} sau khi ${failedModel} gặp lỗi/rỗng.`);
     }
   }
 
@@ -1203,6 +1294,19 @@
       };
     }
 
+    if (
+      status === 402 ||
+      lower.includes('insufficient credits') ||
+      lower.includes('payment required') ||
+      lower.includes('requires more credits')
+    ) {
+      return {
+        code: 'PAYMENT_402',
+        status: 402,
+        message: `[${providerLabel}] Model yêu cầu trả phí / hết credit (HTTP 402).`
+      };
+    }
+
     if (status === 403) {
       return {
         code: 'AUTH_403',
@@ -1298,13 +1402,28 @@
     }
   }
 
+  function stripReasoningTags(text) {
+    let s = String(text || '');
+    if (!s) return '';
+    // Remove closed <think>...</think> or <reasoning>...</reasoning> blocks from reasoning models (Qwen3, DeepSeek-R1, GPT-OSS)
+    s = s.replace(/<(?:think|reasoning)>[\s\S]*?<\/(?:think|reasoning)>/gi, '').trim();
+    // Handle unclosed leading <think>... before a JSON block
+    if (/^<(?:think|reasoning)>/i.test(s)) {
+      const jsonStart = s.search(/```(?:json)?\s*\{|\{\s*"/);
+      if (jsonStart > 0) {
+        s = s.slice(jsonStart).trim();
+      }
+    }
+    return s;
+  }
+
   function extractCleanJSON(text) {
     if (!text || typeof text !== 'string') {
       const err = new Error('JSON_ERROR: Phản hồi AI rỗng.');
       err.code = 'JSON_ERROR';
       throw err;
     }
-    let cleaned = text.trim();
+    let cleaned = stripReasoningTags(text).trim();
     const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
     if (fence && fence[1]) cleaned = fence[1].trim();
 
@@ -1470,6 +1589,13 @@
     const activeBase = dedupedBase.filter(isEligible);
     if (activeBase.length > 0 || skipDiscovery) {
       return activeBase;
+    }
+
+    // If all configured Gemini base models on this key are currently in 429/5xx cooldown (not 404 dead),
+    // do NOT spam /models discovery with extra preview models — return [] immediately so router fails over fast!
+    const allCoolingOnBase = dedupedBase.length > 0 && dedupedBase.some((m) => isKeyModelCoolingDown(apiKey, m));
+    if (allCoolingOnBase) {
+      return [];
     }
 
     const discovered = useServer
@@ -1792,6 +1918,24 @@
     }
   }
 
+  function extractOpenAIMessageText(choice) {
+    const content = choice?.message?.content;
+    if (typeof content === 'string') {
+      return content;
+    }
+    if (Array.isArray(content)) {
+      return content
+        .map((part) => {
+          if (typeof part === 'string') return part;
+          if (part && typeof part.text === 'string') return part.text;
+          if (part && part.text && typeof part.text.value === 'string') return part.text.value;
+          return '';
+        })
+        .join('');
+    }
+    return '';
+  }
+
   async function callOpenAICompatible(providerId, providerLabel, endpoint, apiKey, model, systemPrompt, userPrompt, opts = {}) {
     const {
       expectJson = false,
@@ -1822,12 +1966,14 @@
 
     let effectiveSystem = systemPrompt || '';
     if (expectJson && !isTest && !/json/i.test(effectiveSystem + ' ' + userPrompt)) {
-      effectiveSystem = (effectiveSystem ? effectiveSystem + '\n' : '') + 'Return ONLY valid JSON.';
+      effectiveSystem = (effectiveSystem ? effectiveSystem + '\n' : '') + 'Return ONLY valid JSON without markdown explanation.';
     }
 
     let allowResponseFormat = !!(expectJson && !isTest);
+    let mergeSystemIntoUser = false;
+    let tokenBudget = isTest ? 32 : maxTokens;
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       if (signal && signal.aborted) {
         const err = new Error('USER_CANCELLED');
         err.code = 'USER_CANCELLED';
@@ -1842,13 +1988,17 @@
         );
       }
 
+      const messages = mergeSystemIntoUser && effectiveSystem
+        ? [{ role: 'user', content: `${effectiveSystem}\n\n${userPrompt}` }]
+        : [
+            ...(effectiveSystem ? [{ role: 'system', content: effectiveSystem }] : []),
+            { role: 'user', content: userPrompt }
+          ];
+
       const body = {
         model: cleanModel,
-        messages: [
-          ...(effectiveSystem ? [{ role: 'system', content: effectiveSystem }] : []),
-          { role: 'user', content: userPrompt }
-        ],
-        max_tokens: isTest ? 32 : maxTokens,
+        messages,
+        max_tokens: tokenBudget,
         temperature: expectJson ? 0.65 : 0.8
       };
       if (allowResponseFormat) {
@@ -1881,10 +2031,25 @@
           const parsed = JSON.parse(errText);
           msgRaw = parsed?.error?.message || parsed?.message || errText;
         } catch (_) {}
+        const rawLower = String(msgRaw || '').toLowerCase();
 
-        if (res.status === 400 && allowResponseFormat && attempt === 0) {
+        // Compatibility retry 1: model does not support response_format: json_object
+        if ((res.status === 400 || res.status === 422) && allowResponseFormat && attempt < 2) {
           allowResponseFormat = false;
           emitLog('warn', providerLabel, `Model ${cleanModel} không hỗ trợ response_format -> thử lại JSON thuần.`);
+          continue;
+        }
+
+        // Compatibility retry 2: model (e.g. Gemma 3 :free on OpenRouter) rejects developer/system role
+        if (
+          res.status === 400 &&
+          effectiveSystem &&
+          !mergeSystemIntoUser &&
+          attempt < 2 &&
+          /(developer instruction|system\s*role|system\s*message|not enabled|unsupported\s*role)/i.test(rawLower)
+        ) {
+          mergeSystemIntoUser = true;
+          emitLog('warn', providerLabel, `Model ${cleanModel} không nhận role system -> gộp prompt vào user message và thử lại.`);
           continue;
         }
 
@@ -1897,7 +2062,8 @@
 
       const data = await res.json();
       const choice = data?.choices?.[0];
-      const text = String(choice?.message?.content || '').trim();
+      const rawText = extractOpenAIMessageText(choice);
+      const text = stripReasoningTags(rawText).trim();
       const finish = choice?.finish_reason || 'stop';
 
       if (!text) {
@@ -1905,7 +2071,23 @@
       }
 
       if (expectJson && !isTest) {
-        extractCleanJSON(text);
+        try {
+          extractCleanJSON(text);
+        } catch (je) {
+          if (attempt < 1) {
+            if (finish === 'length') {
+              tokenBudget = Math.min(12288, Math.round(tokenBudget * 1.6));
+              emitLog('warn', `${providerLabel}/${cleanModel}`, `JSON bị cắt ngắn (finish_reason=length) -> tăng max_tokens lên ${tokenBudget} và thử lại.`);
+            } else if (allowResponseFormat) {
+              allowResponseFormat = false;
+              emitLog('warn', `${providerLabel}/${cleanModel}`, `JSON chưa chuẩn khi bật response_format -> thử lại JSON thuần.`);
+            } else {
+              throw je;
+            }
+            continue;
+          }
+          throw je;
+        }
       }
 
       const profile = getTaskProfile(taskType);
@@ -1918,7 +2100,7 @@
 
   /**
    * Call a single Custom OpenAI-Compatible Key with full multi-model task routing,
-   * per-(Key + Model) HTTP 429 cooldown isolation, automatic downgrade & upgrade.
+   * per-(Key + Model) HTTP 429/402/503 cooldown isolation, automatic downgrade & upgrade.
    */
   async function callCustomSingleKey(customKeyObj, systemPrompt, userPrompt, opts = {}) {
     const {
@@ -1965,6 +2147,7 @@
     const activeProviderId = customKeyObj.providerId || providerId;
     const activeBrand = customKeyObj.providerLabel || providerBrand;
     const activeTag = customKeyObj.label ? `${activeBrand} (${customKeyObj.label})` : activeBrand;
+    const profile = getTaskProfile(taskType);
 
     const candidates = await getCustomCandidateModels(customKeyObj, signal, taskType, !isTest);
     if (!candidates.length) {
@@ -1985,7 +2168,13 @@
     const queue = [...candidates];
     const triedModels = new Set();
     let lastError = null;
-    const maxModelsPerKey = isTest ? 4 : 6;
+    const maxModelsPerKey = isTest ? 5 : 10;
+
+    emitLog(
+      'info',
+      activeTag,
+      `Định tuyến [${profile.label}] · ưu tiên ${queue[0]} (sẵn sàng ${queue.length} model).`
+    );
 
     while (queue.length > 0 && triedModels.size < maxModelsPerKey) {
       const model = queue.shift();
@@ -2030,20 +2219,39 @@
         if (e && e.code === 'USER_CANCELLED') throw e;
         lastError = e;
 
+        const remaining = queue.filter(
+          (m) => !triedModels.has(m) && !runtime.keyModelDead.has(makeKeyModelPair(apiKey, m)) && !isKeyModelCoolingDown(apiKey, m)
+        );
+
         if (e.status === 429 || e.code === 'QUOTA_429') {
           const cooldownMs = parseRetryAfterMs(e.response, e.rawMessage || e.message, 60000);
           markKeyModelCooldown(apiKey, model, cooldownMs, 'HTTP 429');
           const sec = Math.ceil(cooldownMs / 1000);
-          const remaining = queue.filter((m) => !triedModels.has(m) && !isKeyModelCoolingDown(apiKey, m));
           emitLog(
             'warn',
             `${activeTag}/${model}`,
             remaining.length > 0
-              ? `HTTP 429 -> cooldown riêng [${model}] ${sec}s, chuyển ngay sang ${remaining[0]} trên cùng Key.`
+              ? `HTTP 429 -> cooldown riêng [${model}] ${sec}s, hạ/chuyển ngay sang ${remaining[0]} trên cùng Key.`
               : `HTTP 429 -> cooldown riêng [${model}] ${sec}s, đã hết model dự phòng trên Key này.`
           );
           updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
             lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã chuyển ${remaining[0]})` : ''}`
+          });
+          continue;
+        }
+
+        if (e.status === 402 || e.code === 'PAYMENT_402') {
+          runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
+          markKeyModelCooldown(apiKey, model, 30 * 60 * 1000, 'HTTP 402');
+          emitLog(
+            'warn',
+            `${activeTag}/${model}`,
+            remaining.length > 0
+              ? `HTTP 402 (model trả phí/thiếu credit) -> khóa riêng [${model}], chuyển ngay sang ${remaining[0]} trên cùng Key.`
+              : `HTTP 402 (model trả phí/thiếu credit) -> khóa riêng [${model}], chuyển Key dự phòng kế tiếp.`
+          );
+          updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+            lastError: remaining.length ? `${model} báo 402 (đã chuyển ${remaining[0]})` : `${model} yêu cầu trả phí (HTTP 402)`
           });
           continue;
         }
@@ -2058,23 +2266,41 @@
 
         if (e.status === 404 || e.status === 403 || e.code === 'MODEL_404' || e.code === 'AUTH_403') {
           runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
-          emitLog('warn', `${activeTag}/${model}`, `HTTP ${e.status || 404} -> bỏ qua model này trên Key, thử model kế tiếp.`);
+          emitLog(
+            'warn',
+            `${activeTag}/${model}`,
+            remaining.length > 0
+              ? `HTTP ${e.status || 404} -> bỏ qua [${model}] trên Key, chuyển sang ${remaining[0]}.`
+              : `HTTP ${e.status || 404} -> bỏ qua [${model}] trên Key.`
+          );
           continue;
         }
 
-        if (e.status >= 500 || e.code === 'OVERLOAD_5XX') {
-          markKeyModelCooldown(apiKey, model, 45000, `HTTP ${e.status || 503}`);
-          emitLog('warn', `${activeTag}/${model}`, `Quá tải (HTTP ${e.status || 503}) -> tạm né 45s, chuyển model kế tiếp.`);
-          continue;
-        }
-
-        if (e.code === 'EMPTY_RESPONSE' || e.code === 'JSON_ERROR') {
+        if (e.code === 'EMPTY_RESPONSE' || e.code === 'JSON_ERROR' || e.code === 'MAX_TOKENS') {
           emitLog('warn', `${activeTag}/${model}`, `${e.message} -> tự nâng/chuyển model dự phòng.`);
           promoteCustomHigherTier(queue, triedModels, customKeyObj, model);
           continue;
         }
 
-        emitLog('warn', `${activeTag}/${model}`, `${e.message} -> thử model khác trên cùng Key.`);
+        if (e.status >= 500 || e.code === 'OVERLOAD_5XX') {
+          markKeyModelCooldown(apiKey, model, 45000, `HTTP ${e.status || 503}`);
+          emitLog(
+            'warn',
+            `${activeTag}/${model}`,
+            remaining.length > 0
+              ? `Quá tải (HTTP ${e.status || 503}) -> cooldown riêng [${model}] 45s, chuyển ngay sang ${remaining[0]}.`
+              : `Quá tải (HTTP ${e.status || 503}) -> cooldown riêng [${model}] 45s.`
+          );
+          continue;
+        }
+
+        emitLog(
+          'warn',
+          `${activeTag}/${model}`,
+          remaining.length > 0
+            ? `${e.message} -> chuyển ngay sang ${remaining[0]} trên cùng Key.`
+            : `${e.message} -> thử model/key khác.`
+        );
       }
     }
 
@@ -2262,60 +2488,88 @@
       const scored = enabledKeys.map((kObj, idx) => {
         const sum = getKeyCooldownSummary(kObj.key, taskType);
         const topAvailable = sum.available.length > 0 && sum.available[0] === profile.models[0];
-        return { kObj, idx, availableCount: sum.available.length, topAvailable };
+        return { kObj, idx, sum, availableCount: sum.available.length, topAvailable };
       });
 
       const usable = scored.filter((s) => s.availableCount > 0);
-      const basePool = usable.length > 0 ? usable : scored;
 
-      const ordered = [];
-      if (legacyApiState && legacyApiState.rotationMode === 'round_robin') {
-        const sortedByHealth = [...basePool].sort((a, b) => {
-          if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
-          return b.availableCount - a.availableCount;
+      // Fast-skip when EVERY enabled Gemini key already has all task models cooling down (HTTP 429)
+      if (usable.length === 0) {
+        const minRemainSec = scored.reduce((min, s) => {
+          const kMin = s.sum.cooling.length ? Math.min(...s.sum.cooling.map((c) => c.remainSec)) : 60;
+          return Math.min(min, kMin);
+        }, 60);
+        scored.forEach((s) => {
+          updateKeyUiStatus(s.kObj, s.kObj.key, taskType, opts.onKeyMutate, {
+            status: 'cooldown',
+            lastError: `Tất cả model đang nghỉ (~${minRemainSec}s)`
+          });
         });
-        const start = (legacyApiState.rrIndex || 0) % sortedByHealth.length;
-        legacyApiState.rrIndex = (start + 1) % sortedByHealth.length;
-        for (let i = 0; i < sortedByHealth.length; i++) {
-          ordered.push(sortedByHealth[(start + i) % sortedByHealth.length].kObj);
-        }
+        const coolMsg = `Toàn bộ ${enabledKeys.length} Key Gemini đều đang nghỉ hạn mức HTTP 429 (~${minRemainSec}s).`;
+        emitLog('warn', 'Gemini', coolMsg);
+        errors.push(`[Gemini] ${coolMsg}`);
       } else {
-        basePool
-          .sort((a, b) => {
+        const ordered = [];
+        if (legacyApiState && legacyApiState.rotationMode === 'round_robin') {
+          const sortedByHealth = [...usable].sort((a, b) => {
             if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
-            if (a.availableCount !== b.availableCount) return b.availableCount - a.availableCount;
-            return a.idx - b.idx;
-          })
-          .forEach((s) => ordered.push(s.kObj));
-      }
-
-      const cappedKeys = ordered.slice(0, Math.max(1, maxKeysToTry));
-      for (const kObj of cappedKeys) {
-        if (opts.signal && opts.signal.aborted) {
-          const err = new Error('USER_CANCELLED');
-          err.code = 'USER_CANCELLED';
-          throw err;
+            return b.availableCount - a.availableCount;
+          });
+          const start = (legacyApiState.rrIndex || 0) % sortedByHealth.length;
+          legacyApiState.rrIndex = (start + 1) % sortedByHealth.length;
+          for (let i = 0; i < sortedByHealth.length; i++) {
+            ordered.push(sortedByHealth[(start + i) % sortedByHealth.length].kObj);
+          }
+        } else {
+          usable
+            .sort((a, b) => {
+              if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
+              if (a.availableCount !== b.availableCount) return b.availableCount - a.availableCount;
+              return a.idx - b.idx;
+            })
+            .forEach((s) => ordered.push(s.kObj));
         }
-        try {
-          return await callGeminiSingleKey(kObj, gemCfg, systemPrompt, userPrompt, opts);
-        } catch (e) {
-          if (e && e.code === 'USER_CANCELLED') throw e;
-          errors.push(e.message);
+
+        const cappedKeys = ordered.slice(0, Math.max(1, maxKeysToTry));
+        for (const kObj of cappedKeys) {
+          if (opts.signal && opts.signal.aborted) {
+            const err = new Error('USER_CANCELLED');
+            err.code = 'USER_CANCELLED';
+            throw err;
+          }
+          try {
+            return await callGeminiSingleKey(kObj, gemCfg, systemPrompt, userPrompt, opts);
+          } catch (e) {
+            if (e && e.code === 'USER_CANCELLED') throw e;
+            errors.push(e.message);
+          }
         }
       }
     }
 
     if (runtime.serverGeminiReady) {
-      try {
-        return await callGeminiSingleKey(null, gemCfg, systemPrompt, userPrompt, opts);
-      } catch (e) {
-        if (e && e.code === 'USER_CANCELLED') throw e;
-        errors.push(e.message);
+      const serverSum = getKeyCooldownSummary('', taskType);
+      if (serverSum.available.length > 0) {
+        try {
+          return await callGeminiSingleKey(null, gemCfg, systemPrompt, userPrompt, opts);
+        } catch (e) {
+          if (e && e.code === 'USER_CANCELLED') throw e;
+          errors.push(e.message);
+        }
+      } else if (serverSum.allCooling) {
+        const minSec = Math.min(...serverSum.cooling.map((c) => c.remainSec));
+        errors.push(`[Gemini Server] Đang nghỉ hạn mức HTTP 429 (~${minSec}s).`);
       }
     }
 
     if (errors.length) {
-      throw new Error(errors.join(' | '));
+      const combined = errors.join(' | ');
+      const err = new Error(combined);
+      if (/429|hạn mức|quota/i.test(combined)) {
+        err.code = 'QUOTA_429';
+        err.status = 429;
+      }
+      throw err;
     }
     throw makeTaggedError(
       'NO_API_KEY',
@@ -2336,9 +2590,12 @@
       await probeServerBackend();
     }
 
+    const taskType = opts.taskType || 'default';
+    const profile = getTaskProfile(taskType);
     const order = getExecutionOrder(config);
     const hasCustomPool = hasAnyCustomKeyConfigured(config, legacyApiState);
     const errors = [];
+    let geminiFailedOver = false;
 
     for (let i = 0; i < order.length; i++) {
       const pid = order[i];
@@ -2371,6 +2628,29 @@
         }
         const pCfg = config.providers[pid];
         const preset = PROVIDER_DEFAULTS[pid];
+
+        // Route OpenRouter / Groq single-tab keys through multi-model task-tiered ladder too
+        if (pid === 'openrouter' || pid === 'groq') {
+          const rawPinned = String(pCfg.model || '').trim();
+          const isLegacyPaidOpenRouter =
+            pid === 'openrouter' &&
+            (rawPinned === 'google/gemini-2.5-flash-lite' || rawPinned === 'google/gemini-2.5-flash');
+          const syntheticKeyObj = {
+            id: `tab_${pid}`,
+            label: preset.label,
+            key: pCfg.apiKey,
+            providerId: pid,
+            providerLabel: preset.label,
+            baseUrl: normalizeOpenAIBaseUrl(pCfg.endpoint || preset.endpoint).baseUrl,
+            customModel: isLegacyPaidOpenRouter ? '' : rawPinned,
+            discoveredModels: []
+          };
+          const res = await callCustomSingleKey(syntheticKeyObj, systemPrompt, userPrompt, opts);
+          pCfg.lastStatus = 'ok';
+          pCfg.lastMessage = `Hoạt động (${res.model})`;
+          return res;
+        }
+
         const res = await callOpenAICompatible(
           pid,
           preset.label,
@@ -2386,6 +2666,7 @@
         return res;
       } catch (e) {
         if (e && e.code === 'USER_CANCELLED') throw e;
+        if (pid === 'gemini') geminiFailedOver = true;
         if (config.providers[pid]) {
           config.providers[pid].lastStatus = 'error';
           config.providers[pid].lastMessage = e.message;
@@ -2394,8 +2675,27 @@
       }
     }
 
-    // Unified Multi-Key Custom OpenAI-Compatible Pool (runs when primary fails/cools down OR when only Custom Keys are configured)
-    if (hasCustomPool && (config.autoFallback !== false || !errors.length)) {
+    // MANDATORY FAILOVER to enabled Custom OpenAI-Compatible Keys whenever primary Gemini/providers
+    // are cooling down (HTTP 429), overloaded, failed, or unconfigured.
+    if (hasCustomPool) {
+      if (errors.length > 0) {
+        const firstCustom = Array.isArray(legacyApiState?.customKeys)
+          ? legacyApiState.customKeys.find((k) => k && k.enabled !== false && String(k.key || '').trim())
+          : null;
+        const targetName = firstCustom
+          ? `${firstCustom.providerLabel || 'Custom'} (${firstCustom.label || 'Key'})`
+          : 'Custom OpenAI-Compatible API';
+        emitLog(
+          'warn',
+          'Router',
+          geminiFailedOver
+            ? `Toàn bộ Gemini đang quá tải/HTTP 429 -> tự động chuyển tiếp ngay sang ${targetName} [${profile.label}].`
+            : `Provider chính gặp lỗi -> tự động chuyển tiếp ngay sang ${targetName} [${profile.label}].`
+        );
+        if (typeof opts.onProgress === 'function') {
+          opts.onProgress(`Gemini quá tải (429) → đang chuyển sang ${targetName}...`);
+        }
+      }
       try {
         return await executeCustomPool(config, legacyApiState, systemPrompt, userPrompt, opts);
       } catch (e) {
@@ -2462,16 +2762,41 @@
       }
     } else {
       const pCfg = config.providers[providerId];
-      res = await callOpenAICompatible(
-        providerId,
-        preset.label,
-        pCfg.endpoint || preset.endpoint,
-        pCfg.apiKey,
-        pCfg.model || preset.defaultModel,
-        '',
-        'Reply OK only.',
-        { expectJson: false, maxTokens: 32, timeoutMs, signal, isTest: true }
-      );
+      if (providerId === 'openrouter' || providerId === 'groq') {
+        const rawPinned = String(pCfg.model || '').trim();
+        const isLegacyPaidOpenRouter =
+          providerId === 'openrouter' &&
+          (rawPinned === 'google/gemini-2.5-flash-lite' || rawPinned === 'google/gemini-2.5-flash');
+        const syntheticKeyObj = {
+          id: `test_${providerId}`,
+          label: preset.label,
+          key: pCfg.apiKey,
+          providerId,
+          providerLabel: preset.label,
+          baseUrl: normalizeOpenAIBaseUrl(pCfg.endpoint || preset.endpoint).baseUrl,
+          customModel: isLegacyPaidOpenRouter ? '' : rawPinned,
+          discoveredModels: []
+        };
+        res = await callCustomSingleKey(syntheticKeyObj, '', 'Reply OK only.', {
+          expectJson: false,
+          maxTokens: 32,
+          timeoutMs,
+          signal,
+          isTest: true,
+          taskType: 'assistant'
+        });
+      } else {
+        res = await callOpenAICompatible(
+          providerId,
+          preset.label,
+          pCfg.endpoint || preset.endpoint,
+          pCfg.apiKey,
+          pCfg.model || preset.defaultModel,
+          '',
+          'Reply OK only.',
+          { expectJson: false, maxTokens: 32, timeoutMs, signal, isTest: true }
+        );
+      }
     }
 
     return {
@@ -2521,6 +2846,9 @@
     getCustomKeyCooldownSummary,
     normalizeOpenAIBaseUrl,
     detectCustomProvider,
+    isFreeOpenRouterModel,
+    rankCustomModel,
+    parseModelsListResponse,
     discoverCustomModels,
     getCustomKeyAllModels,
     getCustomCandidateModels,
@@ -2540,6 +2868,7 @@
     clearAllKeys,
     classifyError,
     fetchWithTimeout,
+    stripReasoningTags,
     extractCleanJSON,
     probeServerBackend,
     hasProviderConfigured,

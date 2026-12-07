@@ -1733,7 +1733,7 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=10"></script>
+<script src="./api-client.js?v=11"></script>
 <script src="./audio-engine.js?v=11"></script>
 <script src="./assistant-chat.js?v=1"></script>
 <script src="./level-adapter.js?v=2"></script>
@@ -1757,8 +1757,8 @@ const FALLBACK_PRESETS = {
   openrouter: {
     label: 'OpenRouter',
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-    defaultModel: 'google/gemini-2.5-flash-lite',
-    desc: 'Hỗ trợ nhiều model chuẩn OpenAI. Tự động tiếp quản khi toàn bộ Key Gemini bị 429 hoặc chưa nhập Key Gemini.'
+    defaultModel: 'openrouter/free',
+    desc: 'Hỗ trợ nhiều model :free chuẩn OpenAI. Tự động tiếp quản khi toàn bộ Key Gemini bị 429 hoặc chưa nhập Key Gemini.'
   },
   groq: {
     label: 'Groq',
@@ -7400,8 +7400,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v14';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=10', './audio-engine.js?v=11', './assistant-chat.js?v=1', './level-adapter.js?v=2', './hanzi-writer-studio.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v15';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=11', './audio-engine.js?v=11', './assistant-chat.js?v=1', './level-adapter.js?v=2', './hanzi-writer-studio.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -7538,7 +7538,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=14')
+    navigator.serviceWorker.register('./sw.js?v=15')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
