@@ -1,16 +1,20 @@
 /**
  * Nhan Sinh Han Ngu (人生汉语) — Standardized Multi-Provider API Client
  *
- * Upgraded Architecture:
+ * Architecture:
  * 1. Task-Aware Model Routing (Flexible Downgrade & Auto-Upgrade):
- *    - `assistant` (AI助手): prefers Hydrogen / Flash-Lite first -> downgrades on 429 -> auto-upgrades when higher tier recovers or lower tier fails/returns empty.
- *    - `story` / `adapt` / `sandbox` / `forge`: prefers standard Flash first for coherent plot & strict HSK/Han density -> downgrades to Flash-Lite on 429 -> auto-upgrades when recovered.
- *    - `word_lookup`: prefers Flash-Lite first + anti-storm key cap (max 2 keys) so a single word tap never triggers cascading 429 across all 5 keys.
- * 2. Per-(Key + Model) Cooldown Matrix:
+ *    - `assistant` (AI助手): prefers Hydrogen / Flash-Lite (or fast/free Custom models) -> downgrades on 429 -> auto-upgrades when recovered or lower tier returns empty/malformed.
+ *    - `story` / `adapt` / `sandbox` / `forge`: prefers standard Flash (or strong Qwen/GLM/Llama-70B/DeepSeek Custom models) -> downgrades to fast/lite tier on 429 -> auto-upgrades when recovered.
+ *    - `word_lookup`: prefers Flash-Lite / fast Custom models + anti-storm key cap (max 2 keys) so a single word tap never triggers cascading 429 across all keys.
+ * 2. Smart Multi-Key Custom OpenAI-Compatible Pool:
+ *    - Auto-detects provider & Base URL from API key prefix (`gsk_`, `sk-or-`, `csk-`, `nvapi-`, `hf_`), label keywords (`Z.ai`/`GLM`, `DeepSeek`, `Mistral`, `OpenAI`), or live `/models` probing.
+ *    - Discovers & ranks `/models` per key (prioritizing `:free`, `flash`, `llama`, `qwen`, `glm`) with curated per-provider fallback models.
+ *    - Integrates all enabled Custom Keys directly into the unified task router alongside Gemini.
+ * 3. Per-(Key + Model) Cooldown Matrix:
  *    - HTTP 429 (`RESOURCE_EXHAUSTED`) ONLY cools down the exact `(Key + Model)` pair that hit quota.
  *    - Immediately switches to the next available model on the SAME API key BEFORE rotating to another key.
  *    - Automatically prunes expired cooldowns so higher-tier models are re-promoted cleanly.
- * 3. Works seamlessly on both GitHub Pages static hosting and Express/AI Studio runtime.
+ * 4. Works seamlessly on both GitHub Pages static hosting and Express/AI Studio runtime.
  */
 (function initNshnApiClient(global) {
   'use strict';
@@ -37,6 +41,7 @@
         'gemini-2.5-flash'
       ],
       upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      preferFastCustom: true,
       maxKeysToTry: 3
     },
     story: {
@@ -48,6 +53,7 @@
         'gemini-2.5-flash-lite'
       ],
       upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
       maxKeysToTry: 5
     },
     adapt: {
@@ -59,6 +65,7 @@
         'gemini-2.5-flash-lite'
       ],
       upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
       maxKeysToTry: 3
     },
     word_lookup: {
@@ -70,7 +77,8 @@
         'gemini-2.5-flash'
       ],
       upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
-      // Anti-storm cap: never blast all 5 keys on a single word lookup
+      preferFastCustom: true,
+      // Anti-storm cap: never blast all keys on a single word lookup
       maxKeysToTry: 2
     },
     sandbox: {
@@ -82,6 +90,7 @@
         'gemini-2.5-flash-lite'
       ],
       upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
       maxKeysToTry: 4
     },
     forge: {
@@ -93,15 +102,187 @@
         'gemini-2.5-flash-lite'
       ],
       upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      preferFastCustom: false,
       maxKeysToTry: 3
     },
     default: {
       label: 'Mặc định',
       models: [...GEMINI_DEFAULT_MODELS],
       upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      preferFastCustom: false,
       maxKeysToTry: 4
     }
   };
+
+  // Curated OpenAI-compatible provider registry for automatic detection & model fallback
+  const CUSTOM_PROVIDER_PRESETS = {
+    groq: {
+      id: 'groq',
+      label: 'Groq',
+      prefixes: ['gsk_'],
+      keywords: ['groq'],
+      hostHints: ['api.groq.com'],
+      baseUrl: 'https://api.groq.com/openai/v1',
+      fallbackModels: [
+        'llama-3.3-70b-versatile',
+        'qwen/qwen3-32b',
+        'llama-3.1-8b-instant',
+        'meta-llama/llama-4-scout-17b-16e-instruct'
+      ],
+      fastModels: [
+        'llama-3.1-8b-instant',
+        'qwen/qwen3-32b',
+        'llama-3.3-70b-versatile'
+      ]
+    },
+    openrouter: {
+      id: 'openrouter',
+      label: 'OpenRouter',
+      prefixes: ['sk-or-'],
+      keywords: ['openrouter', 'open router'],
+      hostHints: ['openrouter.ai'],
+      baseUrl: 'https://openrouter.ai/api/v1',
+      fallbackModels: [
+        'qwen/qwen3-32b:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'deepseek/deepseek-chat-v3-0324:free',
+        'google/gemini-2.5-flash-lite',
+        'google/gemini-2.5-flash'
+      ],
+      fastModels: [
+        'qwen/qwen3-32b:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+        'google/gemini-2.5-flash-lite',
+        'deepseek/deepseek-chat-v3-0324:free'
+      ]
+    },
+    cerebras: {
+      id: 'cerebras',
+      label: 'Cerebras',
+      prefixes: ['csk-'],
+      keywords: ['cerebras'],
+      hostHints: ['api.cerebras.ai'],
+      baseUrl: 'https://api.cerebras.ai/v1',
+      fallbackModels: [
+        'qwen-3-32b',
+        'llama-3.3-70b',
+        'llama3.1-8b'
+      ],
+      fastModels: [
+        'llama3.1-8b',
+        'qwen-3-32b',
+        'llama-3.3-70b'
+      ]
+    },
+    nvidia: {
+      id: 'nvidia',
+      label: 'NVIDIA NIM',
+      prefixes: ['nvapi-'],
+      keywords: ['nvidia', 'nim'],
+      hostHints: ['integrate.api.nvidia.com'],
+      baseUrl: 'https://integrate.api.nvidia.com/v1',
+      fallbackModels: [
+        'qwen/qwen2.5-72b-instruct',
+        'meta/llama-3.3-70b-instruct',
+        'deepseek-ai/deepseek-v3',
+        'meta/llama-3.1-8b-instruct'
+      ],
+      fastModels: [
+        'meta/llama-3.1-8b-instruct',
+        'qwen/qwen2.5-72b-instruct',
+        'meta/llama-3.3-70b-instruct'
+      ]
+    },
+    huggingface: {
+      id: 'huggingface',
+      label: 'Hugging Face',
+      prefixes: ['hf_'],
+      keywords: ['huggingface', 'hugging face', 'hf '],
+      hostHints: ['router.huggingface.co', 'api-inference.huggingface.co'],
+      baseUrl: 'https://router.huggingface.co/v1',
+      fallbackModels: [
+        'Qwen/Qwen2.5-72B-Instruct',
+        'meta-llama/Llama-3.3-70B-Instruct',
+        'Qwen/Qwen2.5-7B-Instruct'
+      ],
+      fastModels: [
+        'Qwen/Qwen2.5-7B-Instruct',
+        'Qwen/Qwen2.5-72B-Instruct',
+        'meta-llama/Llama-3.3-70B-Instruct'
+      ]
+    },
+    zai: {
+      id: 'zai',
+      label: 'Z.ai (GLM)',
+      prefixes: [],
+      keywords: ['z.ai', 'zai', 'glm', 'zhipu', 'bigmodel'],
+      hostHints: ['api.z.ai', 'open.bigmodel.cn'],
+      baseUrl: 'https://api.z.ai/api/paas/v4',
+      fallbackModels: [
+        'glm-4.5-flash',
+        'glm-4-flash',
+        'glm-4.5-air',
+        'glm-4-plus'
+      ],
+      fastModels: [
+        'glm-4.5-flash',
+        'glm-4-flash',
+        'glm-4.5-air'
+      ]
+    },
+    deepseek: {
+      id: 'deepseek',
+      label: 'DeepSeek',
+      prefixes: [],
+      keywords: ['deepseek', 'deep seek'],
+      hostHints: ['api.deepseek.com'],
+      baseUrl: 'https://api.deepseek.com/v1',
+      fallbackModels: [
+        'deepseek-chat',
+        'deepseek-reasoner'
+      ],
+      fastModels: [
+        'deepseek-chat'
+      ]
+    },
+    mistral: {
+      id: 'mistral',
+      label: 'Mistral',
+      prefixes: [],
+      keywords: ['mistral'],
+      hostHints: ['api.mistral.ai'],
+      baseUrl: 'https://api.mistral.ai/v1',
+      fallbackModels: [
+        'mistral-small-latest',
+        'open-mistral-nemo',
+        'mistral-large-latest'
+      ],
+      fastModels: [
+        'mistral-small-latest',
+        'open-mistral-nemo'
+      ]
+    },
+    openai: {
+      id: 'openai',
+      label: 'OpenAI',
+      prefixes: [],
+      keywords: ['openai', 'chatgpt', 'gpt'],
+      hostHints: ['api.openai.com'],
+      baseUrl: 'https://api.openai.com/v1',
+      fallbackModels: [
+        'gpt-4o-mini',
+        'gpt-4.1-mini',
+        'gpt-4o'
+      ],
+      fastModels: [
+        'gpt-4o-mini',
+        'gpt-4.1-mini'
+      ]
+    }
+  };
+
+  // Probe order for keys that have no distinctive prefix or matching label keyword
+  const AUTO_PROBE_PROVIDER_IDS = ['zai', 'deepseek', 'mistral', 'openai'];
 
   const PROVIDER_DEFAULTS = {
     gemini: {
@@ -154,8 +335,8 @@
     serverGeminiReady: false,
     serverDefaultModel: 'gemini-4-hydrogen',
     discoveredModels: Object.create(null), // fingerprint -> { models: string[], ts: number }
-    deadModels: new Set(),                 // global 404 non-existent models
-    keyModelDead: new Set(),               // `${keyFp}::${model}` dead/403 for a specific key
+    deadModels: new Set(),                 // global 404 non-existent Gemini models
+    keyModelDead: new Set(),               // `${keyFp}::${model}` dead/403/404 for a specific key
     keyModelCooldowns: Object.create(null),// `${keyFp}::${model}` -> { until: number, reason: string }
     modelCooldowns: Object.create(null),   // legacy alias kept for compatibility
     logger: null
@@ -295,7 +476,6 @@
         return Math.max(10000, Math.min(180000, Math.round(secs * 1000)));
       }
     }
-    // Daily RPD exhaustion hint -> slightly longer cooldown (3 min) for that specific Key+Model pair
     if (/per\s*day|daily|rpd/i.test(msg)) {
       return 180000;
     }
@@ -341,6 +521,462 @@
       return parsed.href.replace(/\/+$/, '');
     } catch (_) {
       return fallbackUrl;
+    }
+  }
+
+  /**
+   * Normalize any OpenAI-compatible Base URL or full chat/completions URL into:
+   * - baseUrl: e.g. https://api.groq.com/openai/v1
+   * - chatCompletionsUrl: e.g. https://api.groq.com/openai/v1/chat/completions
+   * - modelsUrl: e.g. https://api.groq.com/openai/v1/models
+   */
+  function normalizeOpenAIBaseUrl(rawUrl) {
+    const validated = validateEndpointUrl(rawUrl, '');
+    if (!validated) {
+      return { baseUrl: '', chatCompletionsUrl: '', modelsUrl: '' };
+    }
+    let base = validated
+      .replace(/\/chat\/completions$/i, '')
+      .replace(/\/models$/i, '')
+      .replace(/\/+$/, '');
+    return {
+      baseUrl: base,
+      chatCompletionsUrl: `${base}/chat/completions`,
+      modelsUrl: `${base}/models`
+    };
+  }
+
+  /**
+   * Auto-detect OpenAI-compatible provider from:
+   * 1. Explicit Base URL (if supplied in Advanced Options)
+   * 2. API Key prefix (`gsk_`, `sk-or-`, `csk-`, `nvapi-`, `hf_`)
+   * 3. Keywords in label (`Z.ai`/`GLM`, `DeepSeek`, `Mistral`, `Groq`, `OpenRouter`, `Cerebras`, `NVIDIA`, `Hugging Face`, `OpenAI`)
+   * 4. Otherwise mark `needsProbe: true` so Test / Add can auto-probe common providers.
+   */
+  function detectCustomProvider(apiKey = '', label = '', explicitBaseUrl = '') {
+    const cleanKey = String(apiKey || '').trim();
+    const cleanLabel = String(label || '').trim();
+    const lowerLabel = cleanLabel.toLowerCase();
+    const normalizedExplicit = normalizeOpenAIBaseUrl(explicitBaseUrl);
+
+    // 1. Explicit Base URL wins for endpoint, while still identifying known brand if possible
+    if (normalizedExplicit.baseUrl) {
+      const hostLower = normalizedExplicit.baseUrl.toLowerCase();
+      for (const preset of Object.values(CUSTOM_PROVIDER_PRESETS)) {
+        if ((preset.hostHints || []).some((h) => hostLower.includes(h))) {
+          return {
+            providerId: preset.id,
+            providerLabel: preset.label,
+            baseUrl: normalizedExplicit.baseUrl,
+            chatCompletionsUrl: normalizedExplicit.chatCompletionsUrl,
+            modelsUrl: normalizedExplicit.modelsUrl,
+            fallbackModels: [...preset.fallbackModels],
+            fastModels: [...preset.fastModels],
+            source: 'url',
+            needsProbe: false
+          };
+        }
+      }
+      let hostLabel = 'Custom Server';
+      try {
+        hostLabel = new URL(normalizedExplicit.baseUrl).hostname;
+      } catch (_) {}
+      return {
+        providerId: 'custom',
+        providerLabel: hostLabel,
+        baseUrl: normalizedExplicit.baseUrl,
+        chatCompletionsUrl: normalizedExplicit.chatCompletionsUrl,
+        modelsUrl: normalizedExplicit.modelsUrl,
+        fallbackModels: [],
+        fastModels: [],
+        source: 'url',
+        needsProbe: false
+      };
+    }
+
+    // 2. Prefix match on API key
+    if (cleanKey) {
+      for (const preset of Object.values(CUSTOM_PROVIDER_PRESETS)) {
+        if ((preset.prefixes || []).some((pf) => cleanKey.startsWith(pf))) {
+          const urls = normalizeOpenAIBaseUrl(preset.baseUrl);
+          return {
+            providerId: preset.id,
+            providerLabel: preset.label,
+            baseUrl: urls.baseUrl,
+            chatCompletionsUrl: urls.chatCompletionsUrl,
+            modelsUrl: urls.modelsUrl,
+            fallbackModels: [...preset.fallbackModels],
+            fastModels: [...preset.fastModels],
+            source: 'prefix',
+            needsProbe: false
+          };
+        }
+      }
+    }
+
+    // 3. Keyword match on user label
+    if (lowerLabel) {
+      for (const preset of Object.values(CUSTOM_PROVIDER_PRESETS)) {
+        if ((preset.keywords || []).some((kw) => lowerLabel.includes(kw))) {
+          const urls = normalizeOpenAIBaseUrl(preset.baseUrl);
+          return {
+            providerId: preset.id,
+            providerLabel: preset.label,
+            baseUrl: urls.baseUrl,
+            chatCompletionsUrl: urls.chatCompletionsUrl,
+            modelsUrl: urls.modelsUrl,
+            fallbackModels: [...preset.fallbackModels],
+            fastModels: [...preset.fastModels],
+            source: 'label',
+            needsProbe: false
+          };
+        }
+      }
+    }
+
+    // 4. Unknown provider without prefix or keyword -> auto-probe when testing
+    return {
+      providerId: 'unknown',
+      providerLabel: 'Tự dò khi Thử',
+      baseUrl: '',
+      chatCompletionsUrl: '',
+      modelsUrl: '',
+      fallbackModels: [],
+      fastModels: [],
+      source: 'probe',
+      needsProbe: true
+    };
+  }
+
+  function isNonChatCustomModel(modelId) {
+    const m = String(modelId || '').toLowerCase();
+    if (!m) return true;
+    return /(whisper|tts|audio|speech|embed|embedding|rerank|moderation|guard|shield|flux|stable-diffusion|dall-e|imagen|sora|veo|video|ocr|vision-preview-only|transcribe|realtime|bge-|e5-|nomic-embed|text-embedding|jina-embeddings|distil-whisper|playai-tts|kokoro|orpheus)/.test(m);
+  }
+
+  function rankCustomModel(modelId, taskType = 'default', providerId = '') {
+    const m = String(modelId || '').toLowerCase();
+    const profile = getTaskProfile(taskType);
+    const preferFast = !!profile.preferFastCustom;
+    const preset = CUSTOM_PROVIDER_PRESETS[providerId];
+    let score = 50;
+
+    // Curated preset boost
+    if (preset) {
+      const list = preferFast ? (preset.fastModels || preset.fallbackModels) : preset.fallbackModels;
+      const idx = (list || []).findIndex((x) => x.toLowerCase() === m);
+      if (idx >= 0) score -= (30 - Math.min(20, idx * 4));
+    }
+
+    // Strongly favor :free models on OpenRouter / aggregators
+    if (m.includes(':free')) score -= 24;
+
+    // Favor proven fast & Chinese-capable model families
+    if (m.includes('flash-lite') || m.includes('4.5-flash') || m.includes('4-flash')) {
+      score -= preferFast ? 22 : 12;
+    } else if (m.includes('flash')) {
+      score -= preferFast ? 18 : 14;
+    }
+
+    if (m.includes('qwen')) score -= preferFast ? 12 : 18;
+    if (m.includes('glm')) score -= preferFast ? 14 : 16;
+    if (m.includes('llama-3.3-70b') || m.includes('llama-4')) score -= preferFast ? 10 : 15;
+    else if (m.includes('llama')) score -= 9;
+    if (m.includes('deepseek-chat') || m.includes('deepseek-v3')) score -= preferFast ? 8 : 15;
+    if (m.includes('mistral-small') || m.includes('nemo')) score -= preferFast ? 12 : 8;
+
+    // Fast/small boosts for lightweight tasks (`assistant`, `word_lookup`)
+    if (preferFast) {
+      if (/(8b|7b|9b|instant|mini|small|lite|air|haiku)/.test(m)) score -= 10;
+      if (/(405b|reasoner|r1|thinking|opus)/.test(m)) score += 16;
+    } else {
+      // Story / Adapt / Sandbox prefers strong instruction-following & rich Chinese
+      if (/(70b|72b|32b|plus|large|v3|chat|versatile|pro|2\.5-flash)/.test(m)) score -= 8;
+      if (/(1b|3b|reasoner|r1)/.test(m)) score += 10;
+    }
+
+    // Penalize deprecated or experimental preview suffixes slightly
+    if (/(deprecated|legacy|preview-0\d|beta)/.test(m)) score += 6;
+    return score;
+  }
+
+  function buildOpenAIHeaders(apiKey, providerId, endpointUrl) {
+    const headers = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${String(apiKey || '').trim()}`
+    };
+    const urlLower = String(endpointUrl || '').toLowerCase();
+    if (providerId === 'openrouter' || urlLower.includes('openrouter.ai')) {
+      const originPath = (global.location?.origin || 'https://github.io') + (global.location?.pathname || '/');
+      headers['HTTP-Referer'] = originPath;
+      headers['X-Title'] = 'Nhan Sinh Han Ngu';
+    }
+    return headers;
+  }
+
+  function parseModelsListResponse(data, providerId, taskType = 'default') {
+    const rawArr = Array.isArray(data?.data)
+      ? data.data
+      : (Array.isArray(data?.models) ? data.models : (Array.isArray(data) ? data : []));
+    const ids = rawArr
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        return String(item?.id || item?.name || '').trim();
+      })
+      .filter((id) => id && !isNonChatCustomModel(id));
+
+    const unique = [...new Set(ids)];
+    // On OpenRouter, if free models exist, keep free & top flash/qwen/llama/glm models ahead
+    const sorted = unique.sort(
+      (a, b) => rankCustomModel(a, taskType, providerId) - rankCustomModel(b, taskType, providerId)
+    );
+    // Keep top 16 ranked models per key to avoid bloated localStorage while covering full fallback ladder
+    return sorted.slice(0, 16);
+  }
+
+  async function fetchModelsFromEndpoint(baseUrl, apiKey, providerId, signal, timeoutMs = 8000) {
+    const urls = normalizeOpenAIBaseUrl(baseUrl);
+    if (!urls.modelsUrl || !apiKey) return { ok: false, status: 0, models: [] };
+    try {
+      const res = await fetchWithTimeout(
+        urls.modelsUrl,
+        {
+          method: 'GET',
+          headers: buildOpenAIHeaders(apiKey, providerId, urls.modelsUrl)
+        },
+        timeoutMs,
+        signal
+      );
+      if (!res.ok) {
+        return { ok: false, status: res.status, models: [] };
+      }
+      const data = await res.json().catch(() => null);
+      const models = parseModelsListResponse(data, providerId, 'default');
+      return { ok: true, status: res.status, models };
+    } catch (e) {
+      if (e && e.code === 'USER_CANCELLED') throw e;
+      return { ok: false, status: 0, models: [], error: e };
+    }
+  }
+
+  /**
+   * Discover available models for a Custom Key (and auto-probe provider if Base URL is unknown).
+   * Mutates/updates key metadata fields (`providerId`, `providerLabel`, `baseUrl`, `discoveredModels`, `modelsUpdatedAt`) cleanly.
+   */
+  async function discoverCustomModels(customKeyObj, signal = null, opts = {}) {
+    if (!customKeyObj || !String(customKeyObj.key || '').trim()) {
+      return { ok: false, models: [], providerId: 'unknown', providerLabel: 'Chưa nhận diện', baseUrl: '' };
+    }
+    const apiKey = String(customKeyObj.key).trim();
+    const force = !!opts.force;
+    const detected = detectCustomProvider(apiKey, customKeyObj.label, customKeyObj.customBaseUrl || customKeyObj.baseUrl || '');
+
+    let resolvedProviderId = customKeyObj.providerId && customKeyObj.providerId !== 'unknown'
+      ? customKeyObj.providerId
+      : detected.providerId;
+    let resolvedLabel = customKeyObj.providerLabel && customKeyObj.providerId !== 'unknown'
+      ? customKeyObj.providerLabel
+      : detected.providerLabel;
+    let resolvedBaseUrl = normalizeOpenAIBaseUrl(customKeyObj.customBaseUrl || customKeyObj.baseUrl || detected.baseUrl).baseUrl;
+
+    // Auto-probe when key has no prefix/keyword/explicit URL
+    if (!resolvedBaseUrl) {
+      emitLog('info', `Custom (${customKeyObj.label || 'Key'})`, 'Không có tiền tố riêng -> tự động dò nhà cung cấp qua /models...');
+      for (const probePid of AUTO_PROBE_PROVIDER_IDS) {
+        const preset = CUSTOM_PROVIDER_PRESETS[probePid];
+        if (!preset) continue;
+        const probeRes = await fetchModelsFromEndpoint(preset.baseUrl, apiKey, probePid, signal, 6500);
+        if (probeRes.ok) {
+          resolvedProviderId = preset.id;
+          resolvedLabel = preset.label;
+          resolvedBaseUrl = preset.baseUrl;
+          customKeyObj.providerId = resolvedProviderId;
+          customKeyObj.providerLabel = resolvedLabel;
+          customKeyObj.baseUrl = resolvedBaseUrl;
+          const mergedProbe = [...new Set([...probeRes.models, ...preset.fallbackModels])];
+          customKeyObj.discoveredModels = mergedProbe;
+          customKeyObj.modelsUpdatedAt = Date.now();
+          runtime.discoveredModels['cu_' + keyFingerprint(apiKey) + '_' + resolvedBaseUrl] = {
+            models: mergedProbe,
+            ts: Date.now()
+          };
+          emitLog('ok', `Custom (${customKeyObj.label || resolvedLabel})`, `Tự dò thành công ${resolvedLabel} (${mergedProbe.length} model).`);
+          return {
+            ok: true,
+            models: mergedProbe,
+            providerId: resolvedProviderId,
+            providerLabel: resolvedLabel,
+            baseUrl: resolvedBaseUrl
+          };
+        }
+      }
+      return {
+        ok: false,
+        models: [],
+        providerId: 'unknown',
+        providerLabel: 'Không rõ nhà cung cấp',
+        baseUrl: ''
+      };
+    }
+
+    // Keep metadata synced
+    customKeyObj.providerId = resolvedProviderId;
+    customKeyObj.providerLabel = resolvedLabel;
+    customKeyObj.baseUrl = resolvedBaseUrl;
+
+    const fp = 'cu_' + keyFingerprint(apiKey) + '_' + resolvedBaseUrl;
+    const cached = runtime.discoveredModels[fp];
+    if (!force && cached && Date.now() - cached.ts < 15 * 60 * 1000 && cached.models.length) {
+      return {
+        ok: true,
+        models: cached.models,
+        providerId: resolvedProviderId,
+        providerLabel: resolvedLabel,
+        baseUrl: resolvedBaseUrl
+      };
+    }
+
+    const preset = CUSTOM_PROVIDER_PRESETS[resolvedProviderId];
+    const presetFallbacks = preset ? [...preset.fallbackModels] : [];
+    const fetched = await fetchModelsFromEndpoint(resolvedBaseUrl, apiKey, resolvedProviderId, signal, 8000);
+
+    const combined = [
+      ...(customKeyObj.customModel ? [String(customKeyObj.customModel).trim()] : []),
+      ...(fetched.models || []),
+      ...presetFallbacks
+    ].filter(Boolean);
+    const deduped = [...new Set(combined)];
+
+    if (deduped.length) {
+      customKeyObj.discoveredModels = deduped;
+      customKeyObj.modelsUpdatedAt = Date.now();
+      runtime.discoveredModels[fp] = { models: deduped, ts: Date.now() };
+      if (fetched.ok && fetched.models.length) {
+        emitLog('info', `Custom (${customKeyObj.label || resolvedLabel})`, `Đã lấy ${fetched.models.length} model từ /models (${resolvedLabel}).`);
+      }
+    }
+
+    return {
+      ok: fetched.ok || deduped.length > 0,
+      status: fetched.status,
+      models: deduped,
+      providerId: resolvedProviderId,
+      providerLabel: resolvedLabel,
+      baseUrl: resolvedBaseUrl
+    };
+  }
+
+  function getCustomKeyAllModels(customKeyObj, taskType = 'default') {
+    if (!customKeyObj) return [];
+    const detected = detectCustomProvider(customKeyObj.key, customKeyObj.label, customKeyObj.customBaseUrl || customKeyObj.baseUrl || '');
+    const providerId = customKeyObj.providerId && customKeyObj.providerId !== 'unknown'
+      ? customKeyObj.providerId
+      : detected.providerId;
+    const preset = CUSTOM_PROVIDER_PRESETS[providerId];
+    const profile = getTaskProfile(taskType);
+
+    const pinned = String(customKeyObj.customModel || '').trim();
+    const discovered = Array.isArray(customKeyObj.discoveredModels) ? customKeyObj.discoveredModels : [];
+    const presetList = preset
+      ? (profile.preferFastCustom ? [...(preset.fastModels || []), ...preset.fallbackModels] : [...preset.fallbackModels])
+      : [];
+
+    const pool = [...new Set([...discovered, ...presetList])].filter((m) => m && !isNonChatCustomModel(m));
+    pool.sort((a, b) => rankCustomModel(a, taskType, providerId) - rankCustomModel(b, taskType, providerId));
+
+    if (pinned) {
+      const withoutPinned = pool.filter((m) => m !== pinned);
+      return [pinned, ...withoutPinned];
+    }
+    return pool;
+  }
+
+  function getCustomKeyCooldownSummary(customKeyObj, taskType = 'default') {
+    if (!customKeyObj || !customKeyObj.key) {
+      return { available: [], cooling: [], allCooling: false, totalModels: 0 };
+    }
+    const apiKey = String(customKeyObj.key).trim();
+    const models = getCustomKeyAllModels(customKeyObj, taskType);
+    const now = Date.now();
+    const cooling = [];
+    const available = [];
+
+    models.forEach((m) => {
+      const pair = makeKeyModelPair(apiKey, m);
+      if (runtime.keyModelDead.has(pair)) return;
+      const rec = runtime.keyModelCooldowns[pair];
+      if (rec && rec.until > now) {
+        cooling.push({ model: m, remainSec: Math.ceil((rec.until - now) / 1000), reason: rec.reason });
+      } else {
+        available.push(m);
+      }
+    });
+
+    return {
+      available,
+      cooling,
+      allCooling: available.length === 0 && cooling.length > 0,
+      totalModels: models.length
+    };
+  }
+
+  function updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, extra = {}) {
+    if (!customKeyObj) return;
+    const summary = getCustomKeyCooldownSummary(customKeyObj, taskType);
+    if (extra.status) {
+      customKeyObj.status = extra.status;
+    } else if (summary.allCooling) {
+      customKeyObj.status = 'cooldown';
+    } else if (summary.cooling.length > 0 && summary.available.length > 0) {
+      customKeyObj.status = 'ok';
+    }
+    if (typeof extra.lastModel === 'string' && extra.lastModel) {
+      customKeyObj.lastModel = extra.lastModel;
+    }
+    if (typeof extra.lastError === 'string') {
+      customKeyObj.lastError = extra.lastError;
+    }
+    if (summary.allCooling) {
+      const minRemain = Math.min(...summary.cooling.map((c) => c.remainSec)) * 1000;
+      customKeyObj.cooldownUntil = Date.now() + Math.max(10000, minRemain);
+    } else {
+      customKeyObj.cooldownUntil = 0;
+    }
+    if (typeof onKeyMutate === 'function') onKeyMutate(customKeyObj);
+  }
+
+  async function getCustomCandidateModels(customKeyObj, signal, taskType = 'default', allowDiscover = true) {
+    const apiKey = String(customKeyObj?.key || '').trim();
+    const isEligible = (m) => {
+      const pair = makeKeyModelPair(apiKey, m);
+      if (runtime.keyModelDead.has(pair)) return false;
+      return !isKeyModelCoolingDown(apiKey, m);
+    };
+
+    let allModels = getCustomKeyAllModels(customKeyObj, taskType);
+    let active = allModels.filter(isEligible);
+    if (active.length > 0 || !allowDiscover) {
+      return active;
+    }
+
+    await discoverCustomModels(customKeyObj, signal, { force: false });
+    allModels = getCustomKeyAllModels(customKeyObj, taskType);
+    return allModels.filter(isEligible);
+  }
+
+  function promoteCustomHigherTier(queue, triedModels, customKeyObj, failedModel) {
+    const apiKey = String(customKeyObj?.key || '').trim();
+    // Pick strongest story-grade models on this key that aren't cooling/dead/tried
+    const strongOrder = getCustomKeyAllModels(customKeyObj, 'story').slice(0, 3);
+    for (let i = strongOrder.length - 1; i >= 0; i--) {
+      const up = strongOrder[i];
+      if (!up || up === failedModel || triedModels.has(up)) continue;
+      if (runtime.keyModelDead.has(makeKeyModelPair(apiKey, up))) continue;
+      if (isKeyModelCoolingDown(apiKey, up)) continue;
+      const existingIdx = queue.indexOf(up);
+      if (existingIdx >= 0) queue.splice(existingIdx, 1);
+      queue.unshift(up);
+      emitLog('info', `Custom (${customKeyObj.label || 'Key'})`, `Tự động nâng cấp lên ${up} sau khi ${failedModel} gặp lỗi/rỗng.`);
     }
   }
 
@@ -499,6 +1135,8 @@
       next.providers[pid].lastMessage = '';
     });
     next.custom.key = '';
+    next.custom.url = '';
+    next.custom.model = '';
     return saveConfig(next);
   }
 
@@ -810,17 +1448,10 @@
     }
   }
 
-  /**
-   * Build ordered candidate model queue for a specific (Key, TaskType):
-   * - Respects user's explicit custom model if set (first), followed by Task Profile order.
-   * - Filters out dead models and ONLY skips models that are currently cooling down FOR THIS SPECIFIC KEY.
-   * - Automatically re-promotes higher-tier models as soon as their cooldown expires!
-   */
   async function getGeminiCandidateModels(apiKey, customModel, endpointBase, useServer, signal, taskType = 'default', skipDiscovery = false) {
     const cleanCustom = String(customModel || '').trim();
     const profile = getTaskProfile(taskType);
 
-    // Avoid unnecessary model-list discovery RPC on lightweight tasks unless we have no active preset models
     const baseList = [
       ...(cleanCustom ? [cleanCustom] : []),
       ...profile.models,
@@ -841,7 +1472,6 @@
       return activeBase;
     }
 
-    // All preset models for this key are cooling down or dead -> discover additional models once
     const discovered = useServer
       ? await discoverGeminiModelsServer(apiKey, signal)
       : await discoverGeminiModelsDirect(apiKey, endpointBase, signal);
@@ -860,7 +1490,6 @@
     } else if (summary.allCooling) {
       keyObj.status = 'cooldown';
     } else if (summary.cooling.length > 0 && summary.available.length > 0) {
-      // Key is STILL usable via other models -> never falsely mark whole key as dead/blocked!
       keyObj.status = 'ok';
     }
     if (typeof extra.lastModel === 'string' && extra.lastModel) {
@@ -869,7 +1498,6 @@
     if (typeof extra.lastError === 'string') {
       keyObj.lastError = extra.lastError;
     }
-    // Only set key-level cooldownUntil if ALL models on this key are cooling down
     if (summary.allCooling) {
       const minRemain = Math.min(...summary.cooling.map((c) => c.remainSec)) * 1000;
       keyObj.cooldownUntil = Date.now() + Math.max(10000, minRemain);
@@ -1038,7 +1666,6 @@
           }
 
           if (res.status === 403) {
-            // Model-level permission denied on this key -> try another model on the same key before failing key
             runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
             emitLog('warn', `${providerTag}/${model}`, 'HTTP 403 -> khóa riêng cặp Key+Model này, thử model khác.');
             lastError = makeTaggedError(info.code, providerTag, info.message, 403);
@@ -1053,7 +1680,6 @@
           }
 
           if (res.status === 429) {
-            // CRITICAL: Cooldown ONLY this specific (Key + Model) pair — keep same key active for other models!
             const cooldownMs = parseRetryAfterMs(res, msgRaw, 60000);
             markKeyModelCooldown(apiKey, model, cooldownMs, 'HTTP 429');
             const sec = Math.ceil(cooldownMs / 1000);
@@ -1069,7 +1695,6 @@
               lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã chuyển ${remaining[0]})` : ''}`
             });
             lastError = makeTaggedError(info.code, providerTag, info.message, 429);
-            // Break retry loop -> continue while(queue) to next model on SAME KEY!
             break;
           }
 
@@ -1083,7 +1708,6 @@
             throw makeTaggedError(info.code, providerTag, info.message, info.status);
           }
 
-          // Other 400 errors -> try next model on same key
           emitLog('warn', `${providerTag}/${model}`, `${info.message} -> thử model khác.`);
           lastError = makeTaggedError(info.code, providerTag, info.message, info.status);
           break;
@@ -1114,7 +1738,6 @@
               extractCleanJSON(text);
             } catch (_) {
               lastError = makeTaggedError('MAX_TOKENS', providerTag, `Model ${usedModel} bị cắt chữ trước khi đóng JSON.`, 502);
-              // Promote to a stronger available model if a lighter tier got truncated
               promoteHigherTierIfAvailable(queue, triedModels, apiKey, profile, usedModel);
               break;
             }
@@ -1141,7 +1764,6 @@
           }
         }
 
-        // Success -> clear any stale cooldown on this pair and mark key healthy
         clearKeyModelCooldown(apiKey, usedModel);
         updateKeyUiStatus(keyObj, apiKey, taskType, onKeyMutate, {
           status: 'ok',
@@ -1177,12 +1799,14 @@
       timeoutMs = 45000,
       signal = null,
       onProgress = null,
-      isTest = false
+      isTest = false,
+      taskType = 'default'
     } = opts;
 
     const cleanKey = String(apiKey || '').trim();
     const cleanModel = String(model || '').trim() || PROVIDER_DEFAULTS[providerId]?.defaultModel || '';
-    const cleanEndpoint = validateEndpointUrl(endpoint, PROVIDER_DEFAULTS[providerId]?.endpoint || '');
+    const normUrls = normalizeOpenAIBaseUrl(endpoint || PROVIDER_DEFAULTS[providerId]?.endpoint || '');
+    const cleanEndpoint = normUrls.chatCompletionsUrl;
 
     if (!cleanKey) {
       throw makeTaggedError('NO_API_KEY', providerLabel, `Chưa nhập API Key cho ${providerLabel}.`, 401);
@@ -1194,16 +1818,7 @@
       throw makeTaggedError('INVALID_MODEL', providerLabel, `Chưa chọn model cho ${providerLabel}.`, 400);
     }
 
-    const headers = {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${cleanKey}`
-    };
-
-    if (providerId === 'openrouter' || cleanEndpoint.includes('openrouter.ai')) {
-      const originPath = (global.location?.origin || 'https://github.io') + (global.location?.pathname || '/');
-      headers['HTTP-Referer'] = originPath;
-      headers['X-Title'] = 'Nhan Sinh Han Ngu';
-    }
+    const headers = buildOpenAIHeaders(cleanKey, providerId, cleanEndpoint);
 
     let effectiveSystem = systemPrompt || '';
     if (expectJson && !isTest && !/json/i.test(effectiveSystem + ' ' + userPrompt)) {
@@ -1222,8 +1837,8 @@
       if (onProgress) {
         onProgress(
           attempt === 0
-            ? `Đang gọi ${providerLabel} (${cleanModel})...`
-            : `Đang thử lại ${providerLabel} ở chế độ tương thích...`
+            ? `Đang gọi ${providerLabel} · ${cleanModel}...`
+            : `Đang thử lại ${providerLabel} (${cleanModel}) ở chế độ tương thích...`
         );
       }
 
@@ -1274,8 +1889,10 @@
         }
 
         const info = classifyError(providerLabel, res.status, msgRaw);
-        emitLog('err', providerLabel, `${info.message} [${cleanModel}]`);
-        throw makeTaggedError(info.code, providerLabel, info.message, info.status);
+        const err = makeTaggedError(info.code, providerLabel, info.message, info.status);
+        err.rawMessage = msgRaw;
+        err.response = res;
+        throw err;
       }
 
       const data = await res.json();
@@ -1291,11 +1908,309 @@
         extractCleanJSON(text);
       }
 
-      emitLog('ok', providerLabel, `Thành công · ${cleanModel} (${finish})`);
-      return { text, model: cleanModel, provider: providerLabel, providerId };
+      const profile = getTaskProfile(taskType);
+      emitLog('ok', providerLabel, `Thành công · ${cleanModel} [${profile.label}] (${finish})`);
+      return { text, model: cleanModel, provider: providerLabel, providerId, taskType };
     }
 
     throw makeTaggedError('FAILED', providerLabel, `Không nhận được phản hồi hợp lệ từ ${providerLabel}.`, 502);
+  }
+
+  /**
+   * Call a single Custom OpenAI-Compatible Key with full multi-model task routing,
+   * per-(Key + Model) HTTP 429 cooldown isolation, automatic downgrade & upgrade.
+   */
+  async function callCustomSingleKey(customKeyObj, systemPrompt, userPrompt, opts = {}) {
+    const {
+      expectJson = false,
+      maxTokens = 4096,
+      timeoutMs = 45000,
+      signal = null,
+      onProgress = null,
+      isTest = false,
+      onKeyMutate = null,
+      taskType = 'default'
+    } = opts;
+
+    const apiKey = String(customKeyObj?.key || '').trim();
+    const detected = detectCustomProvider(apiKey, customKeyObj?.label, customKeyObj?.customBaseUrl || customKeyObj?.baseUrl || '');
+    const providerId = customKeyObj?.providerId && customKeyObj.providerId !== 'unknown'
+      ? customKeyObj.providerId
+      : detected.providerId;
+    const providerBrand = customKeyObj?.providerLabel && customKeyObj.providerId !== 'unknown'
+      ? customKeyObj.providerLabel
+      : detected.providerLabel;
+    const keyTitle = customKeyObj?.label ? `${providerBrand} (${customKeyObj.label})` : providerBrand;
+
+    if (!apiKey) {
+      throw makeTaggedError('NO_API_KEY', keyTitle, 'Custom API Key bị trống.', 401);
+    }
+
+    // Ensure Base URL & models are resolved (auto-probe if unknown)
+    let baseUrl = normalizeOpenAIBaseUrl(customKeyObj?.customBaseUrl || customKeyObj?.baseUrl || detected.baseUrl).baseUrl;
+    if (!baseUrl || (isTest && (!Array.isArray(customKeyObj.discoveredModels) || !customKeyObj.discoveredModels.length))) {
+      const disc = await discoverCustomModels(customKeyObj, signal, { force: isTest });
+      baseUrl = disc.baseUrl || baseUrl;
+      if (onKeyMutate) onKeyMutate(customKeyObj);
+    }
+
+    if (!baseUrl) {
+      const msg = 'Không tự nhận diện được nhà cung cấp. Hãy đặt Tên gợi nhớ (VD: Z.ai, DeepSeek, Mistral) hoặc mở Tùy chọn nâng cao nhập Base URL.';
+      customKeyObj.status = 'error';
+      customKeyObj.lastError = msg;
+      if (onKeyMutate) onKeyMutate(customKeyObj);
+      throw makeTaggedError('INVALID_ENDPOINT', keyTitle, msg, 400);
+    }
+
+    const activeProviderId = customKeyObj.providerId || providerId;
+    const activeBrand = customKeyObj.providerLabel || providerBrand;
+    const activeTag = customKeyObj.label ? `${activeBrand} (${customKeyObj.label})` : activeBrand;
+
+    const candidates = await getCustomCandidateModels(customKeyObj, signal, taskType, !isTest);
+    if (!candidates.length) {
+      const summary = getCustomKeyCooldownSummary(customKeyObj, taskType);
+      if (summary.allCooling) {
+        const minSec = Math.min(...summary.cooling.map((c) => c.remainSec));
+        updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+          status: 'cooldown',
+          lastError: `Tất cả model trên key này đang nghỉ (~${minSec}s)`
+        });
+        throw makeTaggedError('QUOTA_429', activeTag, `Tất cả model trên ${activeTag} đang tạm nghỉ hạn mức (~${minSec}s).`, 429);
+      }
+      const msg = 'Chưa tìm thấy model khả dụng. Hãy bấm Thử để dò /models hoặc nhập Model cố định trong Tùy chọn nâng cao.';
+      updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, { status: 'error', lastError: msg });
+      throw makeTaggedError('INVALID_MODEL', activeTag, msg, 400);
+    }
+
+    const queue = [...candidates];
+    const triedModels = new Set();
+    let lastError = null;
+    const maxModelsPerKey = isTest ? 4 : 6;
+
+    while (queue.length > 0 && triedModels.size < maxModelsPerKey) {
+      const model = queue.shift();
+      if (!model || triedModels.has(model)) continue;
+      if (runtime.keyModelDead.has(makeKeyModelPair(apiKey, model))) continue;
+      if (isKeyModelCoolingDown(apiKey, model)) continue;
+      triedModels.add(model);
+
+      try {
+        const res = await callOpenAICompatible(
+          activeProviderId,
+          activeTag,
+          baseUrl,
+          apiKey,
+          model,
+          systemPrompt,
+          userPrompt,
+          {
+            expectJson,
+            maxTokens,
+            timeoutMs,
+            signal,
+            onProgress,
+            isTest,
+            taskType
+          }
+        );
+
+        clearKeyModelCooldown(apiKey, model);
+        updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+          status: 'ok',
+          lastModel: model,
+          lastError: ''
+        });
+        return {
+          ...res,
+          provider: activeTag,
+          providerId: activeProviderId,
+          customKeyId: customKeyObj.id
+        };
+      } catch (e) {
+        if (e && e.code === 'USER_CANCELLED') throw e;
+        lastError = e;
+
+        if (e.status === 429 || e.code === 'QUOTA_429') {
+          const cooldownMs = parseRetryAfterMs(e.response, e.rawMessage || e.message, 60000);
+          markKeyModelCooldown(apiKey, model, cooldownMs, 'HTTP 429');
+          const sec = Math.ceil(cooldownMs / 1000);
+          const remaining = queue.filter((m) => !triedModels.has(m) && !isKeyModelCoolingDown(apiKey, m));
+          emitLog(
+            'warn',
+            `${activeTag}/${model}`,
+            remaining.length > 0
+              ? `HTTP 429 -> cooldown riêng [${model}] ${sec}s, chuyển ngay sang ${remaining[0]} trên cùng Key.`
+              : `HTTP 429 -> cooldown riêng [${model}] ${sec}s, đã hết model dự phòng trên Key này.`
+          );
+          updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+            lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã chuyển ${remaining[0]})` : ''}`
+          });
+          continue;
+        }
+
+        if (e.status === 401 || e.code === 'AUTH_401') {
+          customKeyObj.status = 'error';
+          customKeyObj.lastError = e.message;
+          if (onKeyMutate) onKeyMutate(customKeyObj);
+          emitLog('err', activeTag, `${e.message} [${model}]`);
+          throw e;
+        }
+
+        if (e.status === 404 || e.status === 403 || e.code === 'MODEL_404' || e.code === 'AUTH_403') {
+          runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
+          emitLog('warn', `${activeTag}/${model}`, `HTTP ${e.status || 404} -> bỏ qua model này trên Key, thử model kế tiếp.`);
+          continue;
+        }
+
+        if (e.status >= 500 || e.code === 'OVERLOAD_5XX') {
+          markKeyModelCooldown(apiKey, model, 45000, `HTTP ${e.status || 503}`);
+          emitLog('warn', `${activeTag}/${model}`, `Quá tải (HTTP ${e.status || 503}) -> tạm né 45s, chuyển model kế tiếp.`);
+          continue;
+        }
+
+        if (e.code === 'EMPTY_RESPONSE' || e.code === 'JSON_ERROR') {
+          emitLog('warn', `${activeTag}/${model}`, `${e.message} -> tự nâng/chuyển model dự phòng.`);
+          promoteCustomHigherTier(queue, triedModels, customKeyObj, model);
+          continue;
+        }
+
+        emitLog('warn', `${activeTag}/${model}`, `${e.message} -> thử model khác trên cùng Key.`);
+      }
+    }
+
+    if (lastError && lastError.status !== 429) {
+      updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+        status: 'error',
+        lastError: lastError.message
+      });
+    }
+    throw lastError || makeTaggedError('ALL_MODELS_FAILED', activeTag, `Tất cả model trên ${activeTag} đều đang nghỉ hoặc không phản hồi.`, 503);
+  }
+
+  function hasAnyCustomKeyConfigured(config, legacyApiState) {
+    const list = Array.isArray(legacyApiState?.customKeys) ? legacyApiState.customKeys : [];
+    if (list.some((k) => k && k.enabled !== false && String(k.key || '').trim())) {
+      return true;
+    }
+    const cu = config?.custom || {};
+    return !!(cu.url && cu.key && cu.model);
+  }
+
+  async function executeCustomPool(config, legacyApiState, systemPrompt, userPrompt, opts = {}) {
+    const taskType = opts.taskType || 'default';
+    const profile = getTaskProfile(taskType);
+    const maxKeysToTry = Number(opts.maxKeysToTry) || profile.maxKeysToTry || 4;
+    const errors = [];
+
+    const pool = Array.isArray(legacyApiState?.customKeys)
+      ? legacyApiState.customKeys.filter((k) => k && k.enabled !== false && String(k.key || '').trim())
+      : [];
+
+    if (pool.length > 0) {
+      const scored = pool.map((kObj, idx) => {
+        const sum = getCustomKeyCooldownSummary(kObj, taskType);
+        const allM = getCustomKeyAllModels(kObj, taskType);
+        const topAvailable = sum.available.length > 0 && allM.length > 0 && sum.available[0] === allM[0];
+        return { kObj, idx, availableCount: sum.available.length, topAvailable };
+      });
+
+      const usable = scored.filter((s) => s.availableCount > 0 || s.kObj.providerId === 'unknown');
+      const basePool = usable.length > 0 ? usable : scored;
+
+      const ordered = [];
+      if (legacyApiState && legacyApiState.rotationMode === 'round_robin') {
+        const sortedByHealth = [...basePool].sort((a, b) => {
+          if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
+          return b.availableCount - a.availableCount;
+        });
+        const start = (legacyApiState.customRrIndex || 0) % sortedByHealth.length;
+        legacyApiState.customRrIndex = (start + 1) % sortedByHealth.length;
+        for (let i = 0; i < sortedByHealth.length; i++) {
+          ordered.push(sortedByHealth[(start + i) % sortedByHealth.length].kObj);
+        }
+      } else {
+        basePool
+          .sort((a, b) => {
+            if (a.topAvailable !== b.topAvailable) return a.topAvailable ? -1 : 1;
+            if (a.availableCount !== b.availableCount) return b.availableCount - a.availableCount;
+            return a.idx - b.idx;
+          })
+          .forEach((s) => ordered.push(s.kObj));
+      }
+
+      const capped = ordered.slice(0, Math.max(1, maxKeysToTry));
+      for (const kObj of capped) {
+        if (opts.signal && opts.signal.aborted) {
+          const err = new Error('USER_CANCELLED');
+          err.code = 'USER_CANCELLED';
+          throw err;
+        }
+        try {
+          return await callCustomSingleKey(kObj, systemPrompt, userPrompt, opts);
+        } catch (e) {
+          if (e && e.code === 'USER_CANCELLED') throw e;
+          errors.push(e.message);
+        }
+      }
+    }
+
+    // Legacy single custom endpoint backward compatibility
+    const cu = config?.custom || {};
+    if (cu.url && cu.key && cu.model && !pool.some((k) => k.key === cu.key)) {
+      try {
+        return await callOpenAICompatible('custom', 'Custom API', cu.url, cu.key, cu.model, systemPrompt, userPrompt, opts);
+      } catch (e) {
+        if (e && e.code === 'USER_CANCELLED') throw e;
+        errors.push(e.message);
+      }
+    }
+
+    if (errors.length) {
+      throw new Error(errors.join(' | '));
+    }
+    throw makeTaggedError('NO_API_KEY', 'Custom API', 'Chưa có Custom API Key nào đang bật.', 401);
+  }
+
+  async function testCustomKey(customKeyObj, opts = {}) {
+    const start = Date.now();
+    const signal = opts.signal || null;
+    const timeoutMs = opts.timeoutMs || 18000;
+    const onKeyMutate = opts.onKeyMutate || null;
+
+    // Step 1: Discover /models (and auto-probe if unknown)
+    const disc = await discoverCustomModels(customKeyObj, signal, { force: true });
+    if (onKeyMutate) onKeyMutate(customKeyObj);
+
+    if (!disc.baseUrl) {
+      const msg = 'Không tự nhận diện được nhà cung cấp. Hãy đặt Tên gợi nhớ (VD: Z.ai, DeepSeek, Mistral) hoặc mở Tùy chọn nâng cao để nhập Base URL.';
+      customKeyObj.status = 'error';
+      customKeyObj.lastError = msg;
+      if (onKeyMutate) onKeyMutate(customKeyObj);
+      throw makeTaggedError('INVALID_ENDPOINT', customKeyObj.label || 'Custom Key', msg, 400);
+    }
+
+    // Step 2: Live ping through multi-model fallback ladder
+    const res = await callCustomSingleKey(customKeyObj, '', 'Reply OK only.', {
+      expectJson: false,
+      maxTokens: 32,
+      timeoutMs,
+      signal,
+      isTest: true,
+      taskType: 'assistant',
+      onKeyMutate
+    });
+
+    const totalModels = getCustomKeyAllModels(customKeyObj, 'default').length;
+    return {
+      ok: true,
+      providerId: customKeyObj.providerId || res.providerId,
+      providerLabel: customKeyObj.providerLabel || res.provider,
+      baseUrl: customKeyObj.baseUrl || disc.baseUrl,
+      model: res.model,
+      modelCount: totalModels,
+      latencyMs: Date.now() - start,
+      message: `${customKeyObj.providerLabel || 'Custom'} hoạt động tốt (${res.model} · ${totalModels} model · ${Date.now() - start}ms)`
+    };
   }
 
   function hasProviderConfigured(providerId, config, geminiKeyPool) {
@@ -1344,7 +2259,6 @@
     }
 
     if (enabledKeys.length > 0) {
-      // Sort keys so keys with the most available models (especially top-priority model) go FIRST!
       const scored = enabledKeys.map((kObj, idx) => {
         const sum = getKeyCooldownSummary(kObj.key, taskType);
         const topAvailable = sum.available.length > 0 && sum.available[0] === profile.models[0];
@@ -1354,7 +2268,6 @@
       const usable = scored.filter((s) => s.availableCount > 0);
       const basePool = usable.length > 0 ? usable : scored;
 
-      // Apply round-robin rotation among equally healthy keys
       const ordered = [];
       if (legacyApiState && legacyApiState.rotationMode === 'round_robin') {
         const sortedByHealth = [...basePool].sort((a, b) => {
@@ -1424,6 +2337,7 @@
     }
 
     const order = getExecutionOrder(config);
+    const hasCustomPool = hasAnyCustomKeyConfigured(config, legacyApiState);
     const errors = [];
 
     for (let i = 0; i < order.length; i++) {
@@ -1437,7 +2351,7 @@
       const isPrimary = i === 0;
       const configured = hasProviderConfigured(pid, config, legacyApiState?.geminiKeys);
       if (!configured) {
-        if (isPrimary && order.length === 1) {
+        if (isPrimary && order.length === 1 && !hasCustomPool) {
           throw makeTaggedError(
             'NO_API_KEY',
             PROVIDER_DEFAULTS[pid].label,
@@ -1480,10 +2394,10 @@
       }
     }
 
-    const cu = config.custom || {};
-    if (config.autoFallback !== false && cu.url && cu.key && cu.model) {
+    // Unified Multi-Key Custom OpenAI-Compatible Pool (runs when primary fails/cools down OR when only Custom Keys are configured)
+    if (hasCustomPool && (config.autoFallback !== false || !errors.length)) {
       try {
-        return await callOpenAICompatible('custom', 'Custom API', cu.url, cu.key, cu.model, systemPrompt, userPrompt, opts);
+        return await executeCustomPool(config, legacyApiState, systemPrompt, userPrompt, opts);
       } catch (e) {
         if (e && e.code === 'USER_CANCELLED') throw e;
         errors.push(e.message);
@@ -1494,7 +2408,7 @@
       throw makeTaggedError(
         'NO_API_KEY',
         'Hệ thống',
-        'Chưa có API Key nào được cấu hình. Hãy mở mục Nhập API (Studio → API & Dữ liệu) để thêm Gemini, OpenRouter hoặc Groq.',
+        'Chưa có API Key nào được cấu hình. Hãy mở mục Nhập API (Cài đặt → API & Dữ liệu) để thêm Gemini hoặc Custom API Key.',
         401
       );
     }
@@ -1592,6 +2506,7 @@
     PROVIDER_STORAGE_KEY,
     PROVIDER_IDS,
     PROVIDER_DEFAULTS,
+    CUSTOM_PROVIDER_PRESETS,
     GEMINI_DEFAULT_MODELS,
     TASK_MODEL_PROFILES,
     runtime,
@@ -1603,6 +2518,16 @@
     markKeyModelCooldown,
     clearKeyModelCooldown,
     getKeyCooldownSummary,
+    getCustomKeyCooldownSummary,
+    normalizeOpenAIBaseUrl,
+    detectCustomProvider,
+    discoverCustomModels,
+    getCustomKeyAllModels,
+    getCustomCandidateModels,
+    callCustomSingleKey,
+    executeCustomPool,
+    testCustomKey,
+    hasAnyCustomKeyConfigured,
     getRuntimeInfo,
     setLogger,
     maskKey,

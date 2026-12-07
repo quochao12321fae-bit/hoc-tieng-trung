@@ -1570,25 +1570,46 @@
           </div>
         </details>
 
-        <!-- Tùy chọn nâng cao (Custom OpenAI Endpoint) -->
+        <!-- Kho nhiều Custom OpenAI-Compatible Key (Tự nhận diện & Xoay vòng đa Model) -->
         <details class="subtle p-3.5 space-y-3">
           <summary class="font-bold text-xs cursor-pointer select-none inline-flex items-center gap-1.5">
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
-            <span>Custom OpenAI-Compatible Endpoint (Nâng cao)</span>
+            <span>Custom OpenAI-Compatible Key (<span id="api-custom-count">0</span>)</span>
           </summary>
-          <div class="space-y-2 pt-3 border-t border-black/10">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-xs">Endpoint dự phòng tùy chỉnh</span>
-              <button type="button" onclick="testCustomProvider()" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">
-                <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <span>Test Custom</span>
-              </button>
+          <div class="space-y-3 pt-3 border-t border-black/10 max-w-full min-w-0">
+            <div class="text-[11px] opacity-80 leading-relaxed break-words">
+              Chỉ cần dán <b>API Key</b> và đặt <b>Tên gợi nhớ</b> — tự nhận diện Groq (<code class="font-mono">gsk_</code>), OpenRouter (<code class="font-mono">sk-or-</code>), Cerebras (<code class="font-mono">csk-</code>), NVIDIA (<code class="font-mono">nvapi-</code>), Hugging Face (<code class="font-mono">hf_</code>), Z.ai/GLM, DeepSeek, Mistral và tự lấy danh sách model qua <code class="font-mono">/models</code>.
             </div>
-            <input id="api-cu-url" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Base URL (VD: https://api.deepseek.com/v1/chat/completions)" oninput="saveApiHub(false)" class="w-full card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="api-cu-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="API Key" oninput="saveApiHub(false)" class="card rounded-lg px-2.5 py-1.5 font-mono text-xs outline-none api-secret-masked" />
-              <input id="api-cu-model" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Tên Model" oninput="saveApiHub(false)" class="card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
+
+            <div class="flex flex-col sm:flex-row gap-2 min-w-0 max-w-full">
+              <input id="api-cu-new-label" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Tên gợi nhớ (VD: Groq 1, Z.ai GLM...)" oninput="updateCustomDetectPreview()" class="sm:w-1/3 min-w-0 card rounded-lg px-2.5 py-2 text-xs outline-none" />
+              <div class="flex gap-2 flex-1 min-w-0">
+                <input id="api-cu-new-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Dán API Key (gsk_, sk-or-, csk-, nvapi-, hf_...)" oninput="updateCustomDetectPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleCustomKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
+                <button type="button" onclick="addSingleCustomKey()" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0">Thêm</button>
+              </div>
             </div>
+
+            <div id="api-cu-detect-hint" class="hidden text-[11px] opacity-80 break-words px-0.5"></div>
+
+            <details class="text-xs">
+              <summary class="cursor-pointer opacity-75 hover:opacity-100 font-medium py-1 select-none">+ Tùy chọn nâng cao: Base URL / Model cố định (cho server riêng)</summary>
+              <div class="mt-2 space-y-2">
+                <input id="api-cu-new-url" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Base URL tùy chỉnh — bỏ trống để tự nhận diện (VD: https://api.z.ai/api/paas/v4)" oninput="updateCustomDetectPreview()" class="w-full card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
+                <input id="api-cu-new-model" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Model cố định — bỏ trống để tự dò &amp; xoay vòng nhiều model theo tác vụ" class="w-full card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
+              </div>
+            </details>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <button type="button" onclick="resetCustomCooldowns()" class="opacity-75 hover:opacity-100 font-medium hover:underline">Xóa trạng thái nghỉ</button>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-test-all-custom" onclick="testAllCustomKeys()" class="font-semibold hover:underline" style="color: var(--accent);">Kiểm tra tất cả</button>
+                <button type="button" id="btn-stop-test-custom" onclick="stopAllCustomKeyTests()" class="hidden btn-danger px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1">
+                  <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
+                  <span>Dừng kiểm tra</span>
+                </button>
+              </div>
+            </div>
+            <div id="api-custom-list" class="space-y-2 max-w-full min-w-0"></div>
           </div>
         </details>
 
@@ -1712,7 +1733,7 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=9"></script>
+<script src="./api-client.js?v=10"></script>
 <script src="./audio-engine.js?v=11"></script>
 <script src="./assistant-chat.js?v=1"></script>
 <script src="./level-adapter.js?v=2"></script>
@@ -2003,8 +2024,10 @@ function defaultState() {
       api: {
         rotationMode: 'round_robin',
         rrIndex: 0,
+        customRrIndex: 0,
         geminiCustomModel: '',
         geminiKeys: [],
+        customKeys: [],
         fallback: {
           provider: 'none',
           openrouterKey: '',
@@ -2049,6 +2072,9 @@ let lastFailedStoryTurn = null;
 let isTestingKeys = false;
 let stopKeyTestRequested = false;
 let activeKeyTestController = null;
+let isTestingCustomKeys = false;
+let stopCustomKeyTestRequested = false;
+let activeCustomKeyTestController = null;
 let activeProviderTestController = null;
 let activeSpeechRec = null;
 const micSession = {
@@ -2170,6 +2196,39 @@ function mergeWithDefaults(parsed) {
     }));
   } else {
     merged.settings.api.geminiKeys = [];
+  }
+  if (Array.isArray(merged.settings.api.customKeys)) {
+    merged.settings.api.customKeys = merged.settings.api.customKeys.map((k) => ({
+      ...k,
+      enabled: k.enabled !== false,
+      status: k.status === 'testing' ? 'ready' : (k.status || 'ready'),
+      discoveredModels: Array.isArray(k.discoveredModels) ? k.discoveredModels : []
+    }));
+  } else {
+    merged.settings.api.customKeys = [];
+  }
+  // Auto-migrate legacy single custom endpoint into customKeys pool if present
+  const legCu = merged.settings.api.custom;
+  if (legCu && legCu.key && !merged.settings.api.customKeys.some((k) => k.key === legCu.key)) {
+    const det = window.NshnApiClient?.detectCustomProvider
+      ? window.NshnApiClient.detectCustomProvider(legCu.key, 'Custom 1', legCu.url || '')
+      : { providerId: 'custom', providerLabel: 'Custom API', baseUrl: legCu.url || '' };
+    merged.settings.api.customKeys.push({
+      id: 'ck_migrated_' + Date.now(),
+      label: det.providerLabel || 'Custom 1',
+      key: legCu.key,
+      providerId: det.providerId,
+      providerLabel: det.providerLabel,
+      baseUrl: det.baseUrl || legCu.url || '',
+      customBaseUrl: legCu.url || '',
+      customModel: legCu.model || '',
+      discoveredModels: legCu.model ? [legCu.model] : [],
+      enabled: true,
+      status: 'ready',
+      lastModel: legCu.model || '',
+      lastError: '',
+      cooldownUntil: 0
+    });
   }
   if (merged.settings.api.fallback.lastStatus === 'testing') {
     merged.settings.api.fallback.lastStatus = 'ready';
@@ -3360,8 +3419,9 @@ function hasAnyConfiguredApi() {
   const hasAnyMain = client.PROVIDER_IDS.some((pid) =>
     client.hasProviderConfigured(pid, cfg, appState.settings.api.geminiKeys)
   );
-  const cu = cfg.custom || {};
-  const hasCu = !!(cu.url && cu.key && cu.model);
+  const hasCu = typeof client.hasAnyCustomKeyConfigured === 'function'
+    ? client.hasAnyCustomKeyConfigured(cfg, appState.settings.api)
+    : !!(cfg.custom?.url && cfg.custom?.key && cfg.custom?.model);
   return hasAnyMain || hasCu;
 }
 
@@ -3374,17 +3434,20 @@ async function callAI(systemPrompt, userPrompt, opts = {}) {
       onKeyMutate: () => {
         saveState();
         renderGeminiKeyList();
+        renderCustomKeyList();
       }
     });
     persistProviderConfig();
     updateApiHeaderBadge();
     renderGeminiKeyList();
+    renderCustomKeyList();
     return result;
   } catch (e) {
     if (e?.code !== 'USER_CANCELLED') {
       persistProviderConfig();
       updateApiHeaderBadge();
       renderGeminiKeyList();
+      renderCustomKeyList();
     }
     throw e;
   }
@@ -3457,9 +3520,10 @@ function clearAllStoredApiKeys() {
       const client = getApiClient();
       providerConfig = client.clearAllKeys(ensureProviderConfig());
       appState.settings.api.geminiKeys = [];
+      appState.settings.api.customKeys = [];
       appState.settings.api.fallback.openrouterKey = '';
       appState.settings.api.fallback.groqKey = '';
-      appState.settings.api.custom.key = '';
+      appState.settings.api.custom = { url: '', key: '', model: '' };
       providerKeyVisible = false;
       persistProviderConfig();
       renderApiHub();
@@ -3757,36 +3821,300 @@ async function testAllGeminiKeys() {
   }
 }
 
-async function testCustomProvider() {
-  saveApiHub(false);
-  const client = getApiClient();
-  const cu = ensureProviderConfig().custom;
-  if (!cu.url || !cu.key || !cu.model) {
-    showToast('Nhập đủ Base URL (HTTPS), API Key và Tên Model cho Custom Endpoint.');
+/* ==================== CUSTOM OPENAI-COMPATIBLE MULTI-KEY POOL ==================== */
+function updateCustomDetectPreview() {
+  const hintEl = document.getElementById('api-cu-detect-hint');
+  if (!hintEl) return;
+  const key = (document.getElementById('api-cu-new-key')?.value || '').trim();
+  const label = (document.getElementById('api-cu-new-label')?.value || '').trim();
+  const url = (document.getElementById('api-cu-new-url')?.value || '').trim();
+  if (!key && !label && !url) {
+    hintEl.classList.add('hidden');
+    hintEl.textContent = '';
     return;
   }
-  showToast('Đang kiểm tra Custom Endpoint...');
-  try {
-    const res = await client.callOpenAICompatible('custom', 'Custom API', cu.url, cu.key, cu.model, '', 'Reply OK only.', {
-      maxTokens: 32,
-      timeoutMs: 18000,
-      isTest: true
-    });
-    showToast(`Custom Endpoint hoạt động tốt (${res.model})!`);
-  } catch (e) {
-    showToast(e.message, 4500);
+  const client = getApiClient();
+  const det = client.detectCustomProvider(key, label, url);
+  hintEl.classList.remove('hidden');
+  if (det.baseUrl) {
+    const srcNote = det.source === 'url' ? 'URL tùy chỉnh' : (det.source === 'prefix' ? 'tiền tố Key' : 'Tên gợi nhớ');
+    hintEl.innerHTML = `Nhận diện theo ${esc(srcNote)}: <b>${esc(det.providerLabel)}</b> · <span class="font-mono opacity-80">${esc(det.baseUrl)}</span>`;
+  } else {
+    hintEl.innerHTML = 'Chưa có tiền tố nhận diện riêng — hệ thống sẽ <b>tự dò qua /models</b> khi thêm hoặc bấm <b>Thử</b> (hoặc đặt tên như Z.ai, DeepSeek, Mistral).';
   }
+}
+
+async function addSingleCustomKey() {
+  const keyInput = document.getElementById('api-cu-new-key');
+  const labelInput = document.getElementById('api-cu-new-label');
+  const urlInput = document.getElementById('api-cu-new-url');
+  const modelInput = document.getElementById('api-cu-new-model');
+
+  const rawKey = (keyInput?.value || '').trim();
+  if (!rawKey) {
+    showToast('Hãy dán API Key trước khi bấm Thêm.');
+    return;
+  }
+  appState.settings.api.customKeys = appState.settings.api.customKeys || [];
+  if (appState.settings.api.customKeys.some((k) => k.key === rawKey)) {
+    showToast('Custom API Key này đã tồn tại trong danh sách.');
+    return;
+  }
+
+  const client = getApiClient();
+  const rawLabel = (labelInput?.value || '').trim();
+  const rawUrl = (urlInput?.value || '').trim();
+  const rawModel = (modelInput?.value || '').trim();
+  const det = client.detectCustomProvider(rawKey, rawLabel, rawUrl);
+  const label = rawLabel || (det.providerId !== 'unknown' ? `${det.providerLabel} ${appState.settings.api.customKeys.length + 1}` : `Custom ${appState.settings.api.customKeys.length + 1}`);
+
+  const newKey = {
+    id: 'ck_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    label,
+    key: rawKey,
+    providerId: det.providerId,
+    providerLabel: det.providerLabel,
+    baseUrl: det.baseUrl || '',
+    customBaseUrl: rawUrl,
+    customModel: rawModel,
+    discoveredModels: rawModel ? [rawModel] : [...(det.fallbackModels || [])],
+    modelsUpdatedAt: 0,
+    enabled: true,
+    status: 'ready',
+    lastModel: rawModel || '',
+    lastError: '',
+    cooldownUntil: 0
+  };
+
+  appState.settings.api.customKeys.push(newKey);
+  if (keyInput) keyInput.value = '';
+  if (labelInput) labelInput.value = '';
+  if (urlInput) urlInput.value = '';
+  if (modelInput) modelInput.value = '';
+  updateCustomDetectPreview();
+  saveState();
+  renderApiHub();
+  updateApiHeaderBadge();
+  showToast(`Đã thêm ${label}${det.providerId !== 'unknown' ? ` (${det.providerLabel})` : ''}. Đang dò danh sách model...`);
+
+  // Quietly discover /models right after adding so multi-model routing is immediately ready
+  try {
+    await client.discoverCustomModels(newKey, null, { force: true });
+    saveState();
+    renderCustomKeyList();
+    updateApiHeaderBadge();
+  } catch (_) {}
+}
+
+function toggleCustomKey(id) {
+  const list = appState.settings.api.customKeys || [];
+  const k = list.find((x) => x.id === id);
+  if (!k) return;
+  k.enabled = k.enabled === false ? true : false;
+  saveState();
+  renderCustomKeyList();
+  updateApiHeaderBadge();
+}
+
+function deleteCustomKey(id) {
+  appState.settings.api.customKeys = (appState.settings.api.customKeys || []).filter((x) => x.id !== id);
+  saveState();
+  renderCustomKeyList();
+  updateApiHeaderBadge();
+  showToast('Đã xóa Custom API Key.');
+}
+
+function resetCustomCooldowns() {
+  getApiClient().resetRuntimeCooldowns();
+  for (const k of (appState.settings.api.customKeys || [])) {
+    k.cooldownUntil = 0;
+    if (k.status === 'cooldown' || k.status === 'error' || k.status === 'testing') {
+      k.status = 'ready';
+      k.lastError = '';
+    }
+  }
+  saveState();
+  renderCustomKeyList();
+  renderGeminiKeyList();
+  updateApiHeaderBadge();
+  logApi('info', 'Custom API', 'Đã xóa toàn bộ trạng thái nghỉ của Custom Key & Model.');
+  showToast('Đã làm mới trạng thái toàn bộ Key & Model.');
+}
+
+async function testSingleCustomKey(id, externalSignal = null) {
+  const list = appState.settings.api.customKeys || [];
+  const k = list.find((x) => x.id === id);
+  if (!k) return false;
+  k.status = 'testing';
+  k.lastError = '';
+  renderCustomKeyList();
+
+  const localCtrl = externalSignal ? null : new AbortController();
+  const sig = externalSignal || localCtrl.signal;
+  const client = getApiClient();
+
+  try {
+    const res = await client.testCustomKey(k, {
+      signal: sig,
+      timeoutMs: 18000,
+      onKeyMutate: () => {
+        saveState();
+        renderCustomKeyList();
+      }
+    });
+    k.status = 'ok';
+    k.lastModel = res.model;
+    k.lastError = '';
+    k.cooldownUntil = 0;
+    saveState();
+    if (!externalSignal) showToast(res.message);
+    return true;
+  } catch (e) {
+    if (e?.code === 'USER_CANCELLED') {
+      k.status = 'ready';
+      k.lastError = 'Đã dừng kiểm tra';
+      return false;
+    }
+    if (e.status !== 429) {
+      k.status = 'error';
+      k.lastError = e.message;
+    }
+    saveState();
+    if (!externalSignal) showToast(e.message, 4500);
+    return false;
+  } finally {
+    if (k.status === 'testing') k.status = 'ready';
+    renderCustomKeyList();
+    updateApiHeaderBadge();
+  }
+}
+
+function setCustomKeyTestButtonsState(testing) {
+  const btnAll = document.getElementById('btn-test-all-custom');
+  const btnStop = document.getElementById('btn-stop-test-custom');
+  if (btnAll) btnAll.classList.toggle('hidden', testing);
+  if (btnStop) btnStop.classList.toggle('hidden', !testing);
+}
+
+function stopAllCustomKeyTests() {
+  stopCustomKeyTestRequested = true;
+  if (activeCustomKeyTestController) {
+    try { activeCustomKeyTestController.abort(); } catch {}
+  }
+  logApi('warn', 'CustomKeyTest', 'Người dùng đã bấm Dừng kiểm tra hàng loạt Custom Key.');
+  showToast('Đã dừng kiểm tra Custom Key.');
+}
+
+async function testAllCustomKeys() {
+  if (isTestingCustomKeys) return;
+  const list = (appState.settings.api.customKeys || []).filter((k) => k.enabled !== false);
+  if (!list.length) {
+    showToast('Chưa có Custom API Key nào đang bật để kiểm tra.');
+    return;
+  }
+  isTestingCustomKeys = true;
+  stopCustomKeyTestRequested = false;
+  activeCustomKeyTestController = new AbortController();
+  setCustomKeyTestButtonsState(true);
+
+  let okCount = 0;
+  try {
+    for (const k of list) {
+      if (stopCustomKeyTestRequested) break;
+      const ok = await testSingleCustomKey(k.id, activeCustomKeyTestController.signal);
+      if (ok) okCount++;
+    }
+    if (!stopCustomKeyTestRequested) {
+      showToast(`Hoàn tất kiểm tra: ${okCount}/${list.length} Custom Key hoạt động tốt.`);
+    }
+  } catch (e) {
+    logApi('err', 'CustomKeyTest', e.message);
+  } finally {
+    for (const k of (appState.settings.api.customKeys || [])) {
+      if (k.status === 'testing') k.status = 'ready';
+    }
+    isTestingCustomKeys = false;
+    stopCustomKeyTestRequested = false;
+    activeCustomKeyTestController = null;
+    setCustomKeyTestButtonsState(false);
+    saveState();
+    renderCustomKeyList();
+    updateApiHeaderBadge();
+  }
+}
+
+function renderCustomKeyList() {
+  const listEl = document.getElementById('api-custom-list');
+  const cntEl = document.getElementById('api-custom-count');
+  const keys = appState.settings.api.customKeys || [];
+  if (cntEl) cntEl.textContent = String(keys.length);
+  if (!listEl) return;
+
+  if (!keys.length) {
+    listEl.innerHTML = `<div class="card p-2.5 text-[11px] opacity-70 text-center">Chưa có Custom API Key nào. Thêm key Groq, OpenRouter, Cerebras, NVIDIA, Hugging Face, Z.ai, DeepSeek hoặc Mistral để dùng chung cùng Gemini.</div>`;
+    return;
+  }
+
+  const now = Date.now();
+  const apiClient = window.NshnApiClient;
+  listEl.innerHTML = keys.map((k) => {
+    const det = apiClient?.detectCustomProvider
+      ? apiClient.detectCustomProvider(k.key, k.label, k.customBaseUrl || k.baseUrl || '')
+      : { providerLabel: k.providerLabel || 'Custom' };
+    const providerBrand = k.providerId && k.providerId !== 'unknown'
+      ? (k.providerLabel || det.providerLabel)
+      : det.providerLabel;
+
+    const cooldownSummary = apiClient && typeof apiClient.getCustomKeyCooldownSummary === 'function'
+      ? apiClient.getCustomKeyCooldownSummary(k, 'default')
+      : { available: [], cooling: [], allCooling: false, totalModels: 0 };
+    const modelCooldowns = Array.isArray(cooldownSummary?.cooling) ? cooldownSummary.cooling : [];
+    const cooling = k.cooldownUntil > now || !!cooldownSummary?.allCooling;
+    const secLeft = k.cooldownUntil > now
+      ? Math.ceil((k.cooldownUntil - now) / 1000)
+      : (modelCooldowns[0]?.remainSec || 0);
+    const totalModels = cooldownSummary.totalModels || (Array.isArray(k.discoveredModels) ? k.discoveredModels.length : 0);
+
+    let badge = `<span class="opacity-65">Sẵn sàng${totalModels ? ` · ${totalModels} model` : ''}</span>`;
+    if (k.enabled === false) badge = `<span class="opacity-50">Đã tắt</span>`;
+    else if (k.status === 'testing') badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Đang dò model &amp; kiểm tra...</span></span>`;
+    else if (cooling) badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Nghỉ toàn bộ ${secLeft}s (429)</span></span>`;
+    else if (modelCooldowns.length) {
+      const mInfo = modelCooldowns.slice(0, 2).map((x) => `${x.model} (${x.remainSec}s)`).join(', ');
+      badge = `<span class="text-amber-600 font-semibold inline-flex items-center gap-1">${ico('clock', 12)}<span>Nghỉ riêng: ${esc(mInfo)} · Còn ${cooldownSummary.available.length} model sẵn sàng</span></span>`;
+    } else if (k.status === 'ok') {
+      const mText = k.lastModel ? ` · ${esc(k.lastModel)}` : '';
+      const cntText = totalModels > 1 ? ` (${totalModels} model)` : '';
+      badge = `<span class="text-emerald-600 font-semibold inline-flex items-center gap-1">${ico('check', 12)}<span>Hoạt động${mText}${cntText}</span></span>`;
+    } else if (k.status === 'error') {
+      badge = `<span class="text-rose-600 font-semibold inline-flex items-center gap-1">${ico('x', 12)}<span>Lỗi</span></span>`;
+    }
+
+    return `
+      <div class="card p-2.5 flex flex-col gap-1.5 text-xs max-w-full min-w-0 ${k.enabled === false ? 'opacity-60' : ''}">
+        <div class="flex items-center justify-between gap-2 min-w-0">
+          <div class="min-w-0 flex-1 break-words">
+            <span class="font-bold">${esc(k.label)}</span>
+            <span class="opacity-70 ml-1">· ${esc(providerBrand)}</span>
+            <span class="font-mono opacity-60 ml-1.5">${esc(maskKey(k.key))}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="testSingleCustomKey('${esc(k.id)}')" class="btn-outline px-2 py-1 rounded-lg text-[11px] font-semibold">Thử</button>
+            <button type="button" onclick="toggleCustomKey('${esc(k.id)}')" class="btn-outline px-2 py-1 rounded-lg text-[11px]">${k.enabled === false ? 'Bật' : 'Tắt'}</button>
+            <button type="button" onclick="deleteCustomKey('${esc(k.id)}')" class="btn-outline px-2 py-1 rounded-lg text-[11px] text-rose-600">Xóa</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] min-w-0">
+          <div class="min-w-0 break-words">${badge}</div>
+          ${k.lastError ? `<div class="text-rose-600 break-words max-w-full">${esc(k.lastError)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 function saveApiHub(notify = false) {
   saveCurrentProviderFields();
-  const cfg = ensureProviderConfig();
-  const cuUrl = document.getElementById('api-cu-url');
-  const cuKey = document.getElementById('api-cu-key');
-  const cuMod = document.getElementById('api-cu-model');
-  if (cuUrl) cfg.custom.url = cuUrl.value.trim();
-  if (cuKey) cfg.custom.key = cuKey.value.trim();
-  if (cuMod) cfg.custom.model = cuMod.value.trim();
   persistProviderConfig();
   updateApiHeaderBadge();
   if (notify) showToast('Đã lưu cấu hình API.');
@@ -3826,12 +4154,13 @@ function updateApiHeaderBadge() {
     return;
   }
 
-  // Fallback display if another provider is ready
+  // Fallback display if another provider or Custom Key is ready
   const other = client.PROVIDER_IDS.find((pid) => client.hasProviderConfigured(pid, cfg, appState.settings.api.geminiKeys));
   if (other) {
     btn.innerHTML = `${ico('key', 14)}<span>${esc(client.PROVIDER_DEFAULTS[other].label)}</span>`;
-  } else if (cfg.custom?.url && cfg.custom?.key && cfg.custom?.model) {
-    btn.innerHTML = `${ico('key', 14)}<span>Custom API</span>`;
+  } else if (typeof client.hasAnyCustomKeyConfigured === 'function' && client.hasAnyCustomKeyConfigured(cfg, appState.settings.api)) {
+    const firstCu = (appState.settings.api.customKeys || []).find((k) => k && k.enabled !== false && k.key?.trim());
+    btn.innerHTML = `${ico('key', 14)}<span>${esc(firstCu?.providerLabel || 'Custom API')}</span>`;
   } else {
     btn.innerHTML = `${ico('key', 14)}<span>Nhập API</span>`;
   }
@@ -3976,15 +4305,11 @@ function renderApiHub() {
   }
 
   renderGeminiKeyList();
-
-  const cuUrl = document.getElementById('api-cu-url');
-  const cuKey = document.getElementById('api-cu-key');
-  const cuMod = document.getElementById('api-cu-model');
-  if (cuUrl) cuUrl.value = cfg.custom?.url || '';
-  if (cuKey) cuKey.value = cfg.custom?.key || '';
-  if (cuMod) cuMod.value = cfg.custom?.model || '';
+  renderCustomKeyList();
+  updateCustomDetectPreview();
 
   setKeyTestButtonsState(isTestingKeys);
+  setCustomKeyTestButtonsState(isTestingCustomKeys);
   renderApiLogs();
 }
 
@@ -7010,6 +7335,7 @@ function exportBackup() {
   const safeCopy = JSON.parse(JSON.stringify(appState));
   if (safeCopy?.settings?.api) {
     safeCopy.settings.api.geminiKeys = [];
+    safeCopy.settings.api.customKeys = [];
     if (safeCopy.settings.api.fallback) {
       safeCopy.settings.api.fallback.openrouterKey = '';
       safeCopy.settings.api.fallback.groqKey = '';
@@ -7074,8 +7400,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v13';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=9', './audio-engine.js?v=11', './assistant-chat.js?v=1', './level-adapter.js?v=2', './hanzi-writer-studio.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v14';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=10', './audio-engine.js?v=11', './assistant-chat.js?v=1', './level-adapter.js?v=2', './hanzi-writer-studio.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -7212,7 +7538,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=13')
+    navigator.serviceWorker.register('./sw.js?v=14')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

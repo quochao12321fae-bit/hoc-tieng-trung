@@ -1,8 +1,8 @@
-const CACHE_NAME = 'nshn-pwa-v13';
+const CACHE_NAME = 'nshn-pwa-v14';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './api-client.js?v=9',
+  './api-client.js?v=10',
   './audio-engine.js?v=11',
   './assistant-chat.js?v=1',
   './level-adapter.js?v=2',
