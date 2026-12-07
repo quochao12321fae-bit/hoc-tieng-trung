@@ -249,6 +249,11 @@
       max-width: 100%;
       min-width: 0;
     }
+    /* Visual mask for API key inputs without triggering browser password manager */
+    .api-secret-masked {
+      -webkit-text-security: disc;
+      text-security: disc;
+    }
     .accent-soft {
       background-color: var(--bg-accent-soft);
       border: 1px solid rgba(179, 63, 46, 0.24);
@@ -712,11 +717,11 @@
 
         <!-- Composer -->
         <div class="flex items-end gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
-          <textarea id="story-input" translate="no" rows="1" placeholder="Nhập hành động điều khiển hoặc nói tiếng Trung..." oninput="autoGrowTextarea(this)" class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none resize-none max-h-24 break-words" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitStoryTurn();}"></textarea>
-          <button id="btn-voice-play" onclick="startVoiceToPlay('story-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
+          <textarea id="story-input" translate="no" rows="1" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Nhập hành động điều khiển hoặc nói tiếng Trung..." oninput="autoGrowTextarea(this)" class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none resize-none max-h-24 break-words" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitStoryTurn();}"></textarea>
+          <button type="button" id="btn-voice-play" onclick="startVoiceToPlay('story-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
             <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
           </button>
-          <button id="btn-story-send" onclick="submitStoryTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+          <button type="button" id="btn-story-send" onclick="submitStoryTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <span>Gửi</span>
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
           </button>
@@ -785,11 +790,11 @@
         </button>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
-        <input id="sandbox-input" translate="no" type="text" placeholder="Trao đổi kịch bản đồng nhân, yêu cầu liệt kê nhân vật hoặc gõ 'Bắt đầu'..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none" onkeydown="if(event.key==='Enter') submitSandboxTurn()" />
-        <button id="btn-sb-mic" onclick="startVoiceToPlay('sandbox-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung (zh-CN)" aria-label="Nói tiếng Trung">
+        <input id="sandbox-input" translate="no" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Trao đổi kịch bản đồng nhân, yêu cầu liệt kê nhân vật hoặc gõ 'Bắt đầu'..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none" onkeydown="if(event.key==='Enter') submitSandboxTurn()" />
+        <button type="button" id="btn-sb-mic" onclick="startVoiceToPlay('sandbox-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung (zh-CN)" aria-label="Nói tiếng Trung">
           <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
         </button>
-        <button id="btn-sb-send" onclick="submitSandboxTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <button type="button" id="btn-sb-send" onclick="submitSandboxTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <span>Gửi</span>
           <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
         </button>
@@ -817,8 +822,8 @@
           <span>AI Kiến tạo nhanh từ 1 câu ý tưởng</span>
         </label>
         <div class="flex gap-2 min-w-0 max-w-full">
-          <input id="forge-idea" type="text" placeholder="VD: Kỹ sư người Việt sang Thâm Quyến đàm phán dự án..." class="flex-1 min-w-0 w-0 card rounded-lg px-3 py-2 text-xs outline-none" />
-          <button id="btn-ai-forge" onclick="aiQuickForge()" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap">Kiến tạo</button>
+          <input id="forge-idea" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="VD: Kỹ sư người Việt sang Thâm Quyến đàm phán dự án..." class="flex-1 min-w-0 w-0 card rounded-lg px-3 py-2 text-xs outline-none" />
+          <button type="button" id="btn-ai-forge" onclick="aiQuickForge()" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 whitespace-nowrap">Kiến tạo</button>
         </div>
       </div>
 
@@ -833,12 +838,12 @@
 
       <div id="forge-canon-box" class="hidden">
         <label class="text-xs font-bold" style="color: var(--accent);">Tên bộ truyện gốc (Đồng nhân)</label>
-        <input id="forge-canon" type="text" placeholder="VD: Phàm Nhân Tu Tiên, Mục Thần Ký..." class="w-full subtle px-3 py-2 mt-1 outline-none" />
+        <input id="forge-canon" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="VD: Phàm Nhân Tu Tiên, Mục Thần Ký..." class="w-full subtle px-3 py-2 mt-1 outline-none" />
       </div>
 
       <div class="space-y-1.5">
         <label class="text-xs font-bold uppercase opacity-75">Tên nhân vật bằng chữ Hán (Tự dịch Hán Việt &amp; Pinyin)</label>
-        <input id="forge-name-zh" translate="no" type="text" placeholder="VD: 韩立, 陆嘉辉, 秦牧" oninput="updateForgeNamePreview()" class="w-full subtle px-3.5 py-2.5 text-base zh-font outline-none" />
+        <input id="forge-name-zh" translate="no" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="VD: 韩立, 陆嘉辉, 秦牧" oninput="updateForgeNamePreview()" class="w-full subtle px-3.5 py-2.5 text-base zh-font outline-none" />
         <div id="forge-name-preview" class="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-lg subtle">
           <span id="forge-name-preview-text" class="opacity-75">Nhập chữ Hán để tự động chuyển Hán Việt &amp; Pinyin...</span>
           <button type="button" onclick="toggleManualNameEdit()" class="font-semibold shrink-0 inline-flex items-center gap-1" style="color: var(--accent);">
@@ -847,17 +852,17 @@
           </button>
         </div>
         <div id="forge-manual-override" class="hidden grid grid-cols-2 gap-2 pt-1">
-          <input id="forge-name-vi-ov" type="text" placeholder="Hán Việt (tùy chỉnh)" class="subtle px-2.5 py-1.5 text-xs outline-none" />
-          <input id="forge-name-py-ov" type="text" placeholder="Pinyin (tùy chỉnh)" class="subtle px-2.5 py-1.5 text-xs outline-none" />
+          <input id="forge-name-vi-ov" type="text" autocomplete="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Hán Việt (tùy chỉnh)" class="subtle px-2.5 py-1.5 text-xs outline-none" />
+          <input id="forge-name-py-ov" type="text" autocomplete="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Pinyin (tùy chỉnh)" class="subtle px-2.5 py-1.5 text-xs outline-none" />
         </div>
       </div>
 
       <div class="grid grid-cols-3 gap-2.5">
-        <input id="forge-age" type="number" value="25" placeholder="Tuổi" class="subtle px-3 py-2 outline-none" />
-        <input id="forge-role" type="text" placeholder="Vai trò / Cảnh giới" class="col-span-2 subtle px-3 py-2 outline-none" />
+        <input id="forge-age" type="number" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" value="25" placeholder="Tuổi" class="subtle px-3 py-2 outline-none" />
+        <input id="forge-role" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Vai trò / Cảnh giới" class="col-span-2 subtle px-3 py-2 outline-none" />
       </div>
       <div class="space-y-2">
-        <input id="forge-location" type="text" placeholder="Địa điểm khởi đầu" class="w-full subtle px-3 py-2 outline-none" />
+        <input id="forge-location" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Địa điểm khởi đầu" class="w-full subtle px-3 py-2 outline-none" />
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="text-[11px] font-semibold opacity-75">Cấp độ HSK</label>
@@ -891,12 +896,12 @@
           </div>
         </div>
       </div>
-      <textarea id="forge-personality" rows="2" placeholder="Tính cách &amp; khí chất nhân vật chính..." class="w-full subtle px-3 py-2 outline-none"></textarea>
-      <textarea id="forge-opening" rows="3" placeholder="Bối cảnh mở màn Chương 1..." class="w-full subtle px-3 py-2 outline-none"></textarea>
+      <textarea id="forge-personality" rows="2" autocomplete="off" data-form-type="other" placeholder="Tính cách &amp; khí chất nhân vật chính..." class="w-full subtle px-3 py-2 outline-none"></textarea>
+      <textarea id="forge-opening" rows="3" autocomplete="off" data-form-type="other" placeholder="Bối cảnh mở màn Chương 1..." class="w-full subtle px-3 py-2 outline-none"></textarea>
     </div>
     <div class="p-3.5 border-t safe-bottom flex justify-end gap-2" style="border-color: var(--border);">
-      <button onclick="closeModal('modal-forge')" class="btn-outline px-4 py-2 rounded-xl text-xs sm:text-sm">Hủy</button>
-      <button onclick="createForgedLife()" class="btn-primary px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
+      <button type="button" onclick="closeModal('modal-forge')" class="btn-outline px-4 py-2 rounded-xl text-xs sm:text-sm">Hủy</button>
+      <button type="button" onclick="createForgedLife()" class="btn-primary px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
         <span>Bắt đầu cuộc đời này</span>
         <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
       </button>
@@ -1005,7 +1010,7 @@
     <div class="border-t p-3 safe-bottom space-y-2 max-w-full min-w-0 overflow-x-clip shrink-0" style="border-color: var(--border);">
       <div id="assistant-quick-prompts" class="flex gap-1.5 overflow-x-auto pb-0.5 text-[11px] max-w-full"></div>
       <div class="flex items-center gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
-        <input id="assistant-input" translate="no" type="text" placeholder="Nhắn tiếng Trung hoặc tiếng Việt với AI助手..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2 text-xs sm:text-sm outline-none" onkeydown="if(event.key==='Enter') submitAssistantMsg()" />
+        <input id="assistant-input" translate="no" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Nhắn tiếng Trung hoặc tiếng Việt với AI助手..." class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2 text-xs sm:text-sm outline-none" onkeydown="if(event.key==='Enter') submitAssistantMsg()" />
         <button id="btn-asst-mic" type="button" onclick="startVoiceToPlay('assistant-input', this)" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
           <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
         </button>
@@ -1394,7 +1399,7 @@
               <span id="api-prov-key-mask" class="font-mono opacity-60"></span>
             </div>
             <div class="flex gap-1.5">
-              <input id="api-prov-key" type="password" autocomplete="off" spellcheck="false" placeholder="Dán API Key..." oninput="saveCurrentProviderFields()" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none" />
+              <input id="api-prov-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Dán API Key..." oninput="saveCurrentProviderFields()" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
               <button type="button" id="btn-toggle-prov-key" onclick="toggleProviderKeyVisibility()" class="btn-outline w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0" title="Hiện / Ẩn API Key" aria-label="Hiện / Ẩn API Key">
                 <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
@@ -1405,7 +1410,7 @@
           <!-- Model mặc định / tùy chọn + gợi ý nhanh -->
           <div class="space-y-1.5">
             <label for="api-prov-model" class="text-[11px] font-semibold opacity-85 block">Model (để trống = dùng model mặc định)</label>
-            <input id="api-prov-model" type="text" autocomplete="off" spellcheck="false" placeholder="VD: gemini-4-hydrogen" oninput="saveCurrentProviderFields()" class="w-full card rounded-lg px-2.5 py-2 font-mono text-xs outline-none" />
+            <input id="api-prov-model" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="VD: gemini-4-hydrogen" oninput="saveCurrentProviderFields()" class="w-full card rounded-lg px-2.5 py-2 font-mono text-xs outline-none" />
             <div id="api-prov-model-chips" class="flex flex-wrap gap-1.5"></div>
           </div>
 
@@ -1415,7 +1420,7 @@
               <label for="api-prov-endpoint" class="font-semibold opacity-85">Endpoint API (HTTPS)</label>
               <button type="button" onclick="resetCurrentProviderEndpoint()" class="opacity-70 hover:opacity-100 underline underline-offset-2">Khôi phục mặc định</button>
             </div>
-            <input id="api-prov-endpoint" type="url" autocomplete="off" spellcheck="false" oninput="saveCurrentProviderFields()" class="w-full card rounded-lg px-2.5 py-1.5 font-mono text-[11px] outline-none" />
+            <input id="api-prov-endpoint" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" oninput="saveCurrentProviderFields()" class="w-full card rounded-lg px-2.5 py-1.5 font-mono text-[11px] outline-none" />
           </div>
 
           <!-- Kiểm tra kết nối nhanh (Test API) -->
@@ -1453,9 +1458,9 @@
             </div>
 
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="api-new-label" type="text" placeholder="Tên gợi nhớ (VD: Key 2)" class="sm:w-1/3 card rounded-lg px-2.5 py-2 text-xs outline-none" />
+              <input id="api-new-label" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Tên gợi nhớ (VD: Key 2)" class="sm:w-1/3 card rounded-lg px-2.5 py-2 text-xs outline-none" />
               <div class="flex gap-2 flex-1">
-                <input id="api-new-key" type="password" placeholder="Dán API Key Gemini bổ sung (AIza...)" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleGeminiKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none" />
+                <input id="api-new-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Dán API Key Gemini bổ sung (AIza...)" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleGeminiKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
                 <button type="button" onclick="addSingleGeminiKey()" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0">Thêm</button>
               </div>
             </div>
@@ -1463,7 +1468,7 @@
             <details class="text-xs">
               <summary class="cursor-pointer opacity-75 hover:opacity-100 font-medium py-1 select-none">+ Dán hàng loạt nhiều Key Gemini (mỗi dòng 1 key)</summary>
               <div class="mt-2 space-y-2">
-                <textarea id="api-bulk-keys" rows="3" placeholder="AIzaSy...&#10;AIzaSy..." class="w-full card rounded-lg px-2.5 py-2 font-mono text-xs outline-none"></textarea>
+                <textarea id="api-bulk-keys" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="AIzaSy...&#10;AIzaSy..." class="w-full card rounded-lg px-2.5 py-2 font-mono text-xs outline-none"></textarea>
                 <button type="button" onclick="addBulkGeminiKeys()" class="btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold">Nạp danh sách Key</button>
               </div>
             </details>
@@ -1496,10 +1501,10 @@
                 <span>Test Custom</span>
               </button>
             </div>
-            <input id="api-cu-url" type="url" placeholder="Base URL (VD: https://api.deepseek.com/v1/chat/completions)" oninput="saveApiHub(false)" class="w-full card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
+            <input id="api-cu-url" type="text" inputmode="url" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Base URL (VD: https://api.deepseek.com/v1/chat/completions)" oninput="saveApiHub(false)" class="w-full card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="api-cu-key" type="password" placeholder="API Key" oninput="saveApiHub(false)" class="card rounded-lg px-2.5 py-1.5 font-mono text-xs outline-none" />
-              <input id="api-cu-model" type="text" placeholder="Tên Model" oninput="saveApiHub(false)" class="card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
+              <input id="api-cu-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="API Key" oninput="saveApiHub(false)" class="card rounded-lg px-2.5 py-1.5 font-mono text-xs outline-none api-secret-masked" />
+              <input id="api-cu-model" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Tên Model" oninput="saveApiHub(false)" class="card rounded-lg px-2.5 py-1.5 text-xs outline-none" />
             </div>
           </div>
         </details>
@@ -1591,17 +1596,17 @@
       <input type="hidden" id="npc-edit-index" value="-1" />
       <div>
         <label class="font-bold opacity-75">Tên NPC bằng chữ Hán (Tự dịch Hán Việt &amp; Pinyin)</label>
-        <input id="npc-add-zh" translate="no" type="text" placeholder="VD: 林伟, 司婆婆" oninput="updateNpcNamePreview()" class="w-full subtle px-3 py-2 mt-1 text-base zh-font outline-none" />
+        <input id="npc-add-zh" translate="no" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="VD: 林伟, 司婆婆" oninput="updateNpcNamePreview()" class="w-full subtle px-3 py-2 mt-1 text-base zh-font outline-none" />
         <div id="npc-add-preview" class="text-[11px] opacity-75 mt-1">Hán Việt: ... · Pinyin: ...</div>
       </div>
       <div class="grid grid-cols-3 gap-2">
-        <input id="npc-add-role" type="text" placeholder="Vai trò / Cảnh giới" class="col-span-2 subtle px-3 py-2 outline-none" />
-        <input id="npc-add-aff" type="number" min="0" max="100" value="50" placeholder="Thiện cảm" class="subtle px-3 py-2 outline-none" title="Điểm thiện cảm (0-100)" />
+        <input id="npc-add-role" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Vai trò / Cảnh giới" class="col-span-2 subtle px-3 py-2 outline-none" />
+        <input id="npc-add-aff" type="number" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" min="0" max="100" value="50" placeholder="Thiện cảm" class="subtle px-3 py-2 outline-none" title="Điểm thiện cảm (0-100)" />
       </div>
-      <textarea id="npc-add-app" rows="2" placeholder="Ngoại hình &amp; thần thái..." class="w-full subtle px-3 py-2 outline-none"></textarea>
-      <textarea id="npc-add-psy" rows="2" placeholder="Tính cách / Tâm lý..." class="w-full subtle px-3 py-2 outline-none"></textarea>
-      <textarea id="npc-add-thought" rows="2" placeholder="Suy nghĩ thầm kín hiện tại..." class="w-full subtle px-3 py-2 outline-none"></textarea>
-      <button onclick="saveManualNpc()" class="btn-primary w-full py-2.5 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5">
+      <textarea id="npc-add-app" rows="2" autocomplete="off" data-form-type="other" placeholder="Ngoại hình &amp; thần thái..." class="w-full subtle px-3 py-2 outline-none"></textarea>
+      <textarea id="npc-add-psy" rows="2" autocomplete="off" data-form-type="other" placeholder="Tính cách / Tâm lý..." class="w-full subtle px-3 py-2 outline-none"></textarea>
+      <textarea id="npc-add-thought" rows="2" autocomplete="off" data-form-type="other" placeholder="Suy nghĩ thầm kín hiện tại..." class="w-full subtle px-3 py-2 outline-none"></textarea>
+      <button type="button" onclick="saveManualNpc()" class="btn-primary w-full py-2.5 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5">
         <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
         <span>Lưu NPC vào Sổ Tay</span>
       </button>
@@ -3340,7 +3345,10 @@ function toggleProviderKeyVisibility() {
   providerKeyVisible = !providerKeyVisible;
   const keyEl = document.getElementById('api-prov-key');
   const btn = document.getElementById('btn-toggle-prov-key');
-  if (keyEl) keyEl.type = providerKeyVisible ? 'text' : 'password';
+  if (keyEl) {
+    keyEl.type = 'text';
+    keyEl.classList.toggle('api-secret-masked', !providerKeyVisible);
+  }
   if (btn) btn.innerHTML = ico(providerKeyVisible ? 'eyeOff' : 'eye', 14);
 }
 
@@ -3829,7 +3837,8 @@ function renderApiHub() {
   if (maskEl) maskEl.textContent = pCfg.apiKey ? `Đã lưu: ${maskKey(pCfg.apiKey)}` : (pid === 'gemini' && client.runtime.serverGeminiReady ? 'Đang dùng Gemini Server' : 'Chưa nhập key');
   if (keyEl) {
     keyEl.value = pCfg.apiKey || '';
-    keyEl.type = providerKeyVisible ? 'text' : 'password';
+    keyEl.type = 'text';
+    keyEl.classList.toggle('api-secret-masked', !providerKeyVisible);
     keyEl.placeholder = `API Key ${preset.label} (${preset.keyPlaceholder})`;
   }
   if (eyeBtn) eyeBtn.innerHTML = ico(providerKeyVisible ? 'eyeOff' : 'eye', 14);
