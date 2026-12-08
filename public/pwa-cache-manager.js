@@ -925,8 +925,12 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     }
   }
 
+  function isPlayingChapterAudioElement() {
+    return Boolean(segmentAudioEl && !segmentAudioEl.paused && !segmentAudioEl.ended);
+  }
+
   function isPlayingChapterAudio() {
-    if (segmentAudioEl && !segmentAudioEl.paused && !segmentAudioEl.ended) return true;
+    if (isPlayingChapterAudioElement()) return true;
     if (autoPlayerState.active && !autoPlayerState.paused) return true;
     return false;
   }
@@ -1461,6 +1465,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     getCachedChapterAudio,
     buildChapterAudioTrack,
     playCachedChapterSentence,
+    isPlayingChapterAudioElement,
     isPlayingChapterAudio,
     stopChapterSegmentPlayback,
     startAutoPlay,

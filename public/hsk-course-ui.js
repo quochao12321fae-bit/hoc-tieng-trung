@@ -1288,8 +1288,9 @@ YÊU CẦU CẤU TRÚC JSON BẮT BUỘC:
               <span>${isSaved ? 'Đã có trong Sổ Tay' : '+ Lưu Sổ Tay'}</span>
             </button>
             <button type="button" onclick="NshnHskCourse.toggleHardWord('${esc(lesson.id)}', '${esc(safeZh)}')"
-              class="${isHard ? 'bg-amber-500/20 text-amber-700 font-bold' : 'btn-outline opacity-80'} px-3 py-1.5 min-h-[36px] rounded-lg font-semibold">
-              ${isHard ? 'Đã đánh dấu khó ★' : 'Đánh dấu khó'}
+              class="${isHard ? 'bg-amber-500/20 text-amber-700 font-bold' : 'btn-outline opacity-80'} px-3 py-1.5 min-h-[36px] rounded-lg font-semibold inline-flex items-center gap-1.5">
+              <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" ${isHard ? 'fill="currentColor"' : ''}/></svg>
+              <span>${isHard ? 'Đã đánh dấu khó' : 'Đánh dấu khó'}</span>
             </button>
           </div>
         </div>`;
@@ -1474,8 +1475,11 @@ YÊU CẦU CẤU TRÚC JSON BẮT BUỘC:
           </div>`;
       } else if (res && res.mode === 'mic') {
         const kwBadges = (res.keywordStatus || []).map((k) => `
-          <span class="px-2 py-0.5 rounded text-xs zh-font font-semibold ${k.hit ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-600'}">
-            ${esc(k.kw)} ${k.hit ? '✓' : '✗'}
+          <span class="px-2 py-0.5 rounded text-xs zh-font font-semibold inline-flex items-center gap-1 ${k.hit ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-600'}">
+            <span>${esc(k.kw)}</span>
+            ${k.hit
+              ? '<svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>'
+              : '<svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'}
           </span>`).join('');
         feedbackHtml = `
           <div class="subtle p-3 space-y-2 text-xs">

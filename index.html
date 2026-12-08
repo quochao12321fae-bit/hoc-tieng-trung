@@ -31,80 +31,218 @@
   <script src="https://cdn.tailwindcss.com"></script>
 
   <style>
-    /* ==================== 5 EDITORIAL THEMES ==================== */
-    :root, body[data-theme="tuyen-chi"] {
-      --bg-page: #f7f3eb;
-      --bg-card: #ffffff;
-      --bg-subtle: #f1ebe0;
-      --bg-accent-soft: #fdf3e7;
-      --border: #e5dccd;
-      --text-main: #2a2420;
-      --text-muted: #6c625a;
-      --accent: #b33f2e;
-      --accent-hover: #963223;
-      --zh-color: #9b2c1f;
-      --rt-color: #7a6f66;
-      --theme-hex: #f7f3eb;
-    }
-
-    body[data-theme="muc-dem"] {
-      --bg-page: #0f141c;
-      --bg-card: #18202c;
-      --bg-subtle: #202a3a;
-      --bg-accent-soft: #28231c;
-      --border: #2c384a;
-      --text-main: #eef2f6;
-      --text-muted: #94a3b8;
-      --accent: #e06b57;
-      --accent-hover: #ec7e6b;
-      --zh-color: #fde047;
-      --rt-color: #94a3b8;
-      --theme-hex: #0f141c;
-    }
-
-    body[data-theme="truc-lam"] {
-      --bg-page: #edf3ee;
-      --bg-card: #f9fcf9;
-      --bg-subtle: #e1ece3;
-      --bg-accent-soft: #e6f2e2;
-      --border: #cde0d1;
-      --text-main: #1d3126;
-      --text-muted: #50695b;
-      --accent: #2a765a;
-      --accent-hover: #215e47;
-      --zh-color: #1c5c44;
-      --rt-color: #567363;
-      --theme-hex: #edf3ee;
-    }
-
-    body[data-theme="hai-lam"] {
-      --bg-page: #eef3f8;
-      --bg-card: #ffffff;
-      --bg-subtle: #e3ebf4;
-      --bg-accent-soft: #e6f0fa;
-      --border: #cfdceb;
-      --text-main: #1b2a3d;
-      --text-muted: #556a82;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --zh-color: #1e40af;
-      --rt-color: #5c718a;
-      --theme-hex: #eef3f8;
-    }
-
+    /* ==================== 10 CSS VARIABLE THEME PRESETS ==================== */
+    :root,
+    body[data-theme="giay-co-dien"],
+    body[data-theme="tuyen-chi"],
     body[data-theme="co-thu"] {
-      --bg-page: #efe4cf;
-      --bg-card: #f9f1e1;
-      --bg-subtle: #e7d8bc;
-      --bg-accent-soft: #f3e2bf;
-      --border: #d6c3a3;
-      --text-main: #392c1e;
-      --text-muted: #6e5a44;
-      --accent: #8c3724;
-      --accent-hover: #702a1a;
-      --zh-color: #7a2916;
-      --rt-color: #77624c;
-      --theme-hex: #efe4cf;
+      color-scheme: light;
+      --bg-main: #F6F0E6;
+      --bg-page: var(--bg-main);
+      --bg-card: #FCF9F3;
+      --bg-sub: #EDE4D5;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #F7EAE6;
+      --accent-border: rgba(122, 46, 46, 0.24);
+      --border: #DFD4C2;
+      --text-main: #2E2118;
+      --text-muted: #6C5B4D;
+      --accent: #7A2E2E;
+      --accent-hover: #622323;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #7A2E2E;
+      --rt-color: #776455;
+      --theme-hex: #F6F0E6;
+    }
+
+    body[data-theme="matcha"],
+    body[data-theme="truc-lam"] {
+      color-scheme: light;
+      --bg-main: #EDF3EE;
+      --bg-page: var(--bg-main);
+      --bg-card: #F8FBF8;
+      --bg-sub: #E1ECE3;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #DFECE2;
+      --accent-border: rgba(30, 53, 40, 0.24);
+      --border: #C9DDD0;
+      --text-main: #1E3528;
+      --text-muted: #4D6A59;
+      --accent: #1E3528;
+      --accent-hover: #14261C;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #1E3528;
+      --rt-color: #52705E;
+      --theme-hex: #EDF3EE;
+    }
+
+    body[data-theme="clean-slate"],
+    body[data-theme="hai-lam"] {
+      color-scheme: light;
+      --bg-main: #F8FAFC;
+      --bg-page: var(--bg-main);
+      --bg-card: #FFFFFF;
+      --bg-sub: #F1F5F9;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #EFF6FF;
+      --accent-border: rgba(29, 78, 216, 0.22);
+      --border: #E2E8F0;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --accent: #1D4ED8;
+      --accent-hover: #1E40AF;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #1E3A8A;
+      --rt-color: #64748B;
+      --theme-hex: #F8FAFC;
+    }
+
+    body[data-theme="ink-wash"] {
+      color-scheme: light;
+      --bg-main: #EAEAEA;
+      --bg-page: var(--bg-main);
+      --bg-card: #F5F5F5;
+      --bg-sub: #DFDFDF;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #E3E3E6;
+      --accent-border: rgba(24, 24, 27, 0.24);
+      --border: #CBCBCB;
+      --text-main: #18181B;
+      --text-muted: #52525B;
+      --accent: #18181B;
+      --accent-hover: #27272A;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #09090B;
+      --rt-color: #52525B;
+      --theme-hex: #EAEAEA;
+    }
+
+    body[data-theme="sakura"] {
+      color-scheme: light;
+      --bg-main: #FDF4F6;
+      --bg-page: var(--bg-main);
+      --bg-card: #FFFFFF;
+      --bg-sub: #F8E8EC;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #FCE7EE;
+      --accent-border: rgba(157, 23, 77, 0.24);
+      --border: #EED5DC;
+      --text-main: #3B2830;
+      --text-muted: #7A5C68;
+      --accent: #9D174D;
+      --accent-hover: #831843;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #9D174D;
+      --rt-color: #84606F;
+      --theme-hex: #FDF4F6;
+    }
+
+    body[data-theme="sandstone"] {
+      color-scheme: light;
+      --bg-main: #F3ECE0;
+      --bg-page: var(--bg-main);
+      --bg-card: #FBF7F0;
+      --bg-sub: #E9DEC9;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #F7E8D2;
+      --accent-border: rgba(180, 83, 9, 0.25);
+      --border: #DDD0BA;
+      --text-main: #3E3226;
+      --text-muted: #766350;
+      --accent: #B45309;
+      --accent-hover: #92400E;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #9A3412;
+      --rt-color: #7D6853;
+      --theme-hex: #F3ECE0;
+    }
+
+    body[data-theme="nordic-frost"] {
+      color-scheme: light;
+      --bg-main: #EFF4F8;
+      --bg-page: var(--bg-main);
+      --bg-card: #F9FCFE;
+      --bg-sub: #E2ECF3;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #E2F2F0;
+      --accent-border: rgba(15, 118, 110, 0.24);
+      --border: #CEDCE7;
+      --text-main: #1E293B;
+      --text-muted: #52657A;
+      --accent: #0F766E;
+      --accent-hover: #115E59;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #0F766E;
+      --rt-color: #546A7E;
+      --theme-hex: #EFF4F8;
+    }
+
+    body[data-theme="midnight-amber"],
+    body[data-theme="muc-dem"] {
+      color-scheme: dark;
+      --bg-main: #141619;
+      --bg-page: var(--bg-main);
+      --bg-card: #1C1F24;
+      --bg-sub: #24282F;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #2C2316;
+      --accent-border: rgba(217, 119, 6, 0.34);
+      --border: #2E333C;
+      --text-main: #E5DEC9;
+      --text-muted: #A49B86;
+      --accent: #D97706;
+      --accent-hover: #F59E0B;
+      --btn-primary-text: #FFFFFF;
+      --zh-color: #F4CE88;
+      --rt-color: #9F9682;
+      --theme-hex: #141619;
+    }
+
+    body[data-theme="forest-night"] {
+      color-scheme: dark;
+      --bg-main: #0F1915;
+      --bg-page: var(--bg-main);
+      --bg-card: #15241E;
+      --bg-sub: #1C2F27;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #132D24;
+      --accent-border: rgba(16, 185, 129, 0.34);
+      --border: #243C32;
+      --text-main: #DCE6E1;
+      --text-muted: #8EA89B;
+      --accent: #10B981;
+      --accent-hover: #34D399;
+      --btn-primary-text: #052E16;
+      --zh-color: #6EE7B7;
+      --rt-color: #8EA89B;
+      --theme-hex: #0F1915;
+    }
+
+    body[data-theme="oled-dark"] {
+      color-scheme: dark;
+      --bg-main: #09090B;
+      --bg-page: var(--bg-main);
+      --bg-card: #111114;
+      --bg-sub: #18181C;
+      --bg-subtle: var(--bg-sub);
+      --bg-accent-soft: #26200D;
+      --accent-border: rgba(234, 179, 8, 0.36);
+      --border: #27272A;
+      --text-main: #E4E4E7;
+      --text-muted: #A1A1AA;
+      --accent: #EAB308;
+      --accent-hover: #FACC15;
+      --btn-primary-text: #18181B;
+      --zh-color: #FDE047;
+      --rt-color: #A1A1AA;
+      --theme-hex: #09090B;
+    }
+
+    body[data-theme="midnight-amber"] .border-black\/10,
+    body[data-theme="forest-night"] .border-black\/10,
+    body[data-theme="oled-dark"] .border-black\/10,
+    body[data-theme="muc-dem"] .border-black\/10 {
+      border-color: var(--border) !important;
     }
 
     /* ==================== TYPOGRAPHY TOKENS & UI SCALE ==================== */
@@ -141,11 +279,229 @@
       overflow-x: hidden;
       overflow-x: clip;
       min-height: 100dvh;
+      transition: background-color 0.24s ease, color 0.24s ease;
     }
 
     body {
       display: flex;
       flex-direction: column;
+    }
+
+    .safe-header, .card, .subtle, .accent-soft, #notebook-panel, #story-chapter-nav {
+      transition: background-color 0.24s ease, color 0.24s ease, border-color 0.24s ease;
+    }
+
+    /* ==================== 3 RESPONSIVE LAYOUT MODES (STANDARD / ZEN / SCRIPT) ==================== */
+    #story-chapter-nav {
+      display: none;
+    }
+
+    #notebook-panel {
+      display: flex;
+      position: fixed;
+      inset: 0 0 0 auto;
+      z-index: 40;
+      width: min(92vw, 360px);
+      box-shadow: -12px 0 32px rgba(0, 0, 0, 0.24);
+      transform: translateX(102%);
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.24s ease, background-color 0.24s ease, color 0.24s ease, border-color 0.24s ease;
+    }
+
+    #notebook-panel.notebook-drawer-open {
+      transform: translateX(0);
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #notebook-drawer-backdrop {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+
+    body.nb-backdrop-visible #notebook-drawer-backdrop {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #notebook-close-btn {
+      display: inline-flex;
+    }
+
+    /* Standard & Script Modes on Tablet & Desktop (>= 768px): 3-Column Standard Workspace */
+    @media (min-width: 768px) {
+      body[data-layout-mode="standard"] #story-workspace,
+      body[data-layout-mode="script"] #story-workspace {
+        max-width: 82rem;
+      }
+
+      body[data-layout-mode="standard"] #story-chapter-nav {
+        display: flex;
+        width: 196px;
+      }
+
+      body[data-layout-mode="standard"] #notebook-panel,
+      body[data-layout-mode="script"] #notebook-panel {
+        display: flex;
+        position: static;
+        inset: auto;
+        width: 268px;
+        box-shadow: none;
+        transform: none;
+        visibility: visible;
+        pointer-events: auto;
+      }
+
+      body[data-layout-mode="standard"] #notebook-close-btn,
+      body[data-layout-mode="script"] #notebook-close-btn {
+        display: none;
+      }
+
+      body[data-layout-mode="standard"] #notebook-drawer-backdrop,
+      body[data-layout-mode="script"] #notebook-drawer-backdrop {
+        display: none !important;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      body[data-layout-mode="standard"] #story-chapter-nav {
+        width: 224px;
+      }
+
+      body[data-layout-mode="standard"] #notebook-panel,
+      body[data-layout-mode="script"] #notebook-panel {
+        width: 332px;
+      }
+    }
+
+    /* Zen Reader Mode: Hide sidebars everywhere, center 680px reading column, Notebook slides over as Drawer */
+    body[data-layout-mode="zen"] #story-workspace {
+      max-width: 100%;
+    }
+
+    body[data-layout-mode="zen"] #story-chapter-nav {
+      display: none !important;
+    }
+
+    body[data-layout-mode="zen"] #story-feed {
+      max-width: 680px;
+      width: 100%;
+      margin-inline: auto;
+    }
+
+    body[data-layout-mode="zen"] #story-composer-inner {
+      max-width: 680px;
+      width: 100%;
+      margin-inline: auto;
+    }
+
+    body[data-layout-mode="zen"] #notebook-panel {
+      display: flex;
+      position: fixed;
+      inset: 0 0 0 auto;
+      z-index: 40;
+      width: min(92vw, 380px);
+      box-shadow: -14px 0 36px rgba(0, 0, 0, 0.28);
+    }
+
+    body[data-layout-mode="zen"] #notebook-close-btn {
+      display: inline-flex;
+    }
+
+    /* Chat & Script Mode: Stage-direction narration + Left/Right role bubbles */
+    .script-narration {
+      font-size: calc(var(--vi-size) * 0.94);
+      opacity: 0.84;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .script-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      user-select: none;
+    }
+
+    .script-bubble-left {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 16px 16px 16px 4px;
+    }
+
+    .script-bubble-right {
+      background-color: var(--bg-accent-soft);
+      border: 1px solid var(--accent-border, var(--border));
+      border-radius: 16px 16px 4px 16px;
+    }
+
+    /* Compact Theme Preset Tiles (46px) & Layout Mode Studio Selector Cards */
+    .theme-preset-card {
+      height: 46px;
+      min-height: 46px;
+      border: 1.5px solid var(--border);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border-radius: 11px;
+      padding: 0 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .theme-swatch-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      flex-shrink: 0;
+      position: relative;
+      border: 1.5px solid rgba(128, 128, 128, 0.34);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .theme-swatch-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+    }
+
+    .layout-mode-card {
+      border: 1.5px solid var(--border);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border-radius: 12px;
+      transition: border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+      text-align: left;
+    }
+
+    .theme-preset-card:hover,
+    .layout-mode-card:hover {
+      border-color: var(--accent);
+    }
+
+    .theme-preset-card.is-active,
+    .layout-mode-card.is-active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-border, rgba(122, 46, 46, 0.24));
     }
 
     body.app-locked-viewport {
@@ -263,15 +619,15 @@
     }
     .accent-soft {
       background-color: var(--bg-accent-soft);
-      border: 1px solid rgba(179, 63, 46, 0.24);
+      border: 1px solid var(--accent-border, rgba(122, 46, 46, 0.24));
       border-radius: 12px;
       max-width: 100%;
       min-width: 0;
     }
     .btn-primary {
       background-color: var(--accent);
-      color: #ffffff;
-      transition: background-color 0.15s ease, opacity 0.15s ease;
+      color: var(--btn-primary-text, #ffffff);
+      transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
     }
     .btn-primary:hover { background-color: var(--accent-hover); }
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -291,14 +647,14 @@
     }
     .btn-danger:hover { background-color: #b91c1c; }
 
-    /* ==================== MINIMALIST MONOCHROME SVG ICONS ==================== */
+    /* ==================== MINIMALIST MONOCHROME SVG ICONS (LUCIDE STYLE 1.75px) ==================== */
     .icon-svg {
       display: inline-block;
       vertical-align: middle;
       flex-shrink: 0;
       fill: none;
       stroke: currentColor;
-      stroke-width: 1.5;
+      stroke-width: 1.75;
       stroke-linecap: round;
       stroke-linejoin: round;
     }
@@ -556,7 +912,15 @@
     }
   </style>
 </head>
-<body data-theme="tuyen-chi" data-pinyin-mode="always">
+<body data-theme="giay-co-dien" data-layout-mode="standard" data-pinyin-mode="always">
+<script>
+  try {
+    var __t = localStorage.getItem('nshn_theme_preset');
+    var __l = localStorage.getItem('nshn_layout_mode');
+    if (__t) document.body.setAttribute('data-theme', __t);
+    if (__l) document.body.setAttribute('data-layout-mode', __l);
+  } catch (e) {}
+</script>
 
 <!-- ==================== GLOBAL HEADER ==================== -->
 <header id="main-header" class="safe-header sticky top-0 z-30 shrink-0 w-full max-w-full overflow-x-clip flex items-center justify-between gap-2 shadow-xs">
@@ -754,10 +1118,24 @@
     </div>
   </div>
 
-  <!-- Story Workspace (Main Feed + Responsive Notebook) -->
+  <!-- Story Workspace (3-Column Standard / Centered Zen / Chat & Script + Slide-over Notebook Drawer) -->
   <div id="story-workspace" class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
+    <!-- Left Column (Standard 3-Column on Tablet/Desktop): Chapter Navigation -->
+    <aside id="story-chapter-nav" class="flex-col border-r shrink-0 min-h-0 overflow-hidden" style="background-color: var(--bg-card); border-color: var(--border);">
+      <div class="p-3 border-b flex items-center justify-between gap-1.5" style="border-color: var(--border);">
+        <div class="min-w-0">
+          <div class="font-bold text-xs section-heading" style="color: var(--text-main);">
+            <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+            <span class="truncate">Mục lục chương</span>
+          </div>
+          <div id="story-chapter-nav-meta" class="text-[10.5px] opacity-65 mt-0.5 truncate">0 chương</div>
+        </div>
+      </div>
+      <div id="story-chapter-nav-list" translate="no" class="flex-1 overflow-y-auto p-2 space-y-1.5 text-xs"></div>
+    </aside>
+
     <!-- Main Column -->
-    <div class="flex-1 min-h-0 flex flex-col min-w-0 max-w-full overflow-hidden">
+    <div id="story-main-col" class="flex-1 min-h-0 flex flex-col min-w-0 max-w-full overflow-hidden">
       <!-- Dedicated Relative Feed Wrapper so Scroll-to-Bottom NEVER overlaps dock/suggestions/text -->
       <div class="relative flex-1 min-h-0 flex flex-col overflow-hidden min-w-0 max-w-full">
         <div id="story-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip px-3 sm:px-6 pt-5 pb-16 space-y-5 scroll-smooth max-w-full min-w-0"></div>
@@ -767,40 +1145,45 @@
       </div>
 
       <!-- Bottom Dock: Suggestions + Composer -->
-      <div class="border-t pt-2 safe-bottom shrink-0 space-y-2 max-w-full min-w-0 overflow-x-clip" style="background-color: var(--bg-card); border-color: var(--border);">
-        <!-- Collapsible Suggestions Panel -->
-        <div id="suggestions-wrap" class="space-y-1.5 max-w-full min-w-0 overflow-x-clip">
-          <div class="flex items-center justify-between gap-2 text-[11px] font-semibold opacity-80 px-0.5 min-w-0">
-            <span class="section-heading min-w-0">
-              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
-              <span class="truncate">Gợi ý điều khiển nhân vật &amp; câu tiếng Trung</span>
-            </span>
-            <div class="flex items-center gap-2 shrink-0">
-              <button id="btn-toggle-sug" onclick="playUiSfx('tap'); toggleSuggestionsPanel()" class="inline-flex items-center gap-1 shrink-0 hover:text-[var(--accent)] transition-colors">
-                <span>Thu gọn</span>
-                <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-              </button>
+      <div class="border-t pt-2 safe-bottom shrink-0 max-w-full min-w-0 overflow-x-clip" style="background-color: var(--bg-card); border-color: var(--border);">
+        <div id="story-composer-inner" class="space-y-2 max-w-full min-w-0">
+          <!-- Collapsible Suggestions Panel -->
+          <div id="suggestions-wrap" class="space-y-1.5 max-w-full min-w-0 overflow-x-clip">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-semibold opacity-80 px-0.5 min-w-0">
+              <span class="section-heading min-w-0">
+                <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+                <span class="truncate">Gợi ý điều khiển nhân vật &amp; câu tiếng Trung</span>
+              </span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-toggle-sug" onclick="playUiSfx('tap'); toggleSuggestionsPanel()" class="inline-flex items-center gap-1 shrink-0 hover:text-[var(--accent)] transition-colors">
+                  <span>Thu gọn</span>
+                  <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </div>
             </div>
+            <div id="suggestions-panel" class="space-y-2 max-h-48 overflow-y-auto overflow-x-clip pt-1 pr-0.5 max-w-full min-w-0"></div>
           </div>
-          <div id="suggestions-panel" class="space-y-2 max-h-48 overflow-y-auto overflow-x-clip pt-1 pr-0.5 max-w-full min-w-0"></div>
-        </div>
 
-        <!-- Composer -->
-        <div class="flex items-end gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
-          <textarea id="story-input" translate="no" rows="1" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Nhập hành động điều khiển hoặc nói tiếng Trung..." oninput="autoGrowTextarea(this)" class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none resize-none max-h-24 break-words" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitStoryTurn();}"></textarea>
-          <button type="button" id="btn-voice-play" onclick="startVoiceToPlay('story-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
-            <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-          </button>
-          <button type="button" id="btn-story-send" onclick="submitStoryTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-            <span>Gửi</span>
-            <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-          </button>
+          <!-- Composer -->
+          <div class="flex items-end gap-1.5 sm:gap-2 w-full max-w-full min-w-0">
+            <textarea id="story-input" translate="no" rows="1" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Nhập hành động điều khiển hoặc nói tiếng Trung..." oninput="autoGrowTextarea(this)" class="flex-1 min-w-0 w-0 max-w-full subtle px-3 py-2.5 text-sm outline-none resize-none max-h-24 break-words" onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();submitStoryTurn();}"></textarea>
+            <button type="button" id="btn-voice-play" onclick="startVoiceToPlay('story-input', this)" class="btn-outline w-10 h-10 rounded-xl inline-flex items-center justify-center shrink-0" title="Nói tiếng Trung trực tiếp (khóa zh-CN)" aria-label="Nói tiếng Trung">
+              <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            </button>
+            <button type="button" id="btn-story-send" onclick="submitStoryTurn()" class="btn-primary px-3 sm:px-4 h-10 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <span>Gửi</span>
+              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Responsive Sổ Tay Nhân Sinh (Desktop Side Panel / Mobile Slide-Over Drawer) -->
-    <aside id="notebook-panel" class="hidden lg:flex flex-col fixed lg:static inset-y-0 right-0 z-40 w-[min(92vw,360px)] lg:w-[340px] border-l shadow-2xl lg:shadow-none shrink-0 safe-drawer-top" style="background-color: var(--bg-card); border-color: var(--border);">
+    <!-- Backdrop for Mobile & Zen Reader Slide-Over Notebook Drawer -->
+    <div id="notebook-drawer-backdrop" onclick="toggleNotebook(true)" class="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px]"></div>
+
+    <!-- Responsive Sổ Tay Nhân Sinh (Tablet/Desktop Right Column in Standard/Script, Slide-Over Drawer in Zen & Phone) -->
+    <aside id="notebook-panel" class="flex-col border-l shrink-0 safe-drawer-top" style="background-color: var(--bg-card); border-color: var(--border);">
       <div class="p-3 border-b flex items-center justify-between gap-2" style="border-color: var(--border);">
         <div class="min-w-0">
           <div class="font-bold text-sm section-heading" style="color: var(--text-main);">
@@ -809,7 +1192,7 @@
           </div>
           <div class="text-[11px] opacity-65 mt-0.5">Hồ sơ · NPC · Từ vựng · Khung · Phát âm</div>
         </div>
-        <button onclick="toggleNotebook(true)" class="lg:hidden icon-btn" title="Đóng Sổ Tay" aria-label="Đóng Sổ Tay">
+        <button id="notebook-close-btn" onclick="toggleNotebook(true)" class="icon-btn" title="Đóng Sổ Tay" aria-label="Đóng Sổ Tay">
           <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
@@ -1243,8 +1626,62 @@
     </div>
 
     <div class="flex-1 overflow-y-auto min-h-[280px] p-3.5 sm:p-5 space-y-3.5 sm:space-y-4 text-xs sm:text-sm">
-      <!-- TAB 1: SCREEN PROFILES -->
+      <!-- TAB 1: LAYOUT MODES & SCREEN PROFILES -->
       <div id="st-panel-screen" class="space-y-3.5">
+        <div class="subtle p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-[11px] font-bold uppercase opacity-80">3 Chế độ Bố cục (Tablet &amp; Điện thoại)</div>
+            <span id="layout-mode-badge" class="text-[11px] font-semibold" style="color: var(--accent);">Tiêu chuẩn</span>
+          </div>
+          <div id="layout-mode-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="setLayoutMode('standard')" data-layout-card="standard" class="layout-mode-card p-2.5 space-y-2">
+              <div class="h-11 rounded-lg border p-1.5 flex gap-1" style="background: var(--bg-page); border-color: var(--border);">
+                <div class="w-1/5 rounded-sm opacity-70" style="background: var(--border);"></div>
+                <div class="flex-1 rounded-sm border flex flex-col justify-center gap-1 px-1" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="h-1.5 w-3/4 rounded-full" style="background: var(--accent); opacity: 0.8;"></div>
+                  <div class="h-1 w-full rounded-full" style="background: var(--text-muted); opacity: 0.4;"></div>
+                </div>
+                <div class="w-1/4 rounded-sm opacity-70" style="background: var(--border);"></div>
+              </div>
+              <div class="space-y-0.5">
+                <div class="text-xs font-bold leading-snug">Tiêu chuẩn (3 cột)</div>
+                <div class="text-[10.5px] opacity-70 leading-snug">Trái mục lục chương · Giữa truyện · Phải Sổ tay</div>
+              </div>
+            </button>
+
+            <button type="button" onclick="setLayoutMode('zen')" data-layout-card="zen" class="layout-mode-card p-2.5 space-y-2">
+              <div class="h-11 rounded-lg border p-1.5 flex justify-center" style="background: var(--bg-page); border-color: var(--border);">
+                <div class="w-3/5 rounded-sm border flex flex-col justify-center gap-1 px-1.5" style="background: var(--bg-card); border-color: var(--border);">
+                  <div class="h-1.5 w-2/3 rounded-full" style="background: var(--accent); opacity: 0.85;"></div>
+                  <div class="h-1 w-full rounded-full" style="background: var(--text-muted); opacity: 0.45;"></div>
+                  <div class="h-1 w-4/5 rounded-full" style="background: var(--text-muted); opacity: 0.35;"></div>
+                </div>
+              </div>
+              <div class="space-y-0.5">
+                <div class="text-xs font-bold leading-snug">Zen Reader</div>
+                <div class="text-[10.5px] opacity-70 leading-snug">Ẩn thanh bên, căn giữa 680px, Sổ tay dạng ngăn kéo</div>
+              </div>
+            </button>
+
+            <button type="button" onclick="setLayoutMode('script')" data-layout-card="script" class="layout-mode-card p-2.5 space-y-2">
+              <div class="h-11 rounded-lg border p-1.5 flex flex-col justify-center gap-1" style="background: var(--bg-page); border-color: var(--border);">
+                <div class="flex items-center gap-1">
+                  <div class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--text-muted); opacity: 0.55;"></div>
+                  <div class="h-2.5 w-3/5 rounded-md border" style="background: var(--bg-card); border-color: var(--border);"></div>
+                </div>
+                <div class="flex items-center justify-end gap-1">
+                  <div class="h-2.5 w-3/5 rounded-md" style="background: var(--accent); opacity: 0.78;"></div>
+                  <div class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--accent);"></div>
+                </div>
+              </div>
+              <div class="space-y-0.5">
+                <div class="text-xs font-bold leading-snug">Kịch bản / Chat</div>
+                <div class="text-[10.5px] opacity-70 leading-snug">Bong bóng hội thoại Trái/Phải kèm avatar nhân vật</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
         <div class="accent-soft p-3 flex flex-wrap items-center justify-between gap-2">
           <span class="font-bold text-xs" style="color: var(--accent);">Hồ sơ thiết bị đang chỉnh:</span>
           <div class="flex flex-wrap gap-1.5">
@@ -1319,28 +1756,60 @@
           </div>
         </div>
 
-        <div>
-          <label class="text-[11px] font-bold uppercase opacity-75">5 Chủ đề màu sắc</label>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-1.5">
-            <button onclick="setTheme('tuyen-chi')" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5" style="background:#f7f3eb;color:#2a2420;">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/></svg>
-              <span>Tuyên Chỉ</span>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-[11px] font-bold uppercase opacity-75">10 Chủ đề màu sắc (Theme Presets)</label>
+            <span id="theme-preset-badge" class="text-[11px] font-semibold" style="color: var(--accent);">Giấy Cổ Điển</span>
+          </div>
+          <div id="theme-presets-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <button type="button" onclick="setTheme('giay-co-dien')" data-theme-card="giay-co-dien" class="theme-preset-card" title="Giấy Cổ Điển (Sepia)">
+              <span class="theme-swatch-circle" style="background:#F6F0E6;"><span class="theme-swatch-dot" style="background:#7A2E2E;"></span></span>
+              <span class="text-xs font-semibold truncate">Cổ điển</span>
             </button>
-            <button onclick="setTheme('muc-dem')" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5" style="background:#0f141c;color:#eef2f6;">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-              <span>Mực Đêm</span>
+
+            <button type="button" onclick="setTheme('matcha')" data-theme-card="matcha" class="theme-preset-card" title="Trà Xanh Matcha">
+              <span class="theme-swatch-circle" style="background:#EDF3EE;"><span class="theme-swatch-dot" style="background:#1E3528;"></span></span>
+              <span class="text-xs font-semibold truncate">Matcha</span>
             </button>
-            <button onclick="setTheme('truc-lam')" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5" style="background:#edf3ee;color:#1d3126;">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
-              <span>Trúc Lâm</span>
+
+            <button type="button" onclick="setTheme('clean-slate')" data-theme-card="clean-slate" class="theme-preset-card" title="Công Sở Hiện Đại (Slate)">
+              <span class="theme-swatch-circle" style="background:#F8FAFC;"><span class="theme-swatch-dot" style="background:#1D4ED8;"></span></span>
+              <span class="text-xs font-semibold truncate">Công sở</span>
             </button>
-            <button onclick="setTheme('hai-lam')" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5" style="background:#eef3f8;color:#1b2a3d;">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>
-              <span>Hải Lam</span>
+
+            <button type="button" onclick="setTheme('ink-wash')" data-theme-card="ink-wash" class="theme-preset-card" title="Mực Tàu Thủy Mặc">
+              <span class="theme-swatch-circle" style="background:#EAEAEA;"><span class="theme-swatch-dot" style="background:#18181B;"></span></span>
+              <span class="text-xs font-semibold truncate">Thủy mặc</span>
             </button>
-            <button onclick="setTheme('co-thu')" class="btn-outline py-2 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5" style="background:#efe4cf;color:#392c1e;">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
-              <span>Cổ Thư</span>
+
+            <button type="button" onclick="setTheme('sakura')" data-theme-card="sakura" class="theme-preset-card" title="Hoa Anh Đào Nhạt (Sakura)">
+              <span class="theme-swatch-circle" style="background:#FDF4F6;"><span class="theme-swatch-dot" style="background:#9D174D;"></span></span>
+              <span class="text-xs font-semibold truncate">Anh đào</span>
+            </button>
+
+            <button type="button" onclick="setTheme('sandstone')" data-theme-card="sandstone" class="theme-preset-card" title="Cát Sa Mạc (Sandstone)">
+              <span class="theme-swatch-circle" style="background:#F3ECE0;"><span class="theme-swatch-dot" style="background:#B45309;"></span></span>
+              <span class="text-xs font-semibold truncate">Sa mạc</span>
+            </button>
+
+            <button type="button" onclick="setTheme('nordic-frost')" data-theme-card="nordic-frost" class="theme-preset-card" title="Xanh Bắc Âu (Nordic Frost)">
+              <span class="theme-swatch-circle" style="background:#EFF4F8;"><span class="theme-swatch-dot" style="background:#0F766E;"></span></span>
+              <span class="text-xs font-semibold truncate">Bắc Âu</span>
+            </button>
+
+            <button type="button" onclick="setTheme('midnight-amber')" data-theme-card="midnight-amber" class="theme-preset-card" title="Đêm Khuya Ấm (Midnight Amber)">
+              <span class="theme-swatch-circle" style="background:#141619;"><span class="theme-swatch-dot" style="background:#D97706;"></span></span>
+              <span class="text-xs font-semibold truncate">Đêm ấm</span>
+            </button>
+
+            <button type="button" onclick="setTheme('forest-night')" data-theme-card="forest-night" class="theme-preset-card" title="Rừng Đêm (Forest Night)">
+              <span class="theme-swatch-circle" style="background:#0F1915;"><span class="theme-swatch-dot" style="background:#10B981;"></span></span>
+              <span class="text-xs font-semibold truncate">Rừng đêm</span>
+            </button>
+
+            <button type="button" onclick="setTheme('oled-dark')" data-theme-card="oled-dark" class="theme-preset-card" title="Hắc Kim OLED (Pure Dark)">
+              <span class="theme-swatch-circle" style="background:#09090B;"><span class="theme-swatch-dot" style="background:#EAB308;"></span></span>
+              <span class="text-xs font-semibold truncate">Hắc kim</span>
             </button>
           </div>
         </div>
@@ -1401,7 +1870,7 @@
       <div id="st-panel-audio" class="hidden space-y-3.5">
         <div class="accent-soft p-3 text-xs space-y-1">
           <div class="font-bold section-heading" style="color: var(--accent);">
-            <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
             <span>Phát âm tách luồng thông minh (zh-CN) &amp; Lưu Offline</span>
           </div>
           <p class="opacity-80">Từ ngắn (≤ 4 chữ Hán) &amp; Sổ tay phát tức thì không gọi API. Hội thoại dài (&gt; 4 chữ Hán) dùng giọng AI phân vai Nam/Nữ, lưu trực tiếp vào <b>IndexedDB</b> để nghe lại <b>0.7× / 1.0×</b> không tốn quota.</p>
@@ -1443,13 +1912,19 @@
             </div>
             <input id="a-api-tts" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
           </label>
-          <label class="flex items-start justify-between gap-3 cursor-pointer pt-2 border-t border-black/10">
-            <div class="min-w-0">
-              <div class="font-bold">Hiệu ứng âm thanh nhẹ khi bấm nút / lật chương / lưu từ</div>
-              <div class="text-[11px] opacity-70 mt-0.5">Âm thanh Web Audio API siêu nhẹ (0 tải file ngoài, 0 API). Tự động im lặng khi mic đang bật hoặc tiếng Trung đang phát.</div>
+          <div class="flex items-start justify-between gap-2.5 pt-2 border-t" style="border-color: var(--border);">
+            <label for="a-ui-sfx" class="min-w-0 flex-1 cursor-pointer">
+              <div class="font-bold">Hiệu ứng âm thanh khi bấm nút / lật chương / lưu từ</div>
+              <div class="text-[11px] opacity-70 mt-0.5">Web Audio API siêu nhẹ (0 tải file ngoài, 0 API): tiếng "tách", "lướt giấy", "ting". Tự im lặng khi mic đang ghi âm hoặc audio chương đang phát.</div>
+            </label>
+            <div class="flex items-center gap-2 shrink-0 pt-0.5">
+              <button type="button" id="btn-test-ui-sfx" onclick="previewUiSfx()" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap inline-flex items-center gap-1.5" title="Nghe thử cả 3 hiệu ứng: tách · lướt giấy · ting">
+                <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <span>Nghe thử</span>
+              </button>
+              <input id="a-ui-sfx" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 cursor-pointer" />
             </div>
-            <input id="a-ui-sfx" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
-          </label>
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
             <div class="min-w-0">
               <div class="text-[11px] font-semibold">Giọng nhân vật đã ghi nhớ xuyên chương</div>
@@ -1463,7 +1938,7 @@
               <div id="a-cache-stats" class="text-[11px] opacity-75 mt-0.5">Đã lưu offline: 0 đoạn hội thoại (0 B)</div>
             </div>
             <button type="button" onclick="clearAudioCacheUi()" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 inline-flex items-center gap-1.5 hover:text-rose-600">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
               <span>Xóa bộ nhớ âm thanh</span>
             </button>
           </div>
@@ -1476,7 +1951,7 @@
               <div id="a-voice-status" class="text-[11px] opacity-70 mt-0.5">Đang quét giọng trên thiết bị...</div>
             </div>
             <button onclick="loadVoices(true)" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 inline-flex items-center gap-1.5">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+              <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
               <span>Tải lại giọng</span>
             </button>
           </div>
@@ -1527,15 +2002,15 @@
           </div>
           <div class="flex flex-wrap gap-2">
             <button onclick="speakZh('你好，很高兴认识你！今天的方案我们再确认一下。', appState.settings.audio.rate, 'Cô Lâm · nữ', { context: 'dialogue', tone: 'thân thiện' })" class="btn-primary px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
-              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
               <span>Nghe thử 1.0×</span>
             </button>
             <button onclick="speakZh('你好，很高兴认识你！今天的方案我们再确认一下。', appState.settings.audio.slowRate, 'Cô Lâm · nữ', { context: 'dialogue', tone: 'thân thiện' })" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
-              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+              <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
               <span>Nghe chậm 0.7×</span>
             </button>
             <button onclick="speakZh('你好', appState.settings.audio.rate, '', { context: 'vocab' })" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5" title="Phát tức thì không gọi API">
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
+              <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/></svg>
               <span>Thử từ ngắn '你好'</span>
             </button>
           </div>
@@ -2001,16 +2476,16 @@
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
 <script src="./api-client.js?v=13"></script>
-<script src="./audio-engine.js?v=15"></script>
+<script src="./audio-engine.js?v=16"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
-<script src="./pwa-cache-manager.js?v=3"></script>
+<script src="./pwa-cache-manager.js?v=4"></script>
 <script src="./custom-story-manager.js?v=1"></script>
 <script src="./assistant-chat.js?v=2"></script>
 <script src="./level-adapter.js?v=3"></script>
-<script src="./hanzi-writer-studio.js?v=3"></script>
+<script src="./hanzi-writer-studio.js?v=4"></script>
 <script src="./hanli-demo.js?v=1"></script>
 <script src="./hsk-curriculum-data.js?v=1"></script>
-<script src="./hsk-course-ui.js?v=1"></script>
+<script src="./hsk-course-ui.js?v=2"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -2282,7 +2757,8 @@ function defaultState() {
       messages: []
     },
     settings: {
-      theme: 'tuyen-chi',
+      theme: (() => { try { return localStorage.getItem('nshn_theme_preset') || 'giay-co-dien'; } catch { return 'giay-co-dien'; } })(),
+      layoutMode: (() => { try { return localStorage.getItem('nshn_layout_mode') || 'standard'; } catch { return 'standard'; } })(),
       hanDensity: 30,
       hskLevel: 'HSK 2',
       chapterLength: 'Dài',
@@ -2478,6 +2954,8 @@ function mergeWithDefaults(parsed) {
     settings: {
       ...def.settings,
       ...(parsed.settings || {}),
+      theme: normalizeThemePreset(parsed.settings?.theme || def.settings.theme),
+      layoutMode: normalizeLayoutMode(parsed.settings?.layoutMode || def.settings.layoutMode),
       deviceProfiles: {
         mobile: { ...def.settings.deviceProfiles.mobile, ...(parsed.settings?.deviceProfiles?.mobile || {}) },
         tablet: { ...def.settings.deviceProfiles.tablet, ...(parsed.settings?.deviceProfiles?.tablet || {}) },
@@ -3033,13 +3511,37 @@ if (window.NshnAudioEngine) {
   });
 }
 
-function playUiSfx(type = 'tap') {
+function playUiSfx(type = 'tap', extraOpts = {}) {
   try {
     const enabled = appState?.settings?.audio?.uiSfxEnabled !== false;
     window.NshnAudioEngine?.playUiSound?.(type, {
       enabled,
-      micActive: Boolean(typeof micSession !== 'undefined' && micSession?.active)
+      micActive: Boolean(typeof micSession !== 'undefined' && micSession?.active),
+      ...extraOpts
     });
+  } catch (_) {}
+}
+
+let previewSfxTimers = [];
+function previewUiSfx() {
+  try {
+    previewSfxTimers.forEach((id) => clearTimeout(id));
+    previewSfxTimers = [];
+    // Unlock AudioContext synchronously inside this user click gesture
+    window.NshnAudioEngine?.unlockAudioContext?.();
+    const btn = document.getElementById('btn-test-ui-sfx');
+    if (btn) btn.classList.add('btn-primary');
+    window.NshnAudioEngine?.playUiSound?.('tap', { force: true });
+    previewSfxTimers.push(setTimeout(() => {
+      window.NshnAudioEngine?.playUiSound?.('page', { force: true });
+    }, 260));
+    previewSfxTimers.push(setTimeout(() => {
+      window.NshnAudioEngine?.playUiSound?.('chime', { force: true });
+    }, 580));
+    previewSfxTimers.push(setTimeout(() => {
+      if (btn) btn.classList.remove('btn-primary');
+    }, 920));
+    showToast('Đã phát thử 3 hiệu ứng: Tách · Lướt giấy · Ting');
   } catch (_) {}
 }
 
@@ -6274,6 +6776,7 @@ function switchView(view) {
   });
 
   // Reparent shared #notebook-panel between Story Workspace and HSK Workspace
+  toggleNotebook(true);
   const nbPanel = document.getElementById('notebook-panel');
   const storyWs = document.getElementById('story-workspace');
   const hskHost = document.getElementById('hsk-notebook-host');
@@ -7010,15 +7513,108 @@ function saveAllChapterSummaryWords(chapterIdx) {
   renderStoryFeed({ mode: 'preserve' });
 }
 
+let activeNavChapterIdx = -1;
+
+function isProtagonistSpeaker(speakerName, life) {
+  const sp = stripRichMarkup(speakerName || '').trim().toLowerCase();
+  if (!sp) return false;
+  const pVi = String(life?.protagonist?.nameVi || '').trim().toLowerCase();
+  const pZh = String(life?.protagonist?.nameZh || '').trim().toLowerCase();
+  if (pVi && (sp === pVi || sp.includes(pVi))) return true;
+  if (pZh && (sp === pZh || sp.includes(pZh))) return true;
+  return /^(tôi|mình|bạn|nhân vật chính|chính mình|我|自己)$/i.test(sp);
+}
+
+function getSpeakerAvatarMeta(speakerName, isProtag) {
+  const clean = stripRichMarkup(speakerName || 'NV').trim();
+  const hanMatch = clean.match(/[\u4e00-\u9fff]/);
+  const words = clean.split(/\s+/).filter(Boolean);
+  const label = hanMatch
+    ? hanMatch[0]
+    : (words.length >= 2 ? (words[words.length - 1][0] || clean[0] || 'N').toUpperCase() : (clean.slice(0, 2).toUpperCase() || 'NV'));
+  if (isProtag) {
+    return { label, style: 'background-color: var(--accent); color: #ffffff; border-color: var(--accent);' };
+  }
+  const palette = [
+    { bg: 'rgba(29, 78, 216, 0.14)', fg: '#1d4ed8', bd: 'rgba(29, 78, 216, 0.30)' },
+    { bg: 'rgba(15, 118, 110, 0.14)', fg: '#0f766e', bd: 'rgba(15, 118, 110, 0.30)' },
+    { bg: 'rgba(147, 51, 234, 0.14)', fg: '#7e22ce', bd: 'rgba(147, 51, 234, 0.30)' },
+    { bg: 'rgba(180, 83, 9, 0.14)', fg: '#b45309', bd: 'rgba(180, 83, 9, 0.30)' },
+    { bg: 'rgba(190, 24, 93, 0.14)', fg: '#be185d', bd: 'rgba(190, 24, 93, 0.30)' }
+  ];
+  let hash = 0;
+  for (let i = 0; i < clean.length; i++) hash = ((hash << 5) - hash) + clean.charCodeAt(i);
+  const pick = palette[Math.abs(hash) % palette.length];
+  return { label, style: `background-color: ${pick.bg}; color: ${pick.fg}; border-color: ${pick.bd};` };
+}
+
+function renderChapterNavigator(selectedIdx = -1) {
+  const life = getActiveLife();
+  const listEl = document.getElementById('story-chapter-nav-list');
+  const metaEl = document.getElementById('story-chapter-nav-meta');
+  if (!listEl) return;
+  const chapters = Array.isArray(life?.chapters) ? life.chapters : [];
+  if (metaEl) {
+    metaEl.textContent = chapters.length ? `${chapters.length} chương · ${life?.title || ''}` : 'Chưa có chương';
+  }
+  if (!chapters.length) {
+    listEl.innerHTML = `<div class="p-2.5 rounded-lg subtle text-[11px] opacity-70 leading-relaxed">Khởi tạo Chương 1 để mục lục chương xuất hiện tại đây.</div>`;
+    return;
+  }
+  const activeIdx = selectedIdx >= 0 && selectedIdx < chapters.length
+    ? selectedIdx
+    : (activeNavChapterIdx >= 0 && activeNavChapterIdx < chapters.length ? activeNavChapterIdx : chapters.length - 1);
+  activeNavChapterIdx = activeIdx;
+  listEl.innerHTML = chapters.map((ch, idx) => {
+    const isAct = idx === activeIdx;
+    const chNum = ch.number || (idx + 1);
+    const cleanTitle = stripRichMarkup(ch.title || `Chương ${chNum}`);
+    const chHsk = ch.configMeta?.hsk ? normalizeHskLevel(ch.configMeta.hsk) : '';
+    return `
+      <button type="button" data-nav-chapter-idx="${idx}" onclick="jumpToStoryChapter(${idx})" class="w-full text-left px-2.5 py-2 rounded-xl border transition ${isAct ? 'accent-soft font-semibold' : 'border-transparent hover:border-[var(--border)] opacity-85 hover:opacity-100'}" style="${isAct ? 'border-color: var(--accent);' : ''}">
+        <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold uppercase tracking-wide" style="color: ${isAct ? 'var(--accent)' : 'var(--text-muted)'};">
+          <span>Chương ${chNum}</span>
+          ${chHsk ? `<span class="font-medium opacity-75">${esc(chHsk)}</span>` : ''}
+        </div>
+        <div class="text-[11.5px] leading-snug line-clamp-2 mt-0.5">${esc(cleanTitle)}</div>
+      </button>`;
+  }).join('');
+}
+
+function highlightChapterNavigatorItem(idx) {
+  if (idx === activeNavChapterIdx || idx < 0) return;
+  activeNavChapterIdx = idx;
+  document.querySelectorAll('#story-chapter-nav-list [data-nav-chapter-idx]').forEach((btn) => {
+    const isAct = Number(btn.dataset.navChapterIdx) === idx;
+    btn.classList.toggle('accent-soft', isAct);
+    btn.classList.toggle('font-semibold', isAct);
+    btn.classList.toggle('border-transparent', !isAct);
+    btn.classList.toggle('opacity-85', !isAct);
+    btn.style.borderColor = isAct ? 'var(--accent)' : '';
+    const headRow = btn.firstElementChild;
+    if (headRow) headRow.style.color = isAct ? 'var(--accent)' : 'var(--text-muted)';
+  });
+}
+
+function jumpToStoryChapter(chapterIdx) {
+  playUiSfx('page');
+  activeNavChapterIdx = chapterIdx;
+  renderChapterNavigator(chapterIdx);
+  scrollToChapterStart(chapterIdx, true);
+}
+
 function renderStoryFeed(scrollOptions = {}) {
   const life = getActiveLife();
   const feed = document.getElementById('story-feed');
   if (!life || !feed) return;
   const dp = getActiveDeviceProfile();
+  const layoutMode = normalizeLayoutMode(appState.settings.layoutMode);
+  const isScriptMode = layoutMode === 'script';
   const blindCls = life.config?.blindMode ? 'blind-active' : '';
   const prevScrollTop = feed.scrollTop;
 
   if (!life.chapters || life.chapters.length === 0) {
+    renderChapterNavigator(-1);
     lastAnchoredChapterKey = `${life.id}:empty`;
     const hasApi = hasAnyConfiguredApi();
     const effHsk = normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
@@ -7097,6 +7693,29 @@ function renderStoryFeed(scrollOptions = {}) {
       </div>
     ` : '';
 
+    const scriptRightSpeakers = new Set();
+    if (isScriptMode) {
+      const dlgSpeakers = [];
+      let hasProtagDialogue = false;
+      (ch.blocks || []).forEach((blk) => {
+        if (blk.type !== 'dialogue') return;
+        const spKey = stripRichMarkup(blk.speaker || '').trim().toLowerCase();
+        if (!spKey) return;
+        if (isProtagonistSpeaker(blk.speaker, life)) {
+          hasProtagDialogue = true;
+          scriptRightSpeakers.add(spKey);
+        } else if (!dlgSpeakers.includes(spKey)) {
+          dlgSpeakers.push(spKey);
+        }
+      });
+      // If a scene's dialogues are between 2+ NPCs without the protagonist speaking, place every second interlocutor on the Right for natural Left/Right back-and-forth flow
+      if (!hasProtagDialogue && dlgSpeakers.length >= 2) {
+        dlgSpeakers.forEach((spKey, sIdx) => {
+          if (sIdx % 2 === 1) scriptRightSpeakers.add(spKey);
+        });
+      }
+    }
+
     const blocksHtml = (ch.blocks || []).map((b, bIdx) => {
       if (b.type === 'dialogue') {
         const plainZh = stripRichMarkup(b.zhRaw || b.zh || '');
@@ -7104,6 +7723,46 @@ function renderStoryFeed(scrollOptions = {}) {
         const safeVi = stripRichMarkup(b.vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeRole = [b.speaker, b.speakerRole].filter(Boolean).join(' · ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeTone = String(b.tone || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const actionBtns = `
+          <div class="flex flex-wrap items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+            <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Đọc chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>
+            <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn icon-btn-accent" title="Nghe chuẩn 1.0×" aria-label="Nghe phát âm 1.0x">${ico('volume', 15)}</button>
+            <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Nghe tốc độ nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe nhanh 1.15x"><span>1.15×</span></button>
+            <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this, { vi: '${esc(safeVi)}', contextHint: '${esc(safeRole)}' })" class="icon-btn" title="Luyện nói zh-CN & Soi lỗi phát âm" aria-label="Bật mic luyện nói zh-CN">${ico('mic', 15)}</button>
+            <button type="button" onclick="saveDialogueToFrames(${idx}, ${bIdx})" class="icon-btn-sm" title="Lưu câu thoại vào Sổ Tay -> Khung" aria-label="Lưu câu thoại">${ico('star', 14)}</button>
+            <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
+          </div>`;
+
+        if (isScriptMode) {
+          const spKey = stripRichMarkup(b.speaker || '').trim().toLowerCase();
+          const isProtag = isProtagonistSpeaker(b.speaker, life);
+          const isRightSide = isProtag || scriptRightSpeakers.has(spKey);
+          const avatar = getSpeakerAvatarMeta(b.speaker || (isProtag ? life.protagonist.nameVi : 'Nhân vật'), isProtag);
+          return `
+            <div class="flex items-end gap-2 sm:gap-2.5 max-w-full min-w-0 ${isRightSide ? 'justify-end' : 'justify-start'}">
+              ${!isRightSide ? `<div class="script-avatar zh-font" style="${avatar.style}" title="${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}">${esc(avatar.label)}</div>` : ''}
+              <div class="${isRightSide ? 'script-bubble-right' : 'script-bubble-left'} max-w-[88%] sm:max-w-[82%] p-3 sm:p-3.5 space-y-2 min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
+                <div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+                  <div class="min-w-0 flex-1 space-y-0.5">
+                    <div class="text-xs font-bold leading-snug truncate" style="color: var(--accent);">
+                      ${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}
+                    </div>
+                    ${b.intent ? `<div class="text-[11px] opacity-70 italic break-words">Ý đồ: ${esc(stripRichMarkup(b.intent))}</div>` : ''}
+                  </div>
+                  ${actionBtns}
+                </div>
+                <div class="dlg-tokens rich-text leading-[2.5]">${renderRichText(b.zh || plainZh)}</div>
+                <div class="dlg-vi-text text-xs sm:text-sm opacity-85 border-t pt-2 break-words" style="border-color:var(--border);">
+                  ${esc(stripRichMarkup(b.vi || ''))}
+                  ${life.config?.blindMode ? `<span class="text-[10px] opacity-65 ml-1">(chạm để xem/ẩn)</span>` : ''}
+                </div>
+                <div id="dlg-mic-${idx}-${bIdx}" class="hidden card p-2.5 text-xs space-y-1 break-words"></div>
+              </div>
+              ${isRightSide ? `<div class="script-avatar zh-font" style="${avatar.style}" title="${esc(stripRichMarkup(b.speaker || life.protagonist.nameVi))}">${esc(avatar.label)}</div>` : ''}
+            </div>
+          `;
+        }
+
         return `
           <div class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
             <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
@@ -7111,14 +7770,7 @@ function renderStoryFeed(scrollOptions = {}) {
                 <div class="text-xs font-bold section-heading min-w-0" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}</span></div>
                 ${b.intent ? `<div class="text-[11px] opacity-70 italic break-words">Ý đồ: ${esc(stripRichMarkup(b.intent))}</div>` : ''}
               </div>
-              <div class="flex flex-wrap items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Đọc chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>
-                <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn icon-btn-accent" title="Nghe chuẩn 1.0×" aria-label="Nghe phát âm 1.0x">${ico('volume', 15)}</button>
-                <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Nghe tốc độ nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe nhanh 1.15x"><span>1.15×</span></button>
-                <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this, { vi: '${esc(safeVi)}', contextHint: '${esc(safeRole)}' })" class="icon-btn" title="Luyện nói zh-CN & Soi lỗi phát âm" aria-label="Bật mic luyện nói zh-CN">${ico('mic', 15)}</button>
-                <button type="button" onclick="saveDialogueToFrames(${idx}, ${bIdx})" class="icon-btn-sm" title="Lưu câu thoại vào Sổ Tay -> Khung" aria-label="Lưu câu thoại">${ico('star', 14)}</button>
-                <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
-              </div>
+              ${actionBtns}
             </div>
             <div class="dlg-tokens rich-text leading-[2.5]">${renderRichText(b.zh || plainZh)}</div>
             <div class="dlg-vi-text text-xs sm:text-sm opacity-85 border-t pt-2 break-words" style="border-color:var(--border);">
@@ -7134,12 +7786,12 @@ function renderStoryFeed(scrollOptions = {}) {
       const isPlayableZhNar = Boolean(window.NshnPwaCache?.isPureOrDenseChineseNarrative?.(b.text || '', effNarDensity));
       const safePlainNar = stripRichMarkup(b.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       return `
-        <div class="space-y-1 max-w-full min-w-0">
+        <div class="space-y-1 max-w-full min-w-0 ${isScriptMode ? 'script-narration' : ''}">
           ${isPlayableZhNar ? `
             <div class="flex items-center justify-end gap-1 pb-0.5">
               <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Nghe đoạn kể chậm 0.7x">${ico('volumeSlow', 12)}<span>0.7×</span></button>
               <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-sm icon-btn-accent" title="Nghe đoạn kể chuẩn 1.0×" aria-label="Nghe đoạn kể 1.0x">${ico('volume', 13)}</button>
-              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe đoạn kể 1.15x"><span>1.15×</span></button>
+              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe đoạn kể nhanh 1.15x"><span>1.15×</span></button>
             </div>` : ''}
           <p class="story-para ${cleanNarVi ? 'mb-1' : ''}">${renderRichText(b.text || '')}</p>
           ${cleanNarVi ? `
@@ -7292,6 +7944,7 @@ function renderStoryFeed(scrollOptions = {}) {
   const chapterKey = `${life.id}:${lastCh?.id || lastIdx}:${life.chapters.length}`;
   const isChapterChanged = chapterKey !== lastAnchoredChapterKey;
   lastAnchoredChapterKey = chapterKey;
+  renderChapterNavigator(isChapterChanged ? lastIdx : activeNavChapterIdx);
 
   const requestedMode = scrollOptions?.mode || (isChapterChanged ? 'chapter_start' : 'preserve');
   if (requestedMode === 'chapter_start') {
@@ -8059,8 +8712,10 @@ async function generateChapter(userAction = '', isFirst = false) {
 function toggleNotebook(forceClose = false) {
   const el = document.getElementById('notebook-panel');
   if (!el) return;
-  if (forceClose) el.classList.add('hidden');
-  else el.classList.toggle('hidden');
+  const shouldOpen = forceClose ? false : !el.classList.contains('notebook-drawer-open');
+  el.classList.toggle('notebook-drawer-open', shouldOpen);
+  document.body.classList.toggle('nb-backdrop-visible', shouldOpen);
+  if (!forceClose) playUiSfx('tap');
 }
 
 function switchNotebookTab(tab) {
@@ -9946,10 +10601,78 @@ function saveDeviceProfile() {
   if (currentView === 'story') { renderSuggestions(); renderStoryFeed({ mode: 'preserve' }); }
 }
 
+var THEME_PRESET_LABELS = {
+  'giay-co-dien': 'Giấy Cổ Điển (Sepia)',
+  'matcha': 'Trà Xanh Matcha',
+  'clean-slate': 'Công Sở Hiện Đại (Slate)',
+  'ink-wash': 'Mực Tàu Thủy Mặc',
+  'sakura': 'Hoa Anh Đào Nhạt (Sakura)',
+  'sandstone': 'Cát Sa Mạc (Sandstone)',
+  'nordic-frost': 'Xanh Bắc Âu (Nordic Frost)',
+  'midnight-amber': 'Đêm Khuya Ấm (Midnight Amber)',
+  'forest-night': 'Rừng Đêm (Forest Night)',
+  'oled-dark': 'Hắc Kim OLED (Pure Dark)'
+};
+
+var LAYOUT_MODE_LABELS = {
+  'standard': 'Tiêu chuẩn (3 cột)',
+  'zen': 'Zen Reader',
+  'script': 'Kịch bản / Chat'
+};
+
+function normalizeThemePreset(theme) {
+  const raw = String(theme || '').trim().toLowerCase();
+  if (raw === 'tuyen-chi' || raw === 'co-thu') return 'giay-co-dien';
+  if (raw === 'truc-lam') return 'matcha';
+  if (raw === 'hai-lam') return 'clean-slate';
+  if (raw === 'muc-dem') return 'midnight-amber';
+  if (THEME_PRESET_LABELS[raw]) return raw;
+  return 'giay-co-dien';
+}
+
+function normalizeLayoutMode(mode) {
+  const raw = String(mode || '').trim().toLowerCase();
+  if (LAYOUT_MODE_LABELS[raw]) return raw;
+  return 'standard';
+}
+
+function syncThemeAndLayoutCardsUi() {
+  const theme = normalizeThemePreset(appState?.settings?.theme);
+  const layoutMode = normalizeLayoutMode(appState?.settings?.layoutMode);
+
+  document.querySelectorAll('[data-theme-card]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.themeCard === theme);
+  });
+  const themeBadge = document.getElementById('theme-preset-badge');
+  if (themeBadge) themeBadge.textContent = THEME_PRESET_LABELS[theme] || 'Giấy Cổ Điển';
+
+  document.querySelectorAll('[data-layout-card]').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.layoutCard === layoutMode);
+  });
+  const layoutBadge = document.getElementById('layout-mode-badge');
+  if (layoutBadge) layoutBadge.textContent = LAYOUT_MODE_LABELS[layoutMode] || 'Tiêu chuẩn (3 cột)';
+}
+
 function setTheme(theme) {
-  appState.settings.theme = theme;
+  const cleanTheme = normalizeThemePreset(theme);
+  appState.settings.theme = cleanTheme;
+  try { localStorage.setItem('nshn_theme_preset', cleanTheme); } catch (_) {}
+  playUiSfx('tap');
   applyTypographyAndTheme();
   saveState();
+}
+
+function setLayoutMode(mode) {
+  const cleanMode = normalizeLayoutMode(mode);
+  appState.settings.layoutMode = cleanMode;
+  try { localStorage.setItem('nshn_layout_mode', cleanMode); } catch (_) {}
+  toggleNotebook(true);
+  playUiSfx('tap');
+  applyTypographyAndTheme();
+  saveState();
+  if (currentView === 'story') {
+    renderStoryFeed({ mode: 'preserve' });
+  }
 }
 
 function saveTypoSettings() {
@@ -10172,6 +10895,7 @@ function syncStudioInputs() {
   if (uiSfxEl) uiSfxEl.checked = a.uiSfxEnabled !== false;
   renderSpeakerVoiceMapUi();
 
+  syncThemeAndLayoutCardsUi();
   renderStudioLearningControls();
   updateTypoLivePreview();
 }
@@ -10179,7 +10903,16 @@ function syncStudioInputs() {
 function applyTypographyAndTheme() {
   const s = appState.settings;
   const uiScale = getEffectiveUiScale();
-  document.body.setAttribute('data-theme', s.theme || 'tuyen-chi');
+  const cleanTheme = normalizeThemePreset(s.theme);
+  const cleanLayout = normalizeLayoutMode(s.layoutMode);
+  s.theme = cleanTheme;
+  s.layoutMode = cleanLayout;
+  try {
+    localStorage.setItem('nshn_theme_preset', cleanTheme);
+    localStorage.setItem('nshn_layout_mode', cleanLayout);
+  } catch (_) {}
+  document.body.setAttribute('data-theme', cleanTheme);
+  document.body.setAttribute('data-layout-mode', cleanLayout);
   document.body.setAttribute('data-pinyin-mode', s.pinyinMode || 'always');
   const root = document.documentElement.style;
   root.setProperty('--ui-scale', String((uiScale / 100).toFixed(3)));
@@ -10190,7 +10923,7 @@ function applyTypographyAndTheme() {
   root.setProperty('--rt-size', `${Math.max(9.5, Math.round(s.zhSize * 0.48))}px`);
   root.setProperty('--line-height', String(s.lineHeight));
 
-  const themeHex = getComputedStyle(document.body).getPropertyValue('--theme-hex').trim() || '#f7f3eb';
+  const themeHex = getComputedStyle(document.body).getPropertyValue('--theme-hex').trim() || '#F6F0E6';
   const metaTheme = document.getElementById('metaThemeColor');
   if (metaTheme) metaTheme.setAttribute('content', themeHex);
 
@@ -10205,6 +10938,7 @@ function applyTypographyAndTheme() {
   if (vv) vv.textContent = `${s.viSize}px`;
   if (vl) vl.textContent = String(s.lineHeight);
 
+  syncThemeAndLayoutCardsUi();
   renderStudioLearningControls();
   updateTypoLivePreview();
 }
@@ -10592,8 +11326,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v21';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=15', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=3', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=3', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=1', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v23';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=16', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=4', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=2', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -10666,6 +11400,22 @@ function syncScrollBottomButton() {
   if (!feed || !btn) return;
   const distFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
   btn.classList.toggle('hidden', distFromBottom < 180);
+
+  // Sync left chapter navigator highlight in Standard 3-column mode as user scrolls
+  if (normalizeLayoutMode(appState?.settings?.layoutMode) === 'standard') {
+    const articles = feed.querySelectorAll('article[data-chapter-index]');
+    if (articles.length > 1) {
+      const feedTop = feed.getBoundingClientRect().top;
+      let currentIdx = 0;
+      articles.forEach((art) => {
+        const rect = art.getBoundingClientRect();
+        if (rect.top - feedTop <= 110) {
+          currentIdx = Number(art.dataset.chapterIndex) || 0;
+        }
+      });
+      highlightChapterNavigatorItem(currentIdx);
+    }
+  }
 }
 
 function initFeedScrollWatcher() {
@@ -10686,6 +11436,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     window.NshnHanziPractice?.close();
     ['modal-word', 'modal-add-npc', 'modal-confirm', 'modal-pwa', 'modal-forge', 'modal-assistant', 'modal-restore-backup', 'modal-custom-story'].forEach((id) => closeModal(id));
+    toggleNotebook(true);
     if (!document.getElementById('modal-studio')?.classList.contains('hidden')) {
       saveApiHub(false);
       closeModal('modal-studio');
@@ -10752,7 +11503,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=21')
+    navigator.serviceWorker.register('./sw.js?v=23')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

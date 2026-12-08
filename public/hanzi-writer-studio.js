@@ -464,9 +464,11 @@
     host.innerHTML = state.chars.map((ch, idx) => {
       const active = idx === state.activeIndex;
       const prog = getCharProgress(ch);
-      const doneMark = prog?.mastered ? ' ✓' : '';
+      const doneMark = prog?.mastered
+        ? `<svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`
+        : '';
       return `<button type="button" onclick="window.NshnHanziPractice.selectChar(${idx})" class="${active ? 'btn-primary' : 'btn-outline'} px-3 py-1.5 rounded-xl text-base zh-font font-bold inline-flex items-center gap-1 shrink-0 transition" aria-pressed="${active}">
-        <span>${escHtml(ch)}</span>${doneMark ? `<span class="text-[11px] font-sans">${doneMark}</span>` : ''}
+        <span>${escHtml(ch)}</span>${doneMark}
       </button>`;
     }).join('');
   }

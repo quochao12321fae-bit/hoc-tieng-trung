@@ -263,16 +263,20 @@
     return `v3|${cleanText}|${voiceName}|${roleBucket}`;
   }
 
-  /* ==================== SUBTLE WEB AUDIO API UI SOUND EFFECTS ==================== */
+  /* ==================== CRISP WEB AUDIO API UI SOUND EFFECTS ==================== */
+
+  function isSfxBlockedByAudioElement() {
+    if (currentAudioEl && !currentAudioEl.paused && !currentAudioEl.ended) return true;
+    if (global.NshnPwaCache && typeof global.NshnPwaCache.isPlayingChapterAudioElement === 'function') {
+      try {
+        if (global.NshnPwaCache.isPlayingChapterAudioElement()) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
 
   function isChineseAudioPlaying() {
-    if (currentAudioEl && !currentAudioEl.paused && !currentAudioEl.ended) return true;
-    if (currentUtterance) return true;
-    try {
-      if ('speechSynthesis' in global && global.speechSynthesis && global.speechSynthesis.speaking) {
-        return true;
-      }
-    } catch (_) {}
+    if (isSfxBlockedByAudioElement()) return true;
     if (global.NshnPwaCache && typeof global.NshnPwaCache.isPlayingChapterAudio === 'function') {
       try {
         if (global.NshnPwaCache.isPlayingChapterAudio()) return true;
@@ -290,12 +294,12 @@
       if (!uiSfxCtx || uiSfxCtx.state === 'closed') {
         uiSfxCtx = new AudioCtx();
       }
-      if (uiSfxCtx.state === 'suspended') {
+      if (uiSfxCtx.state === 'suspended' && typeof uiSfxCtx.resume === 'function') {
         const p = uiSfxCtx.resume();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
       if (!uiSfxUnlocked || uiSfxCtx.state === 'suspended') {
-        // Play an inaudible 1-sample buffer to unlock iOS Safari WebAudio output synchronously inside user gesture
+        // Play an inaudible 1-sample buffer synchronously inside user gesture to unlock iOS/iPadOS Safari
         const buf = uiSfxCtx.createBuffer(1, 1, 22050);
         const src = uiSfxCtx.createBufferSource();
         src.buffer = buf;
@@ -312,7 +316,8 @@
 
   function installFirstTapAudioUnlock() {
     if (typeof document === 'undefined') return;
-    const events = ['touchstart', 'pointerdown', 'click', 'keydown'];
+    // Prioritize pointerdown synchronously on first user interaction, with touchstart/click/keydown fallbacks
+    const events = ['pointerdown', 'touchstart', 'click', 'keydown'];
     const handleFirstGesture = () => {
       const ctx = unlockUiSfxAudioContext();
       if (ctx && ctx.state === 'running') {
@@ -328,99 +333,149 @@
 
   installFirstTapAudioUnlock();
 
-  function getOrCreateUiSfxContext() {
-    const AudioCtx = global.AudioContext || global.webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!uiSfxCtx || uiSfxCtx.state === 'closed') {
-      uiSfxCtx = new AudioCtx();
+  function renderUiSoundNodes(ctx, type) {
+    if (!ctx || ctx.state === 'closed') return false;
+    const t0 = ctx.currentTime + 0.005;
+
+    if (type === 'page') {
+      // Smooth 'lướt giấy' paper-turn rustle (bandpass filtered noise sweep + soft air body, gain ~0.22)
+      const dur = 0.145;
+      const sampleCount = Math.max(512, Math.floor(ctx.sampleRate * dur));
+      const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < sampleCount; i++) {
+        const progress = i / sampleCount;
+        const env = Math.sin(progress * Math.PI);
+        const white = Math.random() * 2 - 1;
+        // Softly shaped noise for silky paper feel
+        lastOut = (lastOut + 0.14 * white) / 1.14;
+        data[i] = (white * 0.55 + lastOut * 1.45) * env;
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = noiseBuf;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(2150, t0);
+      filter.frequency.exponentialRampToValueAtTime(620, t0 + dur);
+      filter.Q.setValueAtTime(1.25, t0);
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.22, t0 + 0.028);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(t0);
+      noise.stop(t0 + dur + 0.015);
+      return true;
     }
-    if (uiSfxCtx.state === 'suspended') {
-      unlockUiSfxAudioContext();
+
+    if (type === 'chime') {
+      // Cheerful two-note 'ting' chime (C6 -> E6, clear & bright, gain 0.19 - 0.24)
+      const notes = [
+        { freq: 1046.5, delay: 0, peak: 0.19, dur: 0.23 },
+        { freq: 1318.51, delay: 0.088, peak: 0.24, dur: 0.29 }
+      ];
+      notes.forEach((n) => {
+        const start = t0 + n.delay;
+        const osc = ctx.createOscillator();
+        const overtone = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const overGain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, start);
+
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(n.freq * 2, start);
+
+        gain.gain.setValueAtTime(0.0008, start);
+        gain.gain.linearRampToValueAtTime(n.peak, start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0008, start + n.dur);
+
+        overGain.gain.setValueAtTime(0.0005, start);
+        overGain.gain.linearRampToValueAtTime(n.peak * 0.2, start + 0.01);
+        overGain.gain.exponentialRampToValueAtTime(0.0004, start + n.dur * 0.55);
+
+        osc.connect(gain);
+        overtone.connect(overGain);
+        gain.connect(ctx.destination);
+        overGain.connect(ctx.destination);
+
+        osc.start(start);
+        overtone.start(start);
+        osc.stop(start + n.dur + 0.02);
+        overtone.stop(start + n.dur * 0.6);
+      });
+      return true;
     }
-    return uiSfxCtx;
+
+    // Default 'tap': crisp, tight 'tách' tactile click (gain ~0.21)
+    const bodyOsc = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyOsc.type = 'triangle';
+    bodyOsc.frequency.setValueAtTime(840, t0);
+    bodyOsc.frequency.exponentialRampToValueAtTime(240, t0 + 0.028);
+    bodyGain.gain.setValueAtTime(0.001, t0);
+    bodyGain.gain.linearRampToValueAtTime(0.21, t0 + 0.003);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.036);
+    bodyOsc.connect(bodyGain);
+    bodyGain.connect(ctx.destination);
+    bodyOsc.start(t0);
+    bodyOsc.stop(t0 + 0.042);
+
+    const snapOsc = ctx.createOscillator();
+    const snapGain = ctx.createGain();
+    snapOsc.type = 'sine';
+    snapOsc.frequency.setValueAtTime(2200, t0);
+    snapOsc.frequency.exponentialRampToValueAtTime(780, t0 + 0.012);
+    snapGain.gain.setValueAtTime(0.001, t0);
+    snapGain.gain.linearRampToValueAtTime(0.18, t0 + 0.002);
+    snapGain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.015);
+    snapOsc.connect(snapGain);
+    snapGain.connect(ctx.destination);
+    snapOsc.start(t0);
+    snapOsc.stop(t0 + 0.019);
+    return true;
   }
 
   function playUiSound(type = 'tap', opts = {}) {
     try {
+      const force = Boolean(opts.force);
       const enabled = opts.enabled !== undefined
         ? Boolean(opts.enabled)
         : (opts.audioSettings ? opts.audioSettings.uiSfxEnabled !== false : true);
-      if (!enabled) return false;
-      // Never overlap with active mic recording or Chinese speech/audio playback
-      if (opts.micActive === true || global.__nshnMicActive === true) return false;
-      if (isChineseAudioPlaying()) return false;
+      if (!force && !enabled) return false;
+
+      // Only suppress UI SFX when mic is actively recording or an HTMLAudioElement is genuinely playing.
+      // Never block on speechSynthesis.speaking so iOS/Desktop browsers can never permanently jam SFX.
+      if (!force) {
+        if (opts.micActive === true || global.__nshnMicActive === true) return false;
+        if (isSfxBlockedByAudioElement()) return false;
+      }
 
       const nowMs = Date.now();
-      if (type === 'tap' && nowMs - lastUiSfxAt < 55) return false;
+      if (!force && type === 'tap' && nowMs - lastUiSfxAt < 45) return false;
       lastUiSfxAt = nowMs;
 
-      const ctx = getOrCreateUiSfxContext();
+      const ctx = unlockUiSfxAudioContext();
       if (!ctx) return false;
-      const t0 = ctx.currentTime + 0.004;
 
-      if (type === 'page') {
-        // Gentle paper-turn rustle + soft warm low resonance (zero MP3s)
-        const dur = 0.095;
-        const sampleCount = Math.max(256, Math.floor(ctx.sampleRate * dur));
-        const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
-        const data = noiseBuf.getChannelData(0);
-        for (let i = 0; i < sampleCount; i++) {
-          const env = Math.sin((i / sampleCount) * Math.PI);
-          data[i] = (Math.random() * 2 - 1) * env * 0.45;
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        const resumePromise = ctx.resume();
+        if (resumePromise && typeof resumePromise.then === 'function') {
+          resumePromise.then(() => {
+            try { renderUiSoundNodes(ctx, type); } catch (_) {}
+          }).catch(() => {});
+          return true;
         }
-        const noise = ctx.createBufferSource();
-        noise.buffer = noiseBuf;
-        const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(1150, t0);
-        filter.frequency.exponentialRampToValueAtTime(620, t0 + dur);
-        filter.Q.value = 1.6;
-        const gain = ctx.createGain();
-        gain.gain.setValueAtTime(0.001, t0);
-        gain.gain.linearRampToValueAtTime(0.032, t0 + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        noise.start(t0);
-        noise.stop(t0 + dur + 0.01);
-        return true;
       }
 
-      if (type === 'chime') {
-        // Warm two-note pentatonic chime (save word / complete Hanzi / good score)
-        const notes = [523.25, 783.99];
-        notes.forEach((freq, idx) => {
-          const start = t0 + idx * 0.068;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, start);
-          gain.gain.setValueAtTime(0.0008, start);
-          gain.gain.linearRampToValueAtTime(idx === 0 ? 0.036 : 0.042, start + 0.014);
-          gain.gain.exponentialRampToValueAtTime(0.0006, start + 0.22);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(start);
-          osc.stop(start + 0.24);
-        });
-        return true;
-      }
-
-      // Default 'tap': soft muted wood/paper click
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(340, t0);
-      osc.frequency.exponentialRampToValueAtTime(165, t0 + 0.032);
-      gain.gain.setValueAtTime(0.001, t0);
-      gain.gain.linearRampToValueAtTime(0.032, t0 + 0.005);
-      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.038);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t0);
-      osc.stop(t0 + 0.042);
-      return true;
+      return renderUiSoundNodes(ctx, type);
     } catch (_) {
       return false;
     }
