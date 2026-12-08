@@ -1208,6 +1208,100 @@
     `;
   }
 
+  /* ==================== PRONUNCIATION WEAKNESS NOTEBOOK & 30s DRILL ==================== */
+
+  function extractWeaknessesFromAlignment(alignment, meta = {}) {
+    if (!alignment || !Array.isArray(alignment.items)) return [];
+    const sampleSentence = stripMarkup(meta.targetZh || '');
+    const out = [];
+    for (const it of alignment.items) {
+      if (!it || !it.char || it.status === 'match') continue;
+      const errorType = it.status === 'tone_off'
+        ? 'Lệch thanh điệu'
+        : (it.status === 'missing' ? 'Bị nuốt / thiếu âm' : 'Lệch âm đầu / vần');
+      const tip = it.status === 'tone_off'
+        ? `Cần giữ đúng dấu thanh "${it.targetPy || it.char}" (máy nghe giống ${it.heardPy || it.heardChar || 'thanh khác'}).`
+        : (it.status === 'missing'
+          ? `Đọc chậm 0.7× và phát âm rõ từng âm tiết "${it.char}" (${it.targetPy || ''}).`
+          : `Phân biệt rõ âm "${it.targetPy || it.char}" tránh nhầm sang "${it.heardChar || ''}" (${it.heardPy || ''}).`);
+      out.push({
+        zh: it.char,
+        py: it.targetPy || '',
+        errorType,
+        tip,
+        sampleSentence
+      });
+    }
+    return out;
+  }
+
+  function extractWeaknessesFromAnalysis(analysis, meta = {}) {
+    const a = normalizeAnalysisResult(analysis);
+    const sampleSentence = stripMarkup(meta.targetZh || '');
+    const out = [];
+    for (const it of (a.issues || [])) {
+      const zh = stripMarkup(it.hanzi || '').replace(/[^\u4e00-\u9fff]/g, '');
+      if (!zh) continue;
+      out.push({
+        zh,
+        py: String(it.expectedPinyin || toPinyinText(zh) || '').trim(),
+        errorType: String(it.errorType || 'Lỗi phát âm').trim(),
+        tip: String(it.fix || it.detail || a.mouthTips || '').trim(),
+        sampleSentence
+      });
+    }
+    return out;
+  }
+
+  function mergeWeaknessLog(existingList, newItems, maxItems = 120) {
+    const map = new Map();
+    const list = Array.isArray(existingList) ? existingList : [];
+    for (const rec of list) {
+      if (!rec || !rec.zh) continue;
+      map.set(rec.zh, { ...rec });
+    }
+
+    const now = Date.now();
+    for (const item of (Array.isArray(newItems) ? newItems : [])) {
+      const zh = stripMarkup(item?.zh || '').replace(/[^\u4e00-\u9fff]/g, '');
+      if (!zh) continue;
+      const prev = map.get(zh);
+      if (prev) {
+        prev.missCount = (Number(prev.missCount) || 1) + 1;
+        prev.lastMissedAt = now;
+        if (item.py) prev.py = item.py;
+        if (item.errorType) prev.lastErrorType = item.errorType;
+        if (item.tip) prev.fixTip = item.tip;
+        if (item.sampleSentence) prev.sampleSentence = item.sampleSentence;
+      } else {
+        map.set(zh, {
+          zh,
+          py: item.py || toPinyinText(zh) || '',
+          missCount: 1,
+          masteredHits: 0,
+          lastErrorType: item.errorType || 'Lệch phát âm',
+          fixTip: item.tip || 'Nghe chậm 0.7× và lặp lại 3 lần chú ý khẩu hình & thanh điệu.',
+          sampleSentence: item.sampleSentence || '',
+          createdAt: now,
+          lastMissedAt: now
+        });
+      }
+    }
+
+    return Array.from(map.values())
+      .sort((a, b) => (b.missCount - a.missCount) || ((b.lastMissedAt || 0) - (a.lastMissedAt || 0)))
+      .slice(0, maxItems);
+  }
+
+  function selectWeaknessDrillDeck(weaknessList, maxCount = 8) {
+    const list = Array.isArray(weaknessList) ? weaknessList.filter((w) => w && w.zh) : [];
+    if (!list.length) return [];
+    const cap = Math.max(5, Math.min(8, Number(maxCount) || 8));
+    return [...list]
+      .sort((a, b) => (b.missCount - a.missCount) || ((b.lastMissedAt || 0) - (a.lastMissedAt || 0)))
+      .slice(0, cap);
+  }
+
   global.NshnPronunciationCoach = {
     stripMarkup,
     extractHanziArray,
@@ -1230,6 +1324,10 @@
     normalizeAnalysisResult,
     analyzePronunciation,
     renderQuickMatchHtml,
-    renderDeepAnalysisHtml
+    renderDeepAnalysisHtml,
+    extractWeaknessesFromAlignment,
+    extractWeaknessesFromAnalysis,
+    mergeWeaknessLog,
+    selectWeaknessDrillDeck
   };
 })(typeof window !== 'undefined' ? window : globalThis);

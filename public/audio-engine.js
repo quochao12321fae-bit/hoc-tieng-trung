@@ -2,14 +2,17 @@
  * Nhan Sinh Han Ngu (人生汉语) — Smart Dual-Path Mandarin Audio Engine
  *
  * Architecture:
- * 1. Short words / phrases (<= 4 Hanzi) or Vocab / Word-Inspect context:
+ * 1. Short words / phrases (<= 4 Hanzi) or Vocab / Word-Inspect / Sổ Tay:
  *    -> Instant native zh-CN pronunciation (zero API call, zero latency, crisp 4 tones).
- * 2. Long character dialogue / AI Assistant replies (> 4 Hanzi):
- *    -> Role-aware AI TTS (male/female persona + tone styling via Gemini TTS API),
+ * 2. Long character dialogue / Hán 100% narratives / AI Assistant replies (> 4 Hanzi):
+ *    -> Flexible Voice Persona (`auto` per-speaker memory, `manual` chosen AI voice, or `device_only`),
+ *    -> Supports single-speaker (`gemini-3.8-flash-lite-tts` / `gemini-2.5-flash-preview-tts`)
+ *       and 1-call dual-speaker (`gemini-3.8-flash-tts`) with clean fallback,
  *    -> Stored directly as a Blob in IndexedDB (`audio_cache`) keyed by `text + voice + role`,
- *    -> Replayed instantaneously offline with live `audio.playbackRate` (0.7x / 1.0x),
- *    -> Automatic seamless fallback to punctuation-chunked device `zh-CN` speechSynthesis
- *       when offline, missing key, or API is busy/throttled.
+ *    -> Replayed instantaneously offline with live `audio.playbackRate` (0.7x / 1.0x / 1.15x),
+ *    -> Automatic seamless fallback to device `zh-CN` speechSynthesis when offline, missing key, or throttled.
+ * 3. Subtle procedural Web Audio API UI sound effects (`tap`, `page`, `chime`),
+ *    auto-silenced whenever the microphone is active or Chinese speech/audio is playing.
  */
 (function initNshnAudioEngine(global) {
   'use strict';
@@ -24,6 +27,19 @@
     'gemini-3.8-flash-lite-tts',
     'gemini-2.5-flash-preview-tts'
   ];
+  const GEMINI_MULTI_SPEAKER_MODEL = 'gemini-3.8-flash-tts';
+
+  const AVAILABLE_AI_VOICES = [
+    { id: 'Kore', label: 'Kore (Nữ · Ấm áp, rõ chữ)', gender: 'female', style: 'warm' },
+    { id: 'Zephyr', label: 'Zephyr (Nữ · Trẻ trung, sáng)', gender: 'female', style: 'bright' },
+    { id: 'Aoede', label: 'Aoede (Nữ · Dịu dàng, truyền cảm)', gender: 'female', style: 'gentle' },
+    { id: 'Leda', label: 'Leda (Nữ · Điềm tĩnh, trang nhã)', gender: 'female', style: 'composed' },
+    { id: 'Charon', label: 'Charon (Nam · Trầm ổn, điềm đạm)', gender: 'male', style: 'calm' },
+    { id: 'Puck', label: 'Puck (Nam · Trẻ trung, linh hoạt)', gender: 'male', style: 'young' },
+    { id: 'Fenrir', label: 'Fenrir (Nam · Trưởng thành, uy nghiêm)', gender: 'male', style: 'elder' },
+    { id: 'Orus', label: 'Orus (Nam · Chững chạc, rõ ràng)', gender: 'male', style: 'steady' }
+  ];
+  const VALID_VOICE_IDS = new Set(AVAILABLE_AI_VOICES.map((v) => v.id));
 
   // Runtime playback state
   let dbPromise = null;
@@ -35,6 +51,10 @@
   let currentUtterance = null;
   let onStatusChangeCb = null;
   let onCacheChangeCb = null;
+
+  // Shared Web Audio API context for subtle zero-asset UI sound effects
+  let uiSfxCtx = null;
+  let lastUiSfxAt = 0;
 
   function setCallbacks(cbs = {}) {
     if (typeof cbs.onStatusChange === 'function') onStatusChangeCb = cbs.onStatusChange;
@@ -59,7 +79,7 @@
     }
   }
 
-  /* ==================== TEXT CLEANING & PERSONA ROUTING ==================== */
+  /* ==================== TEXT CLEANING & FLEXIBLE VOICE PERSONA ==================== */
 
   function stripRubyMarkup(raw) {
     return String(raw || '')
@@ -75,17 +95,48 @@
     return matches ? matches.length : 0;
   }
 
+  function normalizeSpeakerKey(speakerName = '') {
+    return stripRubyMarkup(speakerName)
+      .toLowerCase()
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim()
+      .slice(0, 40);
+  }
+
+  function hashString(str) {
+    let h = 2166136261;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
   function shouldUseApiTts(cleanText, options = {}, audioSettings = {}) {
-    if (audioSettings.useApiForLongDialogue === false) {
-      return { useApi: false, reason: 'disabled_by_user' };
+    const voiceMode = String(audioSettings.voiceMode || 'auto').toLowerCase();
+    if (voiceMode === 'device_only' || audioSettings.useApiForLongDialogue === false) {
+      return { useApi: false, reason: 'device_only_mode' };
     }
     const ctx = String(options.context || 'auto').toLowerCase();
-    if (ctx === 'vocab' || ctx === 'inspect' || ctx === 'drill' || ctx === 'reflex' || ctx === 'short') {
+    if (
+      ctx === 'vocab' ||
+      ctx === 'inspect' ||
+      ctx === 'drill' ||
+      ctx === 'reflex' ||
+      ctx === 'short' ||
+      ctx === 'weakness' ||
+      ctx === 'pronunciation'
+    ) {
       return { useApi: false, reason: 'vocab_instant' };
     }
     const hanziCount = countHanzi(cleanText);
-    // Suggestion speaker buttons share the exact AI monologue spec as dialogue cards for any complete Chinese sentence
-    if (ctx === 'suggestion' && hanziCount >= 2) {
+    // 1-2 Hanzi or short words (<= 4 Hanzi) ALWAYS use device zh-CN (0 API calls, instant, no cutoff)
+    if (hanziCount <= 2) {
+      return { useApi: false, reason: 'short_phrase' };
+    }
+    if (ctx === 'suggestion' && hanziCount >= 3) {
       return { useApi: true, reason: 'suggestion_dialogue', hanziCount };
     }
     if (hanziCount <= SHORT_HANZI_LIMIT) {
@@ -94,53 +145,102 @@
     return { useApi: true, reason: 'long_dialogue', hanziCount };
   }
 
-  function resolveVoicePersona(roleHint = '', toneHint = '', context = 'dialogue', cleanText = '') {
-    const h = `${roleHint || ''} ${toneHint || ''}`.toLowerCase();
+  function resolveVoicePersona(roleHint = '', toneHint = '', context = 'dialogue', cleanText = '', audioSettings = {}) {
+    const voiceMode = String(audioSettings?.voiceMode || 'auto').toLowerCase();
+    const manualVoice = VALID_VOICE_IDS.has(audioSettings?.manualVoice) ? audioSettings.manualVoice : '';
+    const speakerName = String(audioSettings?.speakerName || '').trim();
+    const speakerKey = normalizeSpeakerKey(speakerName || String(roleHint || '').split(/[·\-–|]/)[0]);
+    const speakerMap = audioSettings?.speakerVoiceMap && typeof audioSettings.speakerVoiceMap === 'object'
+      ? audioSettings.speakerVoiceMap
+      : null;
 
-    const isFemale = /(^|[\s,·(\[-])(nữ|cô|chị|em gái|sư tỷ|sư muội|tiểu thư|bà|mẹ|phu nhân|công chúa|hoàng hậu|thư ký|nữ chính|trợ lý|miss|ms\.?|lady|female|女|姐|妹|阿姨|妈妈|夫人|小姐|师姐|师妹|姑娘)/i.test(h);
-    const isMale = /(^|[\s,·(\[-])(nam|anh|sếp|tổng|giám đốc|chủ tịch|sư huynh|sư đệ|lão|ông|sư phụ|trưởng lão|đạo hữu|công tử|thiếu gia|chú|bác|cha|bố|thầy|tiền bối|nam chính|mr\.?|sir|male|男|哥|弟|叔|爷|爸|总|师兄|师弟|公子|少爷|前辈|长老)/i.test(h);
-    const isElder = /(trưởng bối|lão|sư phụ|trưởng lão|ông|bà|tiền bối|前辈|长老|老)/i.test(h);
+    const h = `${speakerName} ${roleHint || ''} ${toneHint || ''}`.toLowerCase();
+
+    const isNarrator = context === 'narrative' || /(dẫn chuyện|người kể|narrator|旁白)/i.test(h);
+    const isFemale = /(^|[\s,·(\[-])(nữ|cô|chị|em gái|sư tỷ|sư muội|tiểu thư|bà|mẹ|phu nhân|công chúa|hoàng hậu|thư ký|nữ chính|trợ lý|tiên tử|miss|ms\.?|lady|female|女|姐|妹|阿姨|妈妈|夫人|小姐|师姐|师妹|姑娘|仙子)/i.test(h);
+    const isMale = /(^|[\s,·(\[-])(nam|anh|sếp|tổng|giám đốc|chủ tịch|sư huynh|sư đệ|lão|ông|sư phụ|trưởng lão|đạo hữu|công tử|thiếu gia|chú|bác|cha|bố|thầy|tiền bối|nam chính|hàn lập|tán tu|chưởng quầy|đạo trưởng|mr\.?|sir|male|男|哥|弟|叔|爷|爸|总|师兄|师弟|公子|少爷|前辈|长老|韩立|掌柜)/i.test(h);
+    const isElder = /(trưởng bối|lão|sư phụ|trưởng lão|ông|bà|tiền bối|đạo trưởng|前辈|长老|老|师父)/i.test(h);
     const isYoung = /(trẻ|em|tiểu|muội|đệ|thiếu|sinh viên|thực tập|cậu|nhóc|小|妹|弟)/i.test(h);
-    const isAuthoritative = /(sếp|tổng|giám đốc|chủ tịch|lạnh|nghiêm|uy nghiêm|trầm|sư phụ|trưởng lão|tức giận|cảnh cáo)/i.test(h);
+    const isAuthoritative = /(sếp|tổng|giám đốc|chủ tịch|lạnh|nghiêm|uy nghiêm|trầm|sư phụ|trưởng lão|tức giận|cảnh cáo|đối thủ|âm hiểm|sát khí)/i.test(h);
     const isWarm = /(ấm áp|dịu dàng|cười|thân thiện|nhẹ nhàng|vui|trợ lý|assistant)/i.test(h);
 
-    let voiceName = 'Kore';
-    let roleBucket = 'female_warm';
-    let styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), clear standard 4 tones, warm expressive conversational delivery';
+    let voiceName = '';
+    let roleBucket = 'neutral_clear';
+    let styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), clear standard 4 tones, natural expressive delivery';
+    let newlyAssigned = false;
 
-    if (context === 'assistant') {
-      voiceName = 'Kore';
-      roleBucket = 'assistant_female';
-      styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), friendly warm language partner, clear crisp pronunciation';
-    } else if (isMale && !isFemale) {
-      if (isElder || isAuthoritative) {
-        voiceName = isElder ? 'Fenrir' : 'Charon';
-        roleBucket = isElder ? 'male_elder' : 'male_calm';
-        styleDesc = isElder
-          ? 'Natural Mainland Mandarin Chinese (zh-CN), seasoned calm mature male voice, measured deliberate pacing'
-          : 'Natural Mainland Mandarin Chinese (zh-CN), composed authoritative male voice, steady natural cadence';
-      } else if (isYoung) {
-        voiceName = 'Puck';
-        roleBucket = 'male_young';
-        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), lively youthful male voice, natural expressive delivery';
-      } else {
-        voiceName = 'Charon';
-        roleBucket = 'male_standard';
-        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), clear natural male voice, realistic dialogue cadence';
+    // Mode 1: Manual user-selected AI voice
+    if (voiceMode === 'manual' && manualVoice) {
+      voiceName = manualVoice;
+      roleBucket = `manual_${manualVoice.toLowerCase()}`;
+      styleDesc = isNarrator
+        ? 'Natural Mainland Mandarin Chinese (zh-CN), calm clear literary narration with measured pacing'
+        : 'Natural Mainland Mandarin Chinese (zh-CN), clear standard 4 tones, natural conversational pacing';
+    } else {
+      // Mode 2: Auto — reuse remembered speaker voice if already mapped
+      if (speakerKey && speakerMap && VALID_VOICE_IDS.has(speakerMap[speakerKey])) {
+        voiceName = speakerMap[speakerKey];
+        roleBucket = `speaker_${voiceName.toLowerCase()}`;
       }
-    } else if (isFemale) {
-      if (isYoung) {
-        voiceName = 'Zephyr';
-        roleBucket = 'female_young';
-        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), bright youthful female voice, lively natural intonation';
-      } else if (isAuthoritative || isElder) {
-        voiceName = 'Leda';
-        roleBucket = 'female_composed';
-        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), poised refined female voice, calm articulate delivery';
+
+      if (context === 'assistant') {
+        if (!voiceName) voiceName = 'Aoede';
+        roleBucket = 'assistant_partner';
+        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), friendly warm language partner, clear crisp pronunciation';
+      } else if (isNarrator) {
+        if (!voiceName) voiceName = 'Orus';
+        roleBucket = 'narrator_story';
+        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), calm clear storytelling narration, steady measured cadence';
+      } else if (isMale && !isFemale) {
+        if (isElder) {
+          if (!voiceName) voiceName = 'Fenrir';
+          roleBucket = 'male_elder';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), seasoned calm mature male voice, measured deliberate pacing';
+        } else if (isAuthoritative) {
+          if (!voiceName) voiceName = 'Charon';
+          roleBucket = 'male_calm';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), composed authoritative male voice, steady natural cadence';
+        } else if (isYoung) {
+          if (!voiceName) voiceName = 'Puck';
+          roleBucket = 'male_young';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), lively youthful male voice, natural expressive delivery';
+        } else {
+          if (!voiceName) {
+            const malePool = ['Charon', 'Orus', 'Puck'];
+            voiceName = malePool[hashString(speakerKey || h) % malePool.length];
+          }
+          roleBucket = 'male_standard';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), clear natural male voice, realistic dialogue cadence';
+        }
+      } else if (isFemale) {
+        if (isYoung) {
+          if (!voiceName) voiceName = 'Zephyr';
+          roleBucket = 'female_young';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), bright youthful female voice, lively natural intonation';
+        } else if (isAuthoritative || isElder) {
+          if (!voiceName) voiceName = 'Leda';
+          roleBucket = 'female_composed';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), poised refined female voice, calm articulate delivery';
+        } else {
+          if (!voiceName) {
+            const femalePool = ['Kore', 'Aoede', 'Zephyr', 'Leda'];
+            voiceName = femalePool[hashString(speakerKey || h) % femalePool.length];
+          }
+          roleBucket = 'female_warm';
+          styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), warm clear female voice, expressive conversational tone';
+        }
       } else {
-        voiceName = 'Kore';
-        roleBucket = 'female_warm';
-        styleDesc = 'Natural Mainland Mandarin Chinese (zh-CN), warm clear female voice, expressive conversational tone';
+        // Ambiguous gender: diversify deterministically by speaker name instead of hardcoding Kore
+        if (!voiceName) {
+          const neutralPool = ['Orus', 'Aoede', 'Charon', 'Kore', 'Leda', 'Puck'];
+          voiceName = neutralPool[hashString(speakerKey || cleanText.slice(0, 24)) % neutralPool.length];
+        }
+        roleBucket = `auto_${voiceName.toLowerCase()}`;
+      }
+
+      if (speakerKey && speakerMap && !speakerMap[speakerKey] && voiceName && !isNarrator && context !== 'assistant') {
+        speakerMap[speakerKey] = voiceName;
+        newlyAssigned = true;
       }
     }
 
@@ -156,11 +256,127 @@
       styleDesc += ', gentle and friendly';
     }
 
-    return { voiceName, roleBucket, styleDesc };
+    return { voiceName: voiceName || 'Aoede', roleBucket, styleDesc, speakerKey, newlyAssigned };
   }
 
   function buildCacheKey(cleanText, voiceName, roleBucket) {
-    return `v2|${cleanText}|${voiceName}|${roleBucket}`;
+    return `v3|${cleanText}|${voiceName}|${roleBucket}`;
+  }
+
+  /* ==================== SUBTLE WEB AUDIO API UI SOUND EFFECTS ==================== */
+
+  function isChineseAudioPlaying() {
+    if (currentAudioEl && !currentAudioEl.paused && !currentAudioEl.ended) return true;
+    if (currentUtterance) return true;
+    try {
+      if ('speechSynthesis' in global && global.speechSynthesis && global.speechSynthesis.speaking) {
+        return true;
+      }
+    } catch (_) {}
+    if (global.NshnPwaCache && typeof global.NshnPwaCache.isPlayingChapterAudio === 'function') {
+      try {
+        if (global.NshnPwaCache.isPlayingChapterAudio()) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  function getOrCreateUiSfxContext() {
+    const AudioCtx = global.AudioContext || global.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!uiSfxCtx || uiSfxCtx.state === 'closed') {
+      uiSfxCtx = new AudioCtx();
+    }
+    if (uiSfxCtx.state === 'suspended') {
+      uiSfxCtx.resume().catch(() => {});
+    }
+    return uiSfxCtx;
+  }
+
+  function playUiSound(type = 'tap', opts = {}) {
+    try {
+      const enabled = opts.enabled !== undefined
+        ? Boolean(opts.enabled)
+        : (opts.audioSettings ? opts.audioSettings.uiSfxEnabled !== false : true);
+      if (!enabled) return false;
+      // Never overlap with active mic recording or Chinese speech/audio playback
+      if (opts.micActive === true || global.__nshnMicActive === true) return false;
+      if (isChineseAudioPlaying()) return false;
+
+      const nowMs = Date.now();
+      if (type === 'tap' && nowMs - lastUiSfxAt < 55) return false;
+      lastUiSfxAt = nowMs;
+
+      const ctx = getOrCreateUiSfxContext();
+      if (!ctx) return false;
+      const t0 = ctx.currentTime + 0.004;
+
+      if (type === 'page') {
+        // Gentle paper-turn rustle + soft warm low resonance (zero MP3s)
+        const dur = 0.095;
+        const sampleCount = Math.max(256, Math.floor(ctx.sampleRate * dur));
+        const noiseBuf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          const env = Math.sin((i / sampleCount) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env * 0.45;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1150, t0);
+        filter.frequency.exponentialRampToValueAtTime(620, t0 + dur);
+        filter.Q.value = 1.6;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.032, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        noise.start(t0);
+        noise.stop(t0 + dur + 0.01);
+        return true;
+      }
+
+      if (type === 'chime') {
+        // Warm two-note pentatonic chime (save word / complete Hanzi / good score)
+        const notes = [523.25, 783.99];
+        notes.forEach((freq, idx) => {
+          const start = t0 + idx * 0.068;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.0008, start);
+          gain.gain.linearRampToValueAtTime(idx === 0 ? 0.036 : 0.042, start + 0.014);
+          gain.gain.exponentialRampToValueAtTime(0.0006, start + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.24);
+        });
+        return true;
+      }
+
+      // Default 'tap': soft muted wood/paper click
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(340, t0);
+      osc.frequency.exponentialRampToValueAtTime(165, t0 + 0.032);
+      gain.gain.setValueAtTime(0.001, t0);
+      gain.gain.linearRampToValueAtTime(0.032, t0 + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.038);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.042);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /* ==================== INDEXEDDB AUDIO CACHE ==================== */
@@ -266,12 +482,12 @@
         req.onsuccess = () => {
           const list = Array.isArray(req.result) ? req.result : [];
           const totalBytes = list.reduce((sum, r) => sum + (Number(r.size) || (r.blob ? r.blob.size : 0)), 0);
-          resolve({ count: list.length, totalBytes });
+          resolve({ count: list.length, totalBytes, bytes: totalBytes });
         };
-        req.onerror = () => resolve({ count: 0, totalBytes: 0 });
+        req.onerror = () => resolve({ count: 0, totalBytes: 0, bytes: 0 });
       });
     } catch (_) {
-      return { count: 0, totalBytes: 0 };
+      return { count: 0, totalBytes: 0, bytes: 0 };
     }
   }
 
@@ -403,20 +619,22 @@
     }
   }
 
-  async function synthesizeViaServerRoute({ text, voiceName, styleDesc, apiKey, signal }) {
+  async function synthesizeViaServerRoute({ text, plainText, voiceName, styleDesc, multiSpeaker, apiKey, signal }) {
     const res = await fetchWithTimeout(
       './api/gemini/tts',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text,
+          text: multiSpeaker ? text : (plainText || text),
+          plainText: plainText || text,
           voiceName,
           style: styleDesc,
+          multiSpeaker: Array.isArray(multiSpeaker) && multiSpeaker.length === 2 ? multiSpeaker : undefined,
           apiKey: apiKey || ''
         })
       },
-      20000,
+      26000,
       signal
     );
     const data = await res.json().catch(() => ({}));
@@ -430,22 +648,85 @@
     return {
       blob: wrapPcmAsWavBlob(bytes, data.mimeType || 'audio/wav'),
       model: data.model || GEMINI_TTS_MODELS[0],
+      multiSpeaker: Boolean(data.multiSpeaker),
       source: 'gemini_server'
     };
   }
 
-  async function synthesizeViaDirectGemini({ text, voiceName, styleDesc, apiKey, endpoint, signal }) {
+  async function synthesizeViaDirectGemini({ text, plainText, voiceName, styleDesc, multiSpeaker, apiKey, endpoint, signal }) {
     if (!apiKey) throw new Error('NO_GEMINI_KEY');
     const apiClient = global.NshnApiClient;
     let lastErr = null;
+
+    // 1. Optional 1-call dual-speaker attempt on gemini-3.8-flash-tts (exact 2 speakers)
+    if (Array.isArray(multiSpeaker) && multiSpeaker.length === 2) {
+      const validPairs = multiSpeaker.filter((s) => s && s.speaker && VALID_VOICE_IDS.has(s.voiceName));
+      const cooledDown = apiClient && typeof apiClient.isKeyModelCoolingDown === 'function'
+        && apiClient.isKeyModelCoolingDown(apiKey, GEMINI_MULTI_SPEAKER_MODEL);
+      if (validPairs.length === 2 && !cooledDown) {
+        try {
+          const url = `${endpoint}/${encodeURIComponent(GEMINI_MULTI_SPEAKER_MODEL)}:generateContent`;
+          const res = await fetchWithTimeout(
+            url,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+              },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text }] }],
+                generationConfig: {
+                  responseModalities: ['AUDIO'],
+                  speechConfig: {
+                    multiSpeakerVoiceConfig: {
+                      speakerVoiceConfigs: validPairs.map((s) => ({
+                        speaker: s.speaker,
+                        voiceConfig: { prebuiltVoiceConfig: { voiceName: s.voiceName } }
+                      }))
+                    }
+                  }
+                }
+              })
+            },
+            26000,
+            signal
+          );
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            const inlineData = data?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data)?.inlineData;
+            if (inlineData?.data) {
+              if (apiClient && typeof apiClient.clearKeyModelCooldown === 'function') {
+                apiClient.clearKeyModelCooldown(apiKey, GEMINI_MULTI_SPEAKER_MODEL);
+              }
+              const bytes = base64ToUint8Array(inlineData.data);
+              return {
+                blob: wrapPcmAsWavBlob(bytes, inlineData.mimeType || 'audio/wav'),
+                model: GEMINI_MULTI_SPEAKER_MODEL,
+                multiSpeaker: true,
+                source: 'gemini_direct'
+              };
+            }
+          } else if (res.status === 429 && apiClient && typeof apiClient.markKeyModelCooldown === 'function') {
+            apiClient.markKeyModelCooldown(apiKey, GEMINI_MULTI_SPEAKER_MODEL, 60000, 'TTS Multi-Speaker HTTP 429');
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError') throw err;
+          // Cleanly fall through to single-speaker TTS below using clean plainText
+        }
+      }
+    }
+
+    // 2. Single-speaker synthesis (uses clean plainText so speaker prefixes are never read aloud)
+    const cleanSpeechText = plainText || text;
     for (const model of GEMINI_TTS_MODELS) {
       if (apiClient && typeof apiClient.isKeyModelCoolingDown === 'function' && apiClient.isKeyModelCoolingDown(apiKey, model)) {
         continue;
       }
       const isGemini38 = model.startsWith('gemini-3.8');
       const parts = isGemini38
-        ? [{ text, ...(styleDesc ? { speechMetadata: { style: styleDesc } } : {}) }]
-        : [{ text: styleDesc ? `[Speaking style: ${styleDesc}]\n${text}` : text }];
+        ? [{ text: cleanSpeechText, ...(styleDesc ? { speechMetadata: { style: styleDesc } } : {}) }]
+        : [{ text: styleDesc ? `[Speaking style: ${styleDesc}]\n${cleanSpeechText}` : cleanSpeechText }];
 
       const url = `${endpoint}/${encodeURIComponent(model)}:generateContent`;
       const res = await fetchWithTimeout(
@@ -462,13 +743,13 @@
               responseModalities: ['AUDIO'],
               speechConfig: {
                 voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName }
+                  prebuiltVoiceConfig: { voiceName: voiceName || 'Aoede' }
                 }
               }
             }
           })
         },
-        20000,
+        26000,
         signal
       );
 
@@ -497,6 +778,7 @@
         return {
           blob: wrapPcmAsWavBlob(bytes, inlineData.mimeType || 'audio/wav'),
           model,
+          multiSpeaker: false,
           source: 'gemini_direct'
         };
       }
@@ -505,7 +787,7 @@
     throw lastErr || new Error('Không thể tổng hợp giọng đọc AI.');
   }
 
-  async function synthesizeAiSpeech({ text, voiceName, styleDesc, apiConfig, legacyApi, signal }) {
+  async function synthesizeAiSpeech({ text, plainText, voiceName, styleDesc, multiSpeaker, apiConfig, legacyApi, signal }) {
     const apiClient = global.NshnApiClient;
     let info = readApiClientRuntime();
     if (apiClient && !info.serverChecked && typeof apiClient.probeServerBackend === 'function') {
@@ -516,7 +798,7 @@
     const serverReady = !!info.serverGeminiReady;
 
     const { apiKeys, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
-    // Cap TTS retries to at most 2 keys so 429 never cascades across all 5 user keys before speechSynthesis fallback
+    // Cap TTS retries to at most 2 keys so 429 never cascades across all user keys before speechSynthesis fallback
     const cappedKeys = apiKeys.slice(0, 2);
     let lastErr = null;
 
@@ -534,8 +816,10 @@
         try {
           return await synthesizeViaServerRoute({
             text,
+            plainText,
             voiceName,
             styleDesc,
+            multiSpeaker,
             apiKey: candidateKey,
             signal
           });
@@ -556,8 +840,10 @@
         try {
           return await synthesizeViaDirectGemini({
             text,
+            plainText,
             voiceName,
             styleDesc,
+            multiSpeaker,
             apiKey: candidateKey,
             endpoint,
             signal
@@ -649,7 +935,6 @@
   function splitByChinesePunctuation(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return [];
-    // Keep short phrases intact; split long sentences gently on major punctuation for natural breathing
     if (trimmed.length <= 18) return [trimmed];
     const parts = trimmed.match(/[^。！？；!?;]+[。！？；!?;]?/g);
     if (!parts || parts.length <= 1) return [trimmed];
@@ -719,8 +1004,6 @@
 
     const voices = Array.isArray(availableVoices) ? availableVoices : [];
     const chosen = voices.find((v) => v.voiceURI === audioSettings?.voiceURI) || voices[0] || null;
-    // Speak the full sentence in a single utterance (only chunk very long passages > 140 chars)
-    // so iOS Safari / mobile browsers never drop trailing clauses after onend.
     const segments = (chunkLong && cleanText.length > 140) ? splitByChinesePunctuation(cleanText) : [cleanText];
     let endedNotified = false;
     const notifyDone = (ok) => {
@@ -778,33 +1061,44 @@
     const token = currentPlaybackToken;
 
     const audioSettings = params.audioSettings || {};
-    const rate = params.rate != null ? Number(params.rate) : Number(audioSettings.rate || 1.0);
+    const context = String(params.context || 'auto');
+    const isSlowDrill = context === 'weakness' || context === 'pronunciation';
+    const rate = params.rate != null
+      ? Number(params.rate)
+      : (isSlowDrill ? 0.7 : Number(audioSettings.rate || 1.0));
     const roleHint = String(params.roleHint || '');
     const toneHint = String(params.toneHint || '');
-    const context = String(params.context || 'auto');
     const availableVoices = params.availableVoices || [];
     const onNativeEnd = typeof params.onNativeEnd === 'function' ? params.onNativeEnd : null;
 
     const decision = shouldUseApiTts(cleanText, { context }, audioSettings);
 
-    // PATH 1: Short word / phrase (<= 4 Hanzi) or Vocab/Inspect/Reflex -> Instant zh-CN (0 API calls)
+    // PATH 1: Short word / phrase (<= 4 Hanzi) or Vocab/Inspect/Reflex/Weakness/device_only -> Instant zh-CN (0 API calls)
     if (!decision.useApi) {
       emitStatus({
         state: 'playing',
         route: 'short_instant',
-        label: context === 'reflex'
-          ? 'Phát âm luyện phản xạ (zh-CN · 0 tốn quota AI)'
-          : 'Phát âm từ vựng tức thì (zh-CN · không tốn API)'
+        label: isSlowDrill
+          ? `Luyện sửa phát âm rõ nét (${rate.toFixed(1)}× · zh-CN)`
+          : (context === 'reflex'
+            ? 'Phát âm luyện phản xạ (zh-CN · 0 tốn quota AI)'
+            : 'Phát âm từ vựng tức thì (zh-CN · không tốn API)')
       });
-      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, false, onNativeEnd);
+      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, cleanText.length > 140, onNativeEnd);
       return { route: 'short_instant', ok: res.ok, error: res.error, profile: res.profile };
     }
 
     // PATH 2: Long dialogue / Assistant (> 4 Hanzi) -> IndexedDB Cache -> AI TTS -> Fallback
-    const persona = resolveVoicePersona(roleHint, toneHint, context, cleanText);
+    const persona = resolveVoicePersona(roleHint, toneHint, context, cleanText, {
+      ...audioSettings,
+      speakerName: params.speakerName || ''
+    });
+    if (persona.newlyAssigned && typeof params.onSpeakerVoiceMapUpdate === 'function' && audioSettings.speakerVoiceMap) {
+      try { params.onSpeakerVoiceMapUpdate(audioSettings.speakerVoiceMap); } catch (_) {}
+    }
     const cacheKey = buildCacheKey(cleanText, persona.voiceName, persona.roleBucket);
 
-    // 2A. Instant offline replay from IndexedDB (`audio_cache`) with live playbackRate (0.7x / 1.0x)
+    // 2A. Instant offline replay from IndexedDB (`audio_cache`) with live playbackRate
     const cached = params.forceRefresh ? null : await getCachedAudio(cacheKey);
     if (token !== currentPlaybackToken) return { route: 'cancelled' };
 
@@ -831,7 +1125,7 @@
         route: 'device_fallback_offline',
         label: 'Đang ngoại tuyến — đọc bằng giọng zh-CN trên thiết bị'
       });
-      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, true);
+      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, true, onNativeEnd);
       return { route: 'device_fallback_offline', ok: res.ok };
     }
 
@@ -848,6 +1142,7 @@
     try {
       const synth = await synthesizeAiSpeech({
         text: cleanText,
+        plainText: cleanText,
         voiceName: persona.voiceName,
         styleDesc: persona.styleDesc,
         apiConfig: params.apiConfig,
@@ -857,7 +1152,6 @@
       if (currentFetchController === ctrl) currentFetchController = null;
       if (token !== currentPlaybackToken) return { route: 'cancelled' };
 
-      // Save Blob immediately into IndexedDB (`audio_cache`)
       await putCachedAudio({
         key: cacheKey,
         blob: synth.blob,
@@ -887,7 +1181,7 @@
         return { route: 'cancelled' };
       }
 
-      // 2D. Seamless fallback to punctuation-chunked native zh-CN
+      // 2D. Seamless fallback to native zh-CN
       const isNoKey = err?.message === 'NO_API_KEY' || err?.message === 'NO_GEMINI_KEY';
       emitStatus({
         state: 'playing',
@@ -897,7 +1191,7 @@
           ? 'Chưa nhập Gemini Key — đọc bằng giọng zh-CN trên thiết bị'
           : 'API tạm bận — tự chuyển sang giọng zh-CN trên thiết bị'
       });
-      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, true);
+      const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, true, onNativeEnd);
       return { route: 'device_fallback', ok: res.ok, fallbackReason: err?.message || '' };
     }
   }
@@ -1012,15 +1306,20 @@
     SHORT_HANZI_LIMIT,
     AUDIO_DB_NAME,
     AUDIO_STORE_NAME,
+    AVAILABLE_AI_VOICES,
     setCallbacks,
     stripRubyMarkup,
     countHanzi,
+    normalizeSpeakerKey,
     shouldUseApiTts,
     resolveVoicePersona,
     resolveNativeRoleProfile,
     buildCacheKey,
     speak,
     stopAll,
+    isChineseAudioPlaying,
+    playUiSound,
+    synthesizeAiSpeech,
     getCacheStats,
     clearAudioCache,
     hasGeminiAudioCapability,

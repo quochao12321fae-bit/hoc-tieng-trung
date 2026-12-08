@@ -629,6 +629,7 @@
         renderCharInfoPanel();
 
         const hasNext = state.activeIndex + 1 < state.chars.length;
+        try { global.NshnAudioEngine?.playUiSound?.('chime'); } catch (_) {}
         updateFeedbackUi(
           `Hoàn thành chữ "${ch}" (chính xác ${accuracy}%, sai ${totalMistakes} lần)!${hasNext ? ' Chạm chữ kế tiếp ở trên hoặc viết lại.' : ' Đã lưu tiến độ thuộc nét.'}`,
           'ok'

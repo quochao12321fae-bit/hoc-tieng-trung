@@ -1,13 +1,15 @@
-const CACHE_NAME = 'nshn-pwa-v17';
+const CACHE_NAME = 'nshn-pwa-v19';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './api-client.js?v=12',
-  './audio-engine.js?v=12',
-  './pronunciation-coach.js?v=1',
-  './assistant-chat.js?v=1',
+  './api-client.js?v=13',
+  './audio-engine.js?v=14',
+  './pronunciation-coach.js?v=2',
+  './pwa-cache-manager.js?v=2',
+  './custom-story-manager.js?v=1',
+  './assistant-chat.js?v=2',
   './level-adapter.js?v=3',
-  './hanzi-writer-studio.js?v=2',
+  './hanzi-writer-studio.js?v=3',
   './hanli-demo.js?v=1',
   './manifest.json?v=7',
   './icon-192.png?v=7',
@@ -61,9 +63,13 @@ self.addEventListener('fetch', (event) => {
 
   const isNavigationOrCore =
     req.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js') ||
     req.url.includes('api-client.js') ||
     req.url.includes('audio-engine.js') ||
     req.url.includes('pronunciation-coach.js') ||
+    req.url.includes('pwa-cache-manager.js') ||
+    req.url.includes('custom-story-manager.js') ||
     req.url.includes('assistant-chat.js') ||
     req.url.includes('level-adapter.js') ||
     req.url.includes('hanzi-writer-studio.js') ||
@@ -72,6 +78,7 @@ self.addEventListener('fetch', (event) => {
     req.url.includes('icon-192.png') ||
     req.url.includes('icon-512.png');
 
+  // Network-First for HTML & core JS (fallback cleanly to cache when offline)
   event.respondWith(
     fetch(isNavigationOrCore ? new Request(req, { cache: 'no-cache' }) : req)
       .then((res) => {
@@ -81,6 +88,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then((cached) => cached || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
   );
 });

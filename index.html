@@ -629,23 +629,31 @@
     <div id="home-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs"></div>
     <!-- Action Buttons -->
     <div class="flex flex-wrap gap-2 pt-1">
-      <button type="button" onclick="launchHanLiMode()" class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs inline-flex items-center gap-1.5">
+      <button type="button" onclick="playUiSfx('tap'); launchHanLiMode()" class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs inline-flex items-center gap-1.5">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>
         <span>Hóa thân Hàn Lập (韩立 · 2 chương mẫu)</span>
       </button>
-      <button type="button" onclick="openForgeModal()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
+      <button type="button" onclick="playUiSfx('tap'); openForgeModal()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
         <span>Kiến Tạo Cuộc Đời Mới</span>
       </button>
-      <button type="button" onclick="openSandbox()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
+      <button type="button" onclick="playUiSfx('tap'); openCustomStoryModal()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5" style="border-color: var(--accent); color: var(--accent);" title="Nạp truyện / chương tự chọn bằng JSON hoặc xuất bản hiện tại cho AI ngoài (tách biệt hoàn toàn, không ghi đè dữ liệu khác)">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        <span>Nhân Sinh Tự Chọn</span>
+      </button>
+      <button type="button" onclick="playUiSfx('tap'); openSandbox()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
         <span>Mô Phỏng Tùy Ý</span>
       </button>
-      <button type="button" onclick="exportBackup()" class="btn-outline px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5" title="Xuất 1 chạm toàn bộ truyện, Sổ Tay SRS & tiến độ viết chữ Hán ra tệp JSON">
+      <button type="button" onclick="playUiSfx('tap'); exportBackup()" class="btn-outline px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5" title="Xuất 1 chạm toàn bộ truyện, Sổ Tay SRS & tiến độ viết chữ Hán ra tệp JSON">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
         <span>Sao lưu JSON</span>
       </button>
-      <button type="button" id="btn-home-pwa-install" onclick="handleHomePwaClick()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 transition inline-flex items-center gap-1.5">
+      <button type="button" onclick="playUiSfx('tap'); openRestoreBackupModal()" class="btn-outline px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5" title="Khôi phục bản sao lưu toàn ứng dụng khi chuyển điện thoại hoặc nạp lại dữ liệu">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        <span>Khôi phục / Nạp JSON toàn app</span>
+      </button>
+      <button type="button" id="btn-home-pwa-install" onclick="playUiSfx('tap'); handleHomePwaClick()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-zinc-900 text-white hover:bg-zinc-800 transition inline-flex items-center gap-1.5">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
         <span>Cài đặt PWA / Xuất tệp</span>
       </button>
@@ -695,10 +703,52 @@
       <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
       <span>Ẩn đáp án</span>
     </button>
+    <button type="button" id="ctrl-passive-toggle" onclick="togglePassivePlayerBar()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap" title="Nghe thụ động cả chương (Auto-Play + điều khiển màn hình khóa · 0 tốn thêm API)">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+      <span>Nghe cả chương</span>
+    </button>
+    <button type="button" id="ctrl-chapter-audio-btn" onclick="buildActiveChapterAudioTrack()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap" title="Gộp toàn bộ thoại chương thành 1 file Audio AI kèm mốc thời gian (chỉ 1 lượt API, lưu offline)">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      <span>Audio chương (1 API)</span>
+    </button>
+    <button type="button" id="ctrl-vocab-batch-btn" onclick="runActiveChapterVocabBatch({ silent: false })" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap" title="Phân tích trọn gói toàn bộ từ vựng chương trong 1 lần gọi API duy nhất để tra từ tức thì">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+      <span>Phân tích từ (1 API)</span>
+    </button>
     <span id="ctrl-directive-pill" class="hidden accent-soft px-2 py-1 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap" style="color: var(--accent);" onclick="openAssistantModal()" title="Đang có chỉ đạo kịch bản cho chương sau">
       <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
       <span>Có chỉ đạo chương tới</span>
     </span>
+  </div>
+
+  <!-- Passive Listening Auto-Play Bar (Media Session API · 0 Extra API) -->
+  <div id="passive-player-bar" class="hidden border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px] max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
+    <div class="flex items-center gap-1.5 min-w-0 flex-1">
+      <button type="button" onclick="stepPassiveAutoPlay(-1)" class="icon-btn-sm shrink-0" title="Câu trước" aria-label="Câu trước">
+        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
+      </button>
+      <button type="button" id="btn-passive-playpause" onclick="togglePassiveAutoPlayRun()" class="btn-primary px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        <span>Phát tự động</span>
+      </button>
+      <button type="button" onclick="stepPassiveAutoPlay(1)" class="icon-btn-sm shrink-0" title="Câu tiếp" aria-label="Câu tiếp">
+        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
+      </button>
+      <button type="button" onclick="stopPassiveAutoPlay()" class="icon-btn-sm icon-btn-danger shrink-0" title="Dừng phát" aria-label="Dừng phát">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
+      </button>
+      <span id="passive-player-status" class="truncate opacity-85 min-w-0">Sẵn sàng nghe thụ động (hỗ trợ điều khiển màn hình khóa · 0 tốn API)</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-1 shrink-0">
+      <div class="inline-flex rounded-lg p-0.5 border" style="background-color: var(--bg-card); border-color: var(--border);">
+        <button type="button" id="passive-rate-07" onclick="setPassiveRate(0.7)" class="px-1.5 py-0.5 rounded font-semibold">0.7×</button>
+        <button type="button" id="passive-rate-10" onclick="setPassiveRate(1.0)" class="px-1.5 py-0.5 rounded font-semibold btn-primary">1.0×</button>
+        <button type="button" id="passive-rate-115" onclick="setPassiveRate(1.15)" class="px-1.5 py-0.5 rounded font-semibold">1.15×</button>
+      </div>
+      <button type="button" id="passive-opt-pause" onclick="togglePassiveOption('shadowPause')" class="btn-primary px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Nghỉ 1.5 giây sau mỗi câu để nói nhại (Shadowing)">Nghỉ 1.5s</button>
+      <button type="button" id="passive-opt-repeat" onclick="togglePassiveOption('repeat2x')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Lặp lại mỗi câu tiếng Trung 2 lần">Lặp 2×</button>
+      <button type="button" id="passive-opt-vi" onclick="togglePassiveOption('readVi')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Đọc thêm nghĩa tiếng Việt sau câu tiếng Trung">Đọc nghĩa VI</button>
+    </div>
   </div>
 
   <!-- Story Workspace (Main Feed + Responsive Notebook) -->
@@ -722,10 +772,12 @@
               <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
               <span class="truncate">Gợi ý điều khiển nhân vật &amp; câu tiếng Trung</span>
             </span>
-            <button id="btn-toggle-sug" onclick="toggleSuggestionsPanel()" class="inline-flex items-center gap-1 shrink-0 hover:text-[var(--accent)] transition-colors">
-              <span>Thu gọn</span>
-              <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btn-toggle-sug" onclick="playUiSfx('tap'); toggleSuggestionsPanel()" class="inline-flex items-center gap-1 shrink-0 hover:text-[var(--accent)] transition-colors">
+                <span>Thu gọn</span>
+                <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+            </div>
           </div>
           <div id="suggestions-panel" class="space-y-2 max-h-48 overflow-y-auto overflow-x-clip pt-1 pr-0.5 max-w-full min-w-0"></div>
         </div>
@@ -752,17 +804,18 @@
             <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h4"/></svg>
             <span>Sổ Tay Nhân Sinh</span>
           </div>
-          <div class="text-[11px] opacity-65 mt-0.5">Hồ sơ · NPC · Từ vựng · Khung câu</div>
+          <div class="text-[11px] opacity-65 mt-0.5">Hồ sơ · NPC · Từ vựng · Khung · Phát âm</div>
         </div>
         <button onclick="toggleNotebook(true)" class="lg:hidden icon-btn" title="Đóng Sổ Tay" aria-label="Đóng Sổ Tay">
           <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
         </button>
       </div>
-      <div class="grid grid-cols-4 border-b text-[11px] font-semibold text-center" style="border-color: var(--border);">
+      <div class="grid grid-cols-5 border-b text-[10.5px] font-semibold text-center" style="border-color: var(--border);">
         <button onclick="switchNotebookTab('main')" id="nb-tab-main" class="py-2.5 border-b-2 border-[var(--accent)]" style="color: var(--accent);">Chính</button>
         <button onclick="switchNotebookTab('npc')" id="nb-tab-npc" class="py-2.5 border-b-2 border-transparent opacity-65">NPC (<span id="nb-npc-cnt">0</span>)</button>
         <button onclick="switchNotebookTab('vocab')" id="nb-tab-vocab" class="py-2.5 border-b-2 border-transparent opacity-65">Từ (<span id="nb-vocab-cnt">0</span>)</button>
         <button onclick="switchNotebookTab('frames')" id="nb-tab-frames" class="py-2.5 border-b-2 border-transparent opacity-65">Khung</button>
+        <button onclick="switchNotebookTab('weakness')" id="nb-tab-weakness" class="py-2.5 border-b-2 border-transparent opacity-65">Âm (<span id="nb-weak-cnt">0</span>)</button>
       </div>
       <div id="notebook-body" translate="no" class="flex-1 overflow-y-auto overflow-x-clip p-3 space-y-3 safe-bottom max-w-full min-w-0"></div>
     </aside>
@@ -837,9 +890,11 @@
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
             <span>AI Kiến tạo nhanh từ 1 câu ý tưởng</span>
           </label>
-          <button type="button" onclick="applyHanLiForgePreset()" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1" style="color: var(--accent); border-color: var(--accent);">
-            <span>Điền sẵn: Hàn Lập (韩立)</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="playUiSfx('tap'); applyHanLiForgePreset()" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1" style="color: var(--accent); border-color: var(--accent);">
+              <span>Điền sẵn: Hàn Lập (韩立)</span>
+            </button>
+          </div>
         </div>
         <div class="flex gap-2 min-w-0 max-w-full">
           <input id="forge-idea" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="VD: Kỹ sư người Việt sang Thâm Quyến đàm phán dự án..." class="flex-1 min-w-0 w-0 card rounded-lg px-3 py-2 text-xs outline-none" />
@@ -1338,20 +1393,62 @@
           <p class="opacity-80">Từ ngắn (≤ 4 chữ Hán) &amp; Sổ tay phát tức thì không gọi API. Hội thoại dài (&gt; 4 chữ Hán) dùng giọng AI phân vai Nam/Nữ, lưu trực tiếp vào <b>IndexedDB</b> để nghe lại <b>0.7× / 1.0×</b> không tốn quota.</p>
         </div>
 
-        <div class="subtle p-3.5 space-y-2.5 text-xs">
-          <label class="flex items-start justify-between gap-3 cursor-pointer">
+        <div class="subtle p-3.5 space-y-3 text-xs">
+          <div class="space-y-1.5">
+            <label for="a-voice-mode" class="font-bold block">Chế độ chọn giọng đọc AI / thiết bị</label>
+            <select id="a-voice-mode" onchange="saveAudioConfig()" class="w-full card rounded-lg px-2.5 py-2 text-xs outline-none">
+              <option value="auto">Tự động theo nhân vật &amp; tình huống (ghi nhớ giọng cho từng nhân vật)</option>
+              <option value="manual">Chọn thủ công giọng AI cố định</option>
+              <option value="device_only">Chỉ dùng giọng thiết bị zh-CN (0 tốn API)</option>
+            </select>
+          </div>
+          <div id="a-manual-voice-wrap" class="hidden space-y-1.5">
+            <label for="a-manual-voice" class="text-[11px] font-semibold opacity-80 block">Giọng AI cố định (Gemini TTS)</label>
+            <select id="a-manual-voice" onchange="saveAudioConfig()" class="w-full card rounded-lg px-2.5 py-2 text-xs outline-none">
+              <option value="Aoede">Aoede (Nữ · Dịu dàng, truyền cảm)</option>
+              <option value="Kore">Kore (Nữ · Ấm áp, rõ chữ)</option>
+              <option value="Zephyr">Zephyr (Nữ · Trẻ trung, sáng)</option>
+              <option value="Leda">Leda (Nữ · Điềm tĩnh, trang nhã)</option>
+              <option value="Charon">Charon (Nam · Trầm ổn, điềm đạm)</option>
+              <option value="Puck">Puck (Nam · Trẻ trung, linh hoạt)</option>
+              <option value="Fenrir">Fenrir (Nam · Trưởng thành, uy nghiêm)</option>
+              <option value="Orus">Orus (Nam · Chững chạc, rõ ràng)</option>
+            </select>
+          </div>
+          <label class="flex items-start justify-between gap-3 cursor-pointer pt-1 border-t border-black/10">
+            <div class="min-w-0">
+              <div class="font-bold">Tự động tạo Audio cả chương (1 API) chạy ngầm</div>
+              <div class="text-[11px] opacity-70 mt-0.5">Gộp toàn bộ thoại (và đoạn kể ở mức Hán 100%) thành 1 bản audio duy nhất sau khi chương hiện ra, lưu IndexedDB để nghe lại 0.7× / 1.0× / 1.15× &amp; Auto-Play không tốn thêm API.</div>
+            </div>
+            <input id="a-auto-chapter-audio" type="checkbox" onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
+          </label>
+          <label class="flex items-start justify-between gap-3 cursor-pointer pt-2 border-t border-black/10">
             <div class="min-w-0">
               <div class="font-bold">Dùng API tạo giọng AI cho hội thoại dài (&gt; 4 chữ Hán)</div>
-              <div class="text-[11px] opacity-70 mt-0.5">Tự động phân vai giọng Nam/Nữ, ngữ điệu theo nhân vật và tự chuyển êm về giọng máy khi offline hoặc chưa có Key.</div>
+              <div class="text-[11px] opacity-70 mt-0.5">Từ 1–2 chữ Hán, Sổ Tay và tra từ luôn dùng giọng zh-CN trên thiết bị (0 API). Hội thoại dài tự chuyển êm về giọng máy khi offline hoặc hết quota.</div>
             </div>
             <input id="a-api-tts" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
           </label>
+          <label class="flex items-start justify-between gap-3 cursor-pointer pt-2 border-t border-black/10">
+            <div class="min-w-0">
+              <div class="font-bold">Hiệu ứng âm thanh nhẹ khi bấm nút / lật chương / lưu từ</div>
+              <div class="text-[11px] opacity-70 mt-0.5">Âm thanh Web Audio API siêu nhẹ (0 tải file ngoài, 0 API). Tự động im lặng khi mic đang bật hoặc tiếng Trung đang phát.</div>
+            </div>
+            <input id="a-ui-sfx" type="checkbox" checked onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
+          </label>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
+            <div class="min-w-0">
+              <div class="text-[11px] font-semibold">Giọng nhân vật đã ghi nhớ xuyên chương</div>
+              <div id="a-speaker-voice-list" class="text-[11px] opacity-75 mt-0.5 break-words">Tự gán khi nhân vật cất lời.</div>
+            </div>
+            <button type="button" onclick="resetSpeakerVoiceMap()" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0">Đặt lại giọng nhân vật</button>
+          </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
             <div class="min-w-0">
               <div class="text-[11px] font-semibold">Bộ nhớ âm thanh Offline (IndexedDB)</div>
               <div id="a-cache-stats" class="text-[11px] opacity-75 mt-0.5">Đã lưu offline: 0 đoạn hội thoại (0 B)</div>
             </div>
-            <button onclick="clearAudioCacheUi()" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 inline-flex items-center gap-1.5 hover:text-rose-600">
+            <button type="button" onclick="clearAudioCacheUi()" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 inline-flex items-center gap-1.5 hover:text-rose-600">
               <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
               <span>Xóa bộ nhớ âm thanh</span>
             </button>
@@ -1638,17 +1735,49 @@
           <div id="api-log-list" class="max-h-44 overflow-y-auto space-y-1.5 font-mono text-[11px]"></div>
         </div>
 
+        <!-- Lưu trữ PWA bền vững & Quản lý Cache tạm (LRU) -->
+        <div class="subtle p-3.5 space-y-2.5 max-w-full min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-xs section-heading">
+              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/></svg>
+              <span>Lưu trữ PWA &amp; Cache tạm (LRU)</span>
+            </span>
+            <span id="pwa-persist-badge" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-lg card opacity-85">Đang kiểm tra...</span>
+          </div>
+          <div id="pwa-cache-stats-box" class="text-[11px] opacity-85 space-y-1 leading-relaxed break-words">
+            Đang đo dung lượng cache âm thanh &amp; từ vựng tạm...
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+            <span class="font-semibold opacity-85">Giới hạn cache Audio chương (LRU):</span>
+            <div class="inline-flex rounded-xl p-0.5 border" style="background-color: var(--bg-card); border-color: var(--border);">
+              <button type="button" id="btn-lru-25" onclick="setPwaChapterAudioLimit(25)" class="px-2.5 py-1 rounded-lg font-semibold transition">25 chương</button>
+              <button type="button" id="btn-lru-50" onclick="setPwaChapterAudioLimit(50)" class="px-2.5 py-1 rounded-lg font-semibold transition">50 chương</button>
+              <button type="button" id="btn-lru-100" onclick="setPwaChapterAudioLimit(100)" class="px-2.5 py-1 rounded-lg font-semibold transition">100 chương</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="clearPwaTempAudioCache()" class="btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 text-rose-600">
+              <span>Dọn cache âm thanh tạm</span>
+            </button>
+            <button type="button" onclick="clearPwaTempVocabCache()" class="btn-outline px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5">
+              <span>Dọn cache từ vựng tạm</span>
+            </button>
+          </div>
+          <div class="text-[10.5px] opacity-70 break-words">
+            Dữ liệu cốt lõi (<b>Sổ Tay</b>, <b>Điểm yếu phát âm</b>, <b>Tiến độ viết chữ Hán</b>, <b>Lịch sử chương</b>, <b>API Key</b>) được lưu tách biệt và <b>không bao giờ bị xóa tự động</b>.
+          </div>
+        </div>
+
         <!-- Backup & PWA -->
         <div class="flex flex-wrap gap-2 pt-1">
           <button type="button" onclick="exportBackup()" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-            <span>Sao lưu JSON</span>
+            <span>Sao lưu JSON gọn</span>
           </button>
-          <label class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+          <button type="button" onclick="openRestoreBackupModal()" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-            <span>Khôi phục JSON</span>
-            <input type="file" accept=".json" class="hidden" onchange="importBackup(event)" />
-          </label>
+            <span>Khôi phục / Nạp JSON toàn app</span>
+          </button>
           <button type="button" onclick="openModal('modal-pwa')" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">
             <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
             <span>Tải tệp PWA</span>
@@ -1731,6 +1860,117 @@
   </div>
 </div>
 
+<!-- ==================== MODAL: FLOW 1 - FULL APP BACKUP RESTORE ==================== -->
+<div id="modal-restore-backup" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+  <div class="card w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl">
+    <div class="px-4 py-3 border-b flex items-center justify-between gap-2" style="border-color: var(--border);">
+      <h3 class="font-bold text-sm sm:text-base section-heading">
+        <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        <span>Khôi phục / Nạp JSON toàn app</span>
+      </h3>
+      <button type="button" onclick="closeModal('modal-restore-backup')" class="icon-btn" title="Đóng" aria-label="Đóng">
+        <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-4 space-y-3 text-xs max-w-full min-w-0">
+      <div class="accent-soft p-3 space-y-1 leading-relaxed">
+        <div class="font-bold" style="color: var(--accent);">Luồng sao lưu &amp; chuyển máy toàn ứng dụng</div>
+        <div class="opacity-85">Dùng để khôi phục tệp xuất từ nút <b>Sao lưu JSON</b> (gồm toàn bộ cuộc đời, Sổ Tay SRS, Điểm yếu phát âm, Tiến độ viết chữ Hán &amp; cài đặt). Nếu chỉ muốn nạp 1 truyện/chương lẻ từ ChatGPT, hãy dùng mục <b>Nhân Sinh Tự Chọn</b> để không ghi đè dữ liệu khác.</div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="btn-outline px-3 py-2 rounded-xl font-semibold cursor-pointer inline-flex items-center gap-1.5">
+          <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+          <span>Chọn tệp .json từ máy</span>
+          <input id="restore-backup-file" type="file" accept=".json,application/json,text/plain" class="hidden" onchange="handleRestoreBackupFile(event)" />
+        </label>
+        <button type="button" onclick="validateRestoreBackupPreview()" class="btn-outline px-3 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5">
+          <span>Kiểm tra JSON</span>
+        </button>
+      </div>
+
+      <div class="space-y-1">
+        <label for="restore-backup-text" class="font-bold opacity-80 block">Hoặc dán trực tiếp nội dung JSON sao lưu toàn app:</label>
+        <textarea id="restore-backup-text" rows="5" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder='{"lives":[...],"settings":{...},...}' class="w-full subtle p-2.5 text-[11px] font-mono outline-none resize-y max-w-full break-words"></textarea>
+      </div>
+
+      <div id="restore-backup-preview" class="hidden subtle p-3 space-y-1 leading-relaxed break-words"></div>
+    </div>
+    <div class="px-4 py-3 border-t safe-bottom flex flex-wrap justify-end gap-2" style="border-color: var(--border);">
+      <button type="button" onclick="closeModal('modal-restore-backup')" class="btn-outline px-4 py-2 rounded-xl text-xs font-semibold">Hủy</button>
+      <button type="button" onclick="executeRestoreBackupAction()" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold">Xác nhận khôi phục toàn app</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL: FLOW 2 - NHÂN SINH TỰ CHỌN (ISOLATED CUSTOM STORY) ==================== -->
+<div id="modal-custom-story" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4">
+  <div class="card w-full sm:max-w-2xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl overflow-hidden shadow-2xl">
+    <div class="px-4 py-3 border-b flex items-center justify-between gap-2" style="border-color: var(--border);">
+      <h3 class="font-bold text-sm sm:text-base section-heading">
+        <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+        <span>Nhân Sinh Tự Chọn (Nạp &amp; Xuất Truyện Độc Lập)</span>
+      </h3>
+      <button type="button" onclick="closeModal('modal-custom-story')" class="icon-btn" title="Đóng" aria-label="Đóng">
+        <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs max-w-full min-w-0">
+      <div class="accent-soft p-3 space-y-1 leading-relaxed">
+        <div class="font-bold" style="color: var(--accent);">Vùng truyện độc lập — Tuyệt đối không ghi đè dữ liệu khác</div>
+        <div class="opacity-85">Mọi truyện/chương bạn nạp từ ChatGPT hoặc tự soạn được lưu thành mục <b>Nhân Sinh Tự Chọn</b> riêng biệt, không chạm vào các cuộc đời khác, Sổ Tay, Điểm yếu phát âm, Tiến độ tập viết hay API Keys. Sau khi nạp, dùng đầy đủ phát âm, tra từ, phản xạ 7s và tập viết chữ Hán.</div>
+      </div>
+
+      <!-- AI Helper Toolkit -->
+      <div class="subtle p-3 space-y-2.5">
+        <div class="font-bold section-heading">
+          <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+          <span>Bộ công cụ viết tiếp cùng AI ngoài (ChatGPT Go / Claude...)</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="downloadSampleCustomStoryJson()" class="btn-outline px-2.5 py-1.5 rounded-lg font-semibold">Tải JSON mẫu chuẩn</button>
+          <button type="button" onclick="copySampleCustomStoryJson()" class="btn-outline px-2.5 py-1.5 rounded-lg font-semibold">Copy JSON mẫu</button>
+          <button type="button" onclick="copyExternalAiPrompt()" class="btn-primary px-2.5 py-1.5 rounded-lg font-semibold">Copy Prompt mẫu cho AI</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-black/10">
+          <select id="custom-story-export-select" class="flex-1 min-w-[160px] card rounded-lg px-2.5 py-1.5 text-xs outline-none"></select>
+          <button type="button" onclick="exportSelectedStoryJson(false)" class="btn-outline px-2.5 py-1.5 rounded-lg font-semibold shrink-0">Tải JSON bản hiện tại</button>
+          <button type="button" onclick="exportSelectedStoryJson(true)" class="btn-outline px-2.5 py-1.5 rounded-lg font-semibold shrink-0">Copy JSON bản hiện tại</button>
+        </div>
+      </div>
+
+      <!-- Import Custom Story / Append Chapter -->
+      <div class="subtle p-3 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-bold">Nạp JSON hoặc văn bản thoại vào Nhân Sinh Tự Chọn</div>
+          <label class="btn-outline px-2.5 py-1 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1">
+            <span>Chọn tệp .json</span>
+            <input id="custom-story-file" type="file" accept=".json,.txt,application/json,text/plain" class="hidden" onchange="handleCustomStoryFile(event)" />
+          </label>
+        </div>
+        <div class="space-y-1">
+          <label for="custom-story-target" class="text-[11px] opacity-80 block">Cách lưu khi nạp:</label>
+          <select id="custom-story-target" class="w-full card rounded-lg px-2.5 py-1.5 text-xs outline-none">
+            <option value="__new__">+ Tạo mục Nhân Sinh Tự Chọn mới độc lập</option>
+          </select>
+        </div>
+        <textarea id="custom-story-input" rows="6" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder='Dán JSON từ ChatGPT (có thể dính ```json ... ```) hoặc văn bản thoại dạng "Tên: 中文 | pinyin | nghĩa Việt"...' class="w-full card rounded-lg p-2.5 text-[11px] font-mono outline-none resize-y max-w-full break-words"></textarea>
+        <div id="custom-story-status" class="hidden text-[11px] leading-relaxed break-words"></div>
+        <button type="button" onclick="importCustomStoryAction()" class="btn-primary w-full py-2.5 rounded-xl text-xs font-semibold">Nạp &amp; Mở trong Nhân Sinh Tự Chọn</button>
+      </div>
+
+      <!-- List of Isolated Custom Stories -->
+      <div class="space-y-2">
+        <div class="font-bold opacity-80">Các mục Nhân Sinh Tự Chọn đã nạp (<span id="custom-story-count">0</span>)</div>
+        <div id="custom-story-list" class="space-y-2"></div>
+      </div>
+    </div>
+    <div class="px-4 py-3 border-t safe-bottom flex justify-end" style="border-color: var(--border);">
+      <button type="button" onclick="closeModal('modal-custom-story')" class="btn-outline px-4 py-2 rounded-xl text-xs font-semibold">Đóng</button>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== CUSTOM CONFIRM MODAL ==================== -->
 <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-3">
   <div class="card w-full max-w-sm p-5 space-y-4 shadow-2xl">
@@ -1746,12 +1986,14 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=12"></script>
-<script src="./audio-engine.js?v=12"></script>
-<script src="./pronunciation-coach.js?v=1"></script>
-<script src="./assistant-chat.js?v=1"></script>
+<script src="./api-client.js?v=13"></script>
+<script src="./audio-engine.js?v=14"></script>
+<script src="./pronunciation-coach.js?v=2"></script>
+<script src="./pwa-cache-manager.js?v=2"></script>
+<script src="./custom-story-manager.js?v=1"></script>
+<script src="./assistant-chat.js?v=2"></script>
 <script src="./level-adapter.js?v=3"></script>
-<script src="./hanzi-writer-studio.js?v=2"></script>
+<script src="./hanzi-writer-studio.js?v=3"></script>
 <script src="./hanli-demo.js?v=1"></script>
 <script>
 /* ============================================================================
@@ -2034,12 +2276,26 @@ function defaultState() {
       },
       audio: {
         voiceURI: '',
+        voiceMode: 'auto',
+        manualVoice: 'Aoede',
+        speakerVoiceMap: {},
+        autoBuildChapterAudio: true,
+        uiSfxEnabled: true,
         rate: 1.0,
         slowRate: 0.7,
         pitch: 1.0,
         rolePitch: true,
         autoRead: false,
-        useApiForLongDialogue: true
+        useApiForLongDialogue: true,
+        passiveOptions: {
+          rate: 1.0,
+          shadowPause: true,
+          repeat2x: false,
+          readVi: false
+        }
+      },
+      cache: {
+        chapterAudioLimit: 50
       },
       api: {
         rotationMode: 'round_robin',
@@ -2064,6 +2320,7 @@ function defaultState() {
         }
       }
     },
+    pronunciationWeaknesses: [],
     wordCache: {},
     apiLogs: []
   };
@@ -2186,7 +2443,18 @@ function mergeWithDefaults(parsed) {
         tablet: { ...def.settings.deviceProfiles.tablet, ...(parsed.settings?.deviceProfiles?.tablet || {}) },
         desktop: { ...def.settings.deviceProfiles.desktop, ...(parsed.settings?.deviceProfiles?.desktop || {}) }
       },
-      audio: { ...def.settings.audio, ...(parsed.settings?.audio || {}) },
+      audio: {
+        ...def.settings.audio,
+        ...(parsed.settings?.audio || {}),
+        speakerVoiceMap: {
+          ...(parsed.settings?.audio?.speakerVoiceMap || {})
+        },
+        passiveOptions: {
+          ...def.settings.audio.passiveOptions,
+          ...(parsed.settings?.audio?.passiveOptions || {})
+        }
+      },
+      cache: { ...def.settings.cache, ...(parsed.settings?.cache || {}) },
       api: {
         ...def.settings.api,
         ...(parsed.settings?.api || {}),
@@ -2194,6 +2462,7 @@ function mergeWithDefaults(parsed) {
         custom: { ...def.settings.api.custom, ...(parsed.settings?.api?.custom || {}) }
       }
     },
+    pronunciationWeaknesses: Array.isArray(parsed.pronunciationWeaknesses) ? parsed.pronunciationWeaknesses.slice(0, 120) : [],
     wordCache: { ...(parsed.wordCache || {}) },
     apiLogs: Array.isArray(parsed.apiLogs) ? parsed.apiLogs.slice(0, 80) : []
   };
@@ -2422,7 +2691,16 @@ const ICONS = {
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
   award: '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
-  smartphone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>'
+  smartphone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+  skipBack: '<polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/>',
+  skipForward: '<polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/>',
+  briefcase: '<rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>',
+  headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+  database: '<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>',
+  lifebuoy: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="4.93" x2="9.17" y1="4.93" y2="9.17"/><line x1="14.83" x2="19.07" y1="14.83" y2="19.07"/><line x1="14.83" x2="19.07" y1="9.17" y2="4.93"/><line x1="4.93" x2="9.17" y1="19.07" y2="14.83"/>'
 };
 
 function ico(name, size = 15, cls = '') {
@@ -2712,6 +2990,16 @@ if (window.NshnAudioEngine) {
   });
 }
 
+function playUiSfx(type = 'tap') {
+  try {
+    const enabled = appState?.settings?.audio?.uiSfxEnabled !== false;
+    window.NshnAudioEngine?.playUiSound?.(type, {
+      enabled,
+      micActive: Boolean(typeof micSession !== 'undefined' && micSession?.active)
+    });
+  } catch (_) {}
+}
+
 function speakZh(text, customRate = null, roleHint = '', options = {}) {
   if (!text) return Promise.resolve({ ok: false });
   if (!availableZhVoices.length) loadVoices(false);
@@ -2719,14 +3007,24 @@ function speakZh(text, customRate = null, roleHint = '', options = {}) {
   const opts = (options && typeof options === 'object') ? options : {};
   if (window.NshnAudioEngine) {
     const apiCfg = typeof ensureProviderConfig === 'function' ? ensureProviderConfig() : null;
+    const isSlowDrill = opts.context === 'weakness' || opts.context === 'pronunciation';
+    const resolvedRate = customRate != null
+      ? Number(customRate)
+      : (isSlowDrill ? Number(appState.settings.audio.slowRate || 0.7) : Number(appState.settings.audio.rate || 1.0));
     return window.NshnAudioEngine.speak({
       text,
-      rate: customRate != null ? Number(customRate) : Number(appState.settings.audio.rate || 1.0),
+      rate: resolvedRate,
       roleHint: String(roleHint || ''),
+      speakerName: String(opts.speakerName || String(roleHint || '').split(/[·\-–|]/)[0] || '').trim(),
       toneHint: String(opts.tone || ''),
       context: String(opts.context || 'auto'),
       forceRefresh: Boolean(opts.forceRefresh),
       onNativeEnd: typeof opts.onNativeEnd === 'function' ? opts.onNativeEnd : null,
+      onSpeakerVoiceMapUpdate: (nextMap) => {
+        appState.settings.audio.speakerVoiceMap = { ...(nextMap || {}) };
+        saveState();
+        if (typeof renderSpeakerVoiceMapUi === 'function') renderSpeakerVoiceMapUi();
+      },
       audioSettings: appState.settings.audio,
       availableVoices: availableZhVoices,
       apiConfig: apiCfg,
@@ -2785,6 +3083,8 @@ function isIosWebkitDevice() {
 }
 
 function stopAllAudioForMic() {
+  try { window.NshnPwaCache?.stopAutoPlay(); } catch {}
+  try { window.NshnPwaCache?.stopChapterSegmentPlayback(); } catch {}
   try { window.NshnAudioEngine?.stopAll(); } catch {}
   try { window.NshnPronunciationCoach?.stopClipPlayback(); } catch {}
   try {
@@ -2795,6 +3095,18 @@ function stopAllAudioForMic() {
       try { el.pause(); el.currentTime = 0; } catch {}
     });
   } catch {}
+}
+
+function recordPronunciationWeaknesses(entries) {
+  const coach = window.NshnPronunciationCoach;
+  if (!coach?.mergeWeaknessLog || !Array.isArray(entries) || !entries.length) return;
+  appState.pronunciationWeaknesses = coach.mergeWeaknessLog(appState.pronunciationWeaknesses || [], entries, 120);
+  saveState();
+  const cntEl = document.getElementById('nb-weak-cnt');
+  if (cntEl) cntEl.textContent = String(appState.pronunciationWeaknesses.length);
+  if (currentView === 'story' && currentNotebookTab === 'weakness') {
+    renderNotebook();
+  }
 }
 
 function releaseMicTracks(stream) {
@@ -2956,6 +3268,13 @@ function renderPronunciationScore(targetZh, heard, resEl, opts = {}) {
 
   if (coach?.alignChineseSpeech && coach?.renderQuickMatchHtml) {
     const alignment = coach.alignChineseSpeech(cleanRawTarget, cleanHeardRaw);
+    if (coach.extractWeaknessesFromAlignment) {
+      const localWeak = coach.extractWeaknessesFromAlignment(alignment, { targetZh: cleanRawTarget });
+      if (localWeak.length) recordPronunciationWeaknesses(localWeak);
+    }
+    if (Number(alignment?.accuracy || alignment?.score || 0) >= 80) {
+      setTimeout(() => playUiSfx('chime'), 120);
+    }
     resEl.innerHTML = coach.renderQuickMatchHtml({
       slotId,
       alignment,
@@ -3171,6 +3490,10 @@ async function analyzePronunciationSlot(slotId) {
 
     if (abortCtrl.signal.aborted) return;
     coach.savePracticeSlot(slotId, { analysis: out.analysis, meta: out.meta });
+    if (coach.extractWeaknessesFromAnalysis) {
+      const aiWeak = coach.extractWeaknessesFromAnalysis(out.analysis, { targetZh: slot.targetZh });
+      if (aiWeak.length) recordPronunciationWeaknesses(aiWeak);
+    }
     reportEl.innerHTML = coach.renderDeepAnalysisHtml({
       slotId,
       analysis: out.analysis,
@@ -3548,7 +3871,7 @@ function startQuickSpeechReflex(idx, btnEl) {
   if (npcLineZh) {
     resEl.innerHTML = `
       <div class="flex items-center justify-between gap-2">
-        <span class="font-semibold inline-flex items-center gap-1.5" style="color:var(--accent);">${ico('volume', 14)}<span>Đang phát thoại NPC (${esc(npcDlg?.speaker || 'NPC')}) trên máy...</span></span>
+        <span class="font-semibold inline-flex items-center gap-1.5" style="color:var(--accent);">${ico('volume', 14)}<span>Đang phát thoại NPC (${esc(npcDlg?.speaker || 'NPC')})...</span></span>
         <button type="button" onclick="stopQuickSpeechReflex()" class="text-rose-600 font-semibold text-[11px]">Hủy</button>
       </div>
       <div class="text-[11px] opacity-80 zh-font break-words">${esc(npcLineZh)}</div>
@@ -3559,12 +3882,37 @@ function startQuickSpeechReflex(idx, btnEl) {
       micOpened = true;
       setTimeout(beginMicWindow, 220);
     };
-    speakZh(npcLineZh, appState.settings.audio.rate || 1.0, npcRole, {
-      context: 'reflex',
-      onNativeEnd: triggerMicOnce
+    // 1. Prefer cached 1-call chapter audio track (0 extra API calls); fallback cleanly to device zh-CN
+    const pair = typeof getLatestActiveChapterPair === 'function' ? getLatestActiveChapterPair() : null;
+    const cache = window.NshnPwaCache;
+    const effDens = normalizeDensity(pair?.life?.config?.density ?? appState.settings.hanDensity ?? 30);
+    const tryCached = (pair && cache?.makeChapterAudioKey && cache?.playCachedChapterSentence)
+      ? cache.playCachedChapterSentence({
+          chapterKey: cache.makeChapterAudioKey(pair.life.id, pair.chapter, pair.idx, { density: effDens, audioSettings: appState.settings.audio }),
+          textMatch: npcLineZh,
+          rate: appState.settings.audio.rate || 1.0
+        })
+      : Promise.resolve({ hit: false });
+
+    tryCached.then((seekRes) => {
+      if (myToken !== quickReflexToken) return;
+      if (seekRes && seekRes.hit && !seekRes.error) {
+        triggerMicOnce();
+        return;
+      }
+      speakZh(npcLineZh, appState.settings.audio.rate || 1.0, npcRole, {
+        context: 'reflex',
+        onNativeEnd: triggerMicOnce
+      });
+    }).catch(() => {
+      if (myToken !== quickReflexToken) return;
+      speakZh(npcLineZh, appState.settings.audio.rate || 1.0, npcRole, {
+        context: 'reflex',
+        onNativeEnd: triggerMicOnce
+      });
     });
-    // Safety fallback timer if browser speechSynthesis onend doesn't fire on iOS
-    setTimeout(triggerMicOnce, Math.min(9000, Math.max(2200, npcLineZh.length * 240)));
+    // Safety fallback timer if audio/speechSynthesis onend doesn't fire on iOS
+    setTimeout(triggerMicOnce, Math.min(9000, Math.max(2400, npcLineZh.length * 250)));
   } else {
     beginMicWindow();
   }
@@ -5231,6 +5579,7 @@ function toggleWordStar() {
       contextSentence: contextSentence || null,
       savedAt: Date.now()
     });
+    playUiSfx('chime');
     showToast(`Đã lưu "${currentInspectWord.zh}" vào Sổ Tay.`);
   }
   saveState();
@@ -5355,6 +5704,22 @@ async function inspectWord(zh, py, vi, opts = {}) {
   if (memCached && Array.isArray(memCached.contexts) && memCached.contexts.length) {
     renderWordContexts(memCached.contexts);
     return;
+  }
+
+  // Check Batch Vocab IndexedDB cache (1-call chapter analysis, LRU 1000) before calling AI -> 0 API calls
+  if (!opts.forceRefresh && window.NshnPwaCache?.getCachedVocabBatchEntry) {
+    try {
+      const batchCached = await window.NshnPwaCache.getCachedVocabBatchEntry(zh, effHsk);
+      if (batchCached && Array.isArray(batchCached.contexts) && batchCached.contexts.length && currentInspectWord.zh === zh) {
+        appState.wordCache[hskCacheKey] = batchCached;
+        currentInspectWord.py = batchCached.py || currentInspectWord.py;
+        currentInspectWord.vi = batchCached.vi || currentInspectWord.vi;
+        document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
+        document.getElementById('wi-vi').textContent = currentInspectWord.vi || '—';
+        renderWordContexts(batchCached.contexts);
+        return;
+      }
+    } catch (_) {}
   }
 
   // Check IndexedDB Word Context cache (word + HSK) before calling AI
@@ -5549,23 +5914,28 @@ function renderHome() {
     const dens = normalizeDensity(l.config?.density ?? 30);
     const len = normalizeChapterLength(l.config?.length || 'Dài');
     const stage = l.storyState?.currentStage || '';
-    const wm = worldMeta[l.worldType] || { icon: 'compass', label: l.worldType };
+    const wm = l.isCustomStory
+      ? { icon: 'bookOpen', label: 'Nhân Sinh Tự Chọn' }
+      : (worldMeta[l.worldType] || { icon: 'compass', label: l.genre || l.worldType || 'Tự do' });
     return `
-    <div class="card p-4 flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--accent)] transition">
-      <div class="space-y-2">
-        <div class="flex items-start justify-between gap-2">
-          <span class="accent-soft text-[11px] font-semibold px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5" style="color:var(--accent);">${ico(wm.icon, 12)}<span>${esc(wm.label)}${l.canonWork ? ` · ${esc(l.canonWork)}` : ''}</span></span>
-          <button onclick="deleteLife('${esc(l.id)}')" class="icon-btn-sm hover:text-rose-600" title="Xóa cuộc đời này" aria-label="Xóa cuộc đời">${ico('trash', 14)}</button>
+    <div class="card p-4 flex flex-col justify-between gap-3 shadow-xs hover:border-[var(--accent)] transition max-w-full min-w-0">
+      <div class="space-y-2 min-w-0">
+        <div class="flex items-start justify-between gap-2 min-w-0">
+          <span class="accent-soft text-[11px] font-semibold px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5 min-w-0 max-w-full" style="color:var(--accent);">${ico(wm.icon, 12)}<span class="truncate">${esc(wm.label)}${l.canonWork ? ` · ${esc(l.canonWork)}` : ''}</span></span>
+          <button type="button" onclick="deleteLife('${esc(l.id)}')" class="icon-btn-sm hover:text-rose-600 shrink-0" title="${l.isCustomStory ? 'Xóa mục tự chọn này' : 'Xóa cuộc đời này'}" aria-label="Xóa cuộc đời">${ico('trash', 14)}</button>
         </div>
-        <h3 class="font-bold text-base leading-snug">${esc(l.title)}</h3>
-        <div class="text-xs opacity-80">
-          <b class="zh-font text-sm" style="color:var(--zh-color);">${esc(l.protagonist.nameZh)}</b> · ${esc(l.protagonist.nameVi)} — ${esc(l.protagonist.role)}
+        <h3 class="font-bold text-base leading-snug break-words">${esc(l.title)}</h3>
+        <div class="text-xs opacity-80 break-words">
+          <b class="zh-font text-sm" style="color:var(--zh-color);">${esc(l.protagonist?.nameZh || '')}</b>${l.protagonist?.nameZh ? ' · ' : ''}${esc(l.protagonist?.nameVi || 'Nhân vật chính')} — ${esc(l.protagonist?.role || '')}
         </div>
-        <p class="text-xs opacity-70 line-clamp-2 leading-relaxed">${esc(stage && (l.chapters?.length || 0) > 0 ? stage : (l.opening || ''))}</p>
+        <p class="text-xs opacity-70 line-clamp-2 leading-relaxed break-words">${esc(stage && (l.chapters?.length || 0) > 0 ? stage : (l.opening || ''))}</p>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs" style="border-color:var(--border);">
         <span class="opacity-75">${l.chapters?.length || 0} chương · <b>${esc(hsk)}</b> · Hán <b>${dens}%</b> · ${esc(len)}</span>
-        <button onclick="enterLife('${esc(l.id)}')" class="btn-primary px-3.5 py-1.5 rounded-xl font-semibold shrink-0">Vào truyện →</button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${l.isCustomStory ? `<button type="button" onclick="deleteLife('${esc(l.id)}')" class="btn-outline px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-rose-600">Xóa mục tự chọn này</button>` : ''}
+          <button type="button" onclick="playUiSfx('tap'); enterLife('${esc(l.id)}')" class="btn-primary px-3.5 py-1.5 rounded-xl font-semibold shrink-0">Vào truyện →</button>
+        </div>
       </div>
     </div>
   `;
@@ -5604,12 +5974,17 @@ function launchHanLiMode() {
 function deleteLife(id) {
   const target = appState.lives.find((l) => l.id === id);
   if (!target) return;
-  confirmDialog('Xóa cuộc đời này?', `Toàn bộ ${target.chapters?.length || 0} chương và từ vựng của "${target.title}" sẽ bị xóa khỏi thiết bị.`, () => {
+  const title = target.isCustomStory ? 'Xóa mục Nhân Sinh Tự Chọn này?' : 'Xóa cuộc đời này?';
+  const desc = target.isCustomStory
+    ? `Chỉ xóa riêng mục tự chọn "${target.title}" (${target.chapters?.length || 0} chương). Mọi cuộc đời khác, Sổ Tay, Điểm yếu phát âm & API Key đều được giữ nguyên.`
+    : `Toàn bộ ${target.chapters?.length || 0} chương và từ vựng của "${target.title}" sẽ bị xóa khỏi thiết bị.`;
+  confirmDialog(title, desc, () => {
     appState.lives = appState.lives.filter((l) => l.id !== id);
     if (appState.activeLifeId === id) appState.activeLifeId = null;
     saveState(true);
     renderHome();
-    showToast('Đã xóa cuộc đời.');
+    if (typeof renderCustomStoryModalLists === 'function') renderCustomStoryModalLists();
+    showToast(target.isCustomStory ? 'Đã xóa mục Nhân Sinh Tự Chọn.' : 'Đã xóa cuộc đời.');
   });
 }
 
@@ -6062,9 +6437,10 @@ function renderStoryFeed(scrollOptions = {}) {
                 <div class="text-xs font-bold section-heading min-w-0" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}</span></div>
                 ${b.intent ? `<div class="text-[11px] opacity-70 italic break-words">Ý đồ: ${esc(stripRichMarkup(b.intent))}</div>` : ''}
               </div>
-              <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                <button type="button" onclick="speakZh('${esc(safePlainZh)}', appState.settings.audio.slowRate || 0.7, '${esc(safeRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn-pill" title="Đọc chậm 0.7×" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 14)}<span>0.7×</span></button>
-                <button type="button" onclick="speakZh('${esc(safePlainZh)}', appState.settings.audio.rate || 1.0, '${esc(safeRole)}', { context: 'dialogue', tone: '${esc(safeTone)}' })" class="icon-btn icon-btn-accent" title="Nghe phát âm zh-CN" aria-label="Nghe phát âm">${ico('volume', 15)}</button>
+              <div class="flex flex-wrap items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Đọc chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>
+                <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn icon-btn-accent" title="Nghe chuẩn 1.0×" aria-label="Nghe phát âm 1.0x">${ico('volume', 15)}</button>
+                <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Nghe tốc độ nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe nhanh 1.15x"><span>1.15×</span></button>
                 <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this, { vi: '${esc(safeVi)}', contextHint: '${esc(safeRole)}' })" class="icon-btn" title="Luyện nói zh-CN & Soi lỗi phát âm" aria-label="Bật mic luyện nói zh-CN">${ico('mic', 15)}</button>
                 <button type="button" onclick="saveDialogueToFrames(${idx}, ${bIdx})" class="icon-btn-sm" title="Lưu câu thoại vào Sổ Tay -> Khung" aria-label="Lưu câu thoại">${ico('star', 14)}</button>
                 <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
@@ -6080,12 +6456,21 @@ function renderStoryFeed(scrollOptions = {}) {
         `;
       }
       const cleanNarVi = stripRichMarkup(b.vi || '');
+      const effNarDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
+      const isPlayableZhNar = Boolean(window.NshnPwaCache?.isPureOrDenseChineseNarrative?.(b.text || '', effNarDensity));
+      const safePlainNar = stripRichMarkup(b.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       return `
         <div class="space-y-1 max-w-full min-w-0">
+          ${isPlayableZhNar ? `
+            <div class="flex items-center justify-end gap-1 pb-0.5">
+              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Nghe đoạn kể chậm 0.7x">${ico('volumeSlow', 12)}<span>0.7×</span></button>
+              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-sm icon-btn-accent" title="Nghe đoạn kể chuẩn 1.0×" aria-label="Nghe đoạn kể 1.0x">${ico('volume', 13)}</button>
+              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe đoạn kể 1.15x"><span>1.15×</span></button>
+            </div>` : ''}
           <p class="story-para ${cleanNarVi ? 'mb-1' : ''}">${renderRichText(b.text || '')}</p>
           ${cleanNarVi ? `
             <div class="pb-1.5">
-              <button type="button" onclick="document.getElementById('nar-vi-${idx}-${bIdx}')?.classList.toggle('hidden')" class="text-[11px] font-semibold opacity-70 hover:opacity-100 inline-flex items-center gap-1" style="color:var(--accent);">${ico('bookOpen', 12)}<span>Xem dịch đoạn kể</span></button>
+              <button type="button" onclick="playUiSfx('tap'); document.getElementById('nar-vi-${idx}-${bIdx}')?.classList.toggle('hidden')" class="text-[11px] font-semibold opacity-70 hover:opacity-100 inline-flex items-center gap-1" style="color:var(--accent);">${ico('bookOpen', 12)}<span>Xem dịch đoạn kể</span></button>
               <div id="nar-vi-${idx}-${bIdx}" class="hidden subtle px-2.5 py-1.5 mt-1 text-xs opacity-85 leading-relaxed break-words">${esc(cleanNarVi)}</div>
             </div>` : ''}
         </div>`;
@@ -6441,6 +6826,24 @@ function scrollFeedToBottom(smooth = true) {
 /* ============================================================================
  * 7. STORY GENERATION ENGINE (LONG MULTI-DIALOGUE, WAVE CARD, ZERO STUCK)
  * ============================================================================ */
+function rankRelevantContextItems(items, queryText, maxCount, extractTextFn) {
+  if (!Array.isArray(items) || !items.length) return [];
+  const q = String(queryText || '').toLowerCase();
+  const scored = items.map((item, idx) => {
+    const raw = String(extractTextFn(item) || '').toLowerCase();
+    const tokens = raw.split(/[\s,·()（）|/:;\-–]+/).filter((t) => t.length >= 2);
+    let score = 0;
+    for (const tk of tokens) {
+      if (q.includes(tk)) score += tk.length >= 3 ? 3 : 1.5;
+    }
+    // Slight recency preference for recently updated / appended entries
+    if (idx >= items.length - 2) score += 0.5;
+    return { item, score, idx };
+  });
+  scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+  return scored.slice(0, maxCount).map((s) => s.item);
+}
+
 function buildStoryPrompts(life, userAction, isFirst) {
   const cfg = {
     hsk: normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2'),
@@ -6453,133 +6856,126 @@ function buildStoryPrompts(life, userAction, isFirst) {
   const densSpec = adapter ? adapter.getDensitySpec(cfg.density) : { percent: cfg.density, isFullChinese: cfg.density === 100, rule: `Mật độ chữ Hán khoảng ${cfg.density}%.` };
 
   const lengthGuide = {
-    'Ngắn / Gọn': 'Nhịp nhanh, gọn gàng khoảng 280–420 từ: 2–3 đoạn kể giàu hình ảnh đan xen 2–3 lượt thoại súc tích, đẩy thẳng vào diễn biến chính.',
-    'Vừa': 'Nhịp cân bằng khoảng 480–680 từ: 4–5 đoạn kể tự nhiên đan xen 3–4 lượt thoại có chiều sâu tương tác và chuyển biến rõ.',
-    'Dài': 'Nhịp tiểu thuyết giàu chiều sâu khoảng 750–1050 từ: 6–8 đoạn kể đan xen 4–6 lượt thoại có cảm xúc, bối cảnh, cử chỉ và diễn biến đa tầng.',
-    'Đại chương': 'Quy mô đại chương khoảng 1150–1550 từ: 8–11 đoạn kể trọn vẹn chiều sâu sự việc, chuyển cảnh/đối thoại nhiều tầng (6–8 lượt thoại), luôn mạch lạc và tuyệt đối không nhồi chữ hay lặp ý.'
-  }[cfg.length] || 'Nhịp tiểu thuyết khoảng 750–1050 từ, mạch lạc, không nhồi chữ.';
+    'Ngắn / Gọn': '280–420 từ: 2–3 đoạn kể + 2–3 lượt thoại súc tích.',
+    'Vừa': '480–680 từ: 4–5 đoạn kể + 3–4 lượt thoại có chuyển biến rõ.',
+    'Dài': '750–1050 từ: 6–8 đoạn kể + 4–6 lượt thoại giàu chiều sâu bối cảnh & cảm xúc.',
+    'Đại chương': '1150–1550 từ: 8–11 đoạn kể + 6–8 lượt thoại nhiều tầng, mạch lạc, không lặp ý.'
+  }[cfg.length] || '750–1050 từ, mạch lạc, không nhồi chữ.';
 
-  const worldLaw = {
-    REAL_MODERN: 'Bối cảnh đời thực & công sở Trung Quốc hiện đại chân thực, đối thoại tự nhiên như đời sống thật.',
-    ORIGINAL_XIANXIA: 'Bối cảnh tu tiên cổ phong có chiều sâu nhân tâm, cảnh giới rõ ràng và lễ nghi tự nhiên.',
-    CANON_FANFIC: `Xuyên không đồng nhân bám sát nguyên tác "${life.canonWork || 'nguyên tác'}", tôn trọng tính cách, cảnh giới và logic sự kiện gốc.`
-  }[life.worldType] || '';
+  const worldLaw = life.worldType === 'CANON_FANFIC'
+    ? `Xuyên không đồng nhân bám sát nguyên tác "${life.canonWork || 'nguyên tác'}", giữ đúng tính cách, cảnh giới và logic sự kiện gốc.`
+    : (life.worldType === 'ORIGINAL_XIANXIA'
+        ? 'Tu tiên cổ phong có chiều sâu nhân tâm, cảnh giới rõ ràng và lễ nghi tự nhiên.'
+        : 'Đời thực Trung Quốc hiện đại chân thực, đối thoại tự nhiên như đời sống thật.');
 
-  // Context Compression: keep prompt lean to cut TPM & prevent 429
+  // 3 Story Anchors + Relevance-Filtered Context (lean TPM, zero plot drift)
   const st = life.storyState || defaultStoryState(life.opening || '');
-  const summaries = (life.chapterSummaries || []).slice(-4).map((s) =>
-    `- Ch.${s.chapterNumber} (${String(s.title || '').slice(0, 40)}): ${String(s.whatHappened || '').slice(0, 120)} | Chuyển: ${String(s.stageShift || '').slice(0, 80)}`
+  const summaries = (life.chapterSummaries || []).slice(-3).map((s) =>
+    `- Ch.${s.chapterNumber} (${String(s.title || '').slice(0, 36)}): ${String(s.whatHappened || '').slice(0, 100)} → ${String(s.stageShift || '').slice(0, 70)}`
   ).join('\n');
 
   const lastChapter = (life.chapters || [])[life.chapters.length - 1];
   const lastSceneTail = lastChapter
     ? (lastChapter.blocks || []).slice(-2).map((b) =>
         b.type === 'dialogue'
-          ? `${b.speaker}: "${stripRichMarkup(b.zhRaw || b.zh || '')}" (${String(b.vi || '').slice(0, 110)})`
-          : stripRichMarkup(b.text || '').slice(-220)
-      ).join('\n').slice(0, 520)
-    : `Mở màn: ${String(life.opening || '').slice(0, 320)}`;
+          ? `${b.speaker}: "${stripRichMarkup(b.zhRaw || b.zh || '')}" (${String(b.vi || '').slice(0, 90)})`
+          : stripRichMarkup(b.text || '').slice(-180)
+      ).join('\n').slice(0, 380)
+    : `Mở màn: ${String(life.opening || '').slice(0, 260)}`;
 
-  const usedMotifsText = (st.usedMotifs || []).length
-    ? st.usedMotifs.slice(-8).join(' ; ')
-    : '(Chưa có)';
+  const relevanceQuery = [
+    userAction || '',
+    st.lastEndingPoint || '',
+    st.nextGoalOrConflict || '',
+    st.currentStage || '',
+    lastSceneTail
+  ].join(' ');
 
-  const npcSummary = (life.npcs || []).slice(0, 6).map((n) =>
-    `- ${n.nameVi}(${n.nameZh}): ${n.role} | TC:${n.affection}/100 | ${String(n.thought || n.psychology || '').slice(0, 90)}`
+  const topNpcs = rankRelevantContextItems(
+    life.npcs || [],
+    relevanceQuery,
+    5,
+    (n) => `${n.nameVi || ''} ${n.nameZh || ''} ${n.role || ''} ${n.thought || ''}`
+  );
+  const npcSummary = topNpcs.map((n) =>
+    `- ${n.nameVi}(${n.nameZh}): ${n.role} | TC:${n.affection}/100 | ${String(n.thought || n.psychology || '').slice(0, 75)}`
   ).join('\n');
 
-  const inventorySummary = Array.isArray(life.inventory) && life.inventory.length
-    ? life.inventory.slice(0, 8).map((it) => `${it.name}${it.qty ? ` (${it.qty})` : ''}`).join(', ')
+  const topInventory = rankRelevantContextItems(
+    Array.isArray(life.inventory) ? life.inventory : [],
+    relevanceQuery,
+    5,
+    (it) => `${it.name || ''} ${it.note || ''}`
+  );
+  const inventorySummary = topInventory.length
+    ? topInventory.map((it) => `${it.name}${it.qty ? ` (${it.qty})` : ''}`).join(', ')
+    : '';
+
+  const usedMotifsText = (st.usedMotifs || []).length
+    ? st.usedMotifs.slice(-6).join(' ; ')
     : '';
 
   const isHanLi = Boolean(life.isHanLiPreset || life.protagonist?.nameZh === '韩立');
   const hanLiLaw = isHanLi
-    ? '\n2b. HÓA THÂN HÀN LẬP (韩立): Giữ trọn bản sắc Hàn Lập — thận trọng, kín kẽ, mưu tính chu toàn, không chắc thắng tuyệt đối không ra tay, giỏi ẩn mình giữ thế và luôn chừa đường lui. Luôn điền "innerThought" (1–2 câu nội tâm tính toán sắc sảo của Hàn Lập), điền "intent" cho mỗi lời thoại NPC, và gợi ý 3–4 hướng thực dụng (thăm dò kín đáo, giữ mình khiêm tốn, giao dịch/mặc cả, ứng biến chừa đường lui).'
+    ? '\n- HÓA THÂN HÀN LẬP (韩立): Thận trọng, kín kẽ, mưu tính chu toàn, không chắc thắng không ra tay, giỏi ẩn mình giữ thế và luôn chừa đường lui. Điền "innerThought" (1–2 câu tính toán sắc sảo), "intent" cho thoại NPC, và 3 gợi ý thực dụng.'
     : '';
 
   const narrativeSchemaExample = densSpec.isFullChinese
-    ? `{ "type": "narrative", "text": "{{窗外|chuāngwài|ngoài cửa sổ}}{{的|de|của}}{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，{{他|tā|anh ấy}}{{推开|tuīkāi|đẩy mở}}{{会议室|huìyìshì|phòng họp}}{{的|de|của}}{{门|mén|cửa}}。", "vi": "Bản dịch tiếng Việt mượt của đoạn kể này" }`
-    : `{ "type": "narrative", "text": "Đoạn kể tự nhiên ngôi thứ 3 có lồng {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} đúng tỷ lệ khoảng ${cfg.density}% ở mức ${cfg.hsk}...", "vi": "" }`;
+    ? `{ "type": "narrative", "text": "{{窗外|chuāngwài|ngoài cửa sổ}}{{的|de|của}}{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，{{他|tā|anh ấy}}{{推开|tuīkāi|đẩy mở}}{{门|mén|cửa}}。", "vi": "Bản dịch tiếng Việt mượt" }`
+    : `{ "type": "narrative", "text": "Đoạn kể ngôi thứ 3 lồng {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} đúng tỷ lệ ~${cfg.density}% ở mức ${cfg.hsk}...", "vi": "" }`;
 
-  const sysPrompt = `Bạn là nhà văn tiểu thuyết tương tác ngôi thứ 3 toàn tri của ứng dụng 「人生汉语」.
-NGUYÊN TẮC CỐT LÕI:
-1. NGÔI KỂ & VĂN PHONG TỰ NHIÊN: Kể bằng NGÔI THỨ 3 TOÀN TRI (gọi nhân vật chính là "${densSpec.isFullChinese ? (life.protagonist.nameZh || life.protagonist.nameVi) : life.protagonist.nameVi}", không dùng "bạn"). Viết mượt mà, giàu cảm xúc, đúng cá tính nhân vật. TUYỆT ĐỐI KHÔNG chèn mục liệt kê giải thích ngữ pháp, bài giảng giáo điều hay khuôn mẫu lặp đi lặp lại vào dòng truyện chính.
-2. ${worldLaw}${hanLiLaw}
-3. TIẾN TRIỂN NHÂN QUẢ — CHỐNG LẨN QUẨN & LẶP MOTIP:
-   - Chương mới PHẢI nối tiếp trực tiếp từ điểm kết/hệ quả ngay trước đó, tuyệt đối không quay lại lặp vòng lặp tình huống hay mở màn cũ.
-   - Mỗi chương phải đẩy câu chuyện tiến thêm một bước thực sự (bước ngoặt, thông tin mới, quyết định mới, chuyển địa điểm/nhiệm vụ hoặc thay đổi quan hệ nhân vật), không dậm chân tại chỗ.
-   - Tránh lặp lại toàn bộ các tình huống/motip đã dùng gần đây.
-4. MẬT ĐỘ TIẾNG TRUNG (${cfg.density}%) & CẤP ĐỘ ${cfg.hsk} (BẮT BUỘC TUÂN THỦ NGHIÊM NGẶT — KHÔNG LÀM MỜ GIỮA CÁC MỨC):
-   - Trình độ từ vựng & cấu trúc câu: ${hskSpec.level} (${hskSpec.vocabRange}) — ${hskSpec.styleGuide}
-   - Tỷ lệ tiếng Trung mục tiêu: ${densSpec.rule}
+  const sysPrompt = `Bạn là nhà văn tiểu thuyết tương tác ngôi thứ 3 toàn tri của 「人生汉语」.
+QUY TẮC:
+1. NGÔI THỨ 3 TOÀN TRI (gọi nhân vật chính là "${densSpec.isFullChinese ? (life.protagonist.nameZh || life.protagonist.nameVi) : life.protagonist.nameVi}", không dùng "bạn"). Văn phong tự nhiên, đúng cá tính, KHÔNG chèn mục giảng ngữ pháp vào truyện.
+2. Bối cảnh: ${worldLaw}${hanLiLaw}
+3. TIẾN TRIỂN NHÂN QUẢ: Nối tiếp trực tiếp điểm kết trước, đẩy cốt truyện tiến rõ rệt (thông tin/quyết định/chuyển cảnh mới), không lặp motip cũ.
+4. NGÔN NGỮ BẮT BUỘC — ${cfg.hsk} (${hskSpec.vocabRange}: ${hskSpec.styleGuide}) | Mật độ Hán ${cfg.density}% (${densSpec.rule}):
 ${adapter && typeof adapter.buildDensityCalibrationBlock === 'function' ? adapter.buildDensityCalibrationBlock(cfg.hsk, cfg.density) : ''}
-   - Quy tắc gắn thẻ ruby: MỌI từ/cụm tiếng Trung trong "narrative.text", "dialogue.zh" và "suggestions[].zh" bọc thành từng từ/cụm ngắn 1–4 chữ Hán theo cú pháp {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}}. TUYỆT ĐỐI KHÔNG bọc cả câu dài vào một cặp {{...}}.
-5. ĐỘ DÀI CHƯƠNG (${cfg.length}): ${lengthGuide}
-6. Trong mỗi block "dialogue", chia câu thoại thành các cụm {{zh|py|vi}} chuẩn ${cfg.hsk}, kèm "zhRaw" (chữ Hán liền mạch để đọc TTS), "intent" (ý đồ ngắn của NPC) và "vi" (bản dịch mượt).
-7. Chỉ để "userFeedback" có nội dung nếu người dùng thực sự viết câu tiếng Trung cần gợi ý diễn đạt tự nhiên hơn; nếu người dùng chỉ mô tả hành động tiếng Việt thì để rỗng.
-8. Trả về DUY NHẤT một đối tượng JSON hợp lệ (không thêm chữ ngoài JSON):
+   - Bọc MỌI từ/cụm tiếng Trung (1–4 chữ Hán/cụm) bằng {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}}. Không bọc cả câu dài vào 1 ngoặc.
+5. ĐỘ DÀI (${cfg.length}): ${lengthGuide}
+6. Mỗi block "dialogue" có "speaker", "speakerRole" (ghi giới tính/vai trò), "tone", "intent", "zh" (bọc cụm {{zh|py|vi}}), "zhRaw" (chữ Hán liền mạch), "vi".
+7. "userFeedback" chỉ điền khi người dùng viết tiếng Trung cần sửa tự nhiên hơn; còn lại để rỗng.
+8. Trả về DUY NHẤT JSON hợp lệ:
 {
-  "title": "${densSpec.isFullChinese ? 'Tiêu đề chương bằng tiếng Trung chuẩn ' + cfg.hsk + ' (bọc từng cụm {{zh|py|vi}})' : 'Tiêu đề chương giàu hình ảnh'}",
+  "title": "${densSpec.isFullChinese ? 'Tiêu đề 100% tiếng Trung chuẩn ' + cfg.hsk + ' (bọc {{zh|py|vi}})' : 'Tiêu đề chương'}",
   "timeLocation": "Thời gian · Địa điểm",
-  "sensory": "${densSpec.isFullChinese ? '1 câu gợi không khí bằng 100% tiếng Trung chuẩn ' + cfg.hsk : '1 câu ngắn gợi không khí/âm thanh/ánh sáng của cảnh (tùy chọn)'}",
-  "innerThought": "1-2 câu nội tâm / tính toán sắc sảo của nhân vật chính (tùy chọn, nên có với nhân vật mưu lược như Hàn Lập)",
+  "sensory": "${densSpec.isFullChinese ? '1 câu không khí 100% tiếng Trung ' + cfg.hsk : '1 câu gợi không khí cảnh vật'}",
+  "innerThought": "1-2 câu nội tâm nhân vật chính (tùy chọn)",
   "userFeedback": { "note": "", "betterZh": "", "betterPy": "", "betterVi": "" },
   "blocks": [
     ${narrativeSchemaExample},
-    { "type": "dialogue", "speaker": "Tên nhân vật", "speakerRole": "Tiền bối/Chưởng quầy/Đối thủ/Sư tỷ...", "tone": "Sắc thái giọng", "intent": "Ý đồ ngắn gọn của câu thoại", "zh": "{{你好|nǐ hǎo|xin chào}}...", "zhRaw": "你好...", "vi": "Bản dịch mượt" }
+    { "type": "dialogue", "speaker": "Tên", "speakerRole": "Nam/Nữ · vai trò", "tone": "Sắc thái", "intent": "Ý đồ ngắn", "zh": "{{你好|nǐ hǎo|xin chào}}...", "zhRaw": "你好...", "vi": "Dịch Việt" }
   ],
-  "causalSummary": "1-2 câu tóm tắt hệ quả chính của chương này",
+  "causalSummary": "1-2 câu hệ quả chương này",
   "realmUpdate": "",
   "statusUpdate": "",
   "inventoryUpdates": [],
-  "storyProgress": {
-    "whatHappened": "Tóm tắt ngắn chuyện vừa xảy ra",
-    "stageShift": "Giai đoạn / hệ quả mới",
-    "lastEndingPoint": "Điểm kết chính xác để chương sau nối tiếp",
-    "nextGoalOrConflict": "Mục tiêu/xung đột kế tiếp",
-    "usedMotifs": ["1-2 cụm ngắn motip vừa dùng"]
-  },
-  "frames": [
-    { "pattern": "Khung câu tiếng Trung thực chiến chuẩn ${cfg.hsk}", "py": "Pinyin", "vi": "Nghĩa & ngữ cảnh dùng", "example": "Ví dụ ngắn" }
-  ],
-  "npcUpdates": [
-    { "nameZh": "Chữ Hán", "nameVi": "Hán Việt", "namePy": "Pinyin", "role": "Vai trò", "affectionDelta": 3, "appearance": "", "psychology": "", "thought": "Suy nghĩ thầm kín mới" }
-  ],
+  "storyProgress": { "whatHappened": "", "stageShift": "", "lastEndingPoint": "", "nextGoalOrConflict": "", "usedMotifs": [] },
+  "frames": [{ "pattern": "Khung câu chuẩn ${cfg.hsk}", "py": "Pinyin", "vi": "Nghĩa", "example": "Ví dụ ngắn" }],
+  "npcUpdates": [{ "nameZh": "", "nameVi": "", "namePy": "", "role": "", "affectionDelta": 0, "appearance": "", "psychology": "", "thought": "" }],
   "suggestions": [
-    { "label": "Hướng 1 (Thăm dò / Khéo léo)", "action": "Hành động + câu thoại tiếng Trung", "zh": "{{好的|hǎo de|vâng}}...", "zhRaw": "好的...", "vi": "Nghĩa tiếng Việt" },
-    { "label": "Hướng 2 (Giữ mình / Thương lượng)", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." },
-    { "label": "Hướng 3 (Ứng biến / Đường lui)", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." }
+    { "label": "Hướng 1", "action": "Hành động", "zh": "{{好的|hǎo de|vâng}}...", "zhRaw": "好的...", "vi": "Nghĩa Việt" },
+    { "label": "Hướng 2", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." },
+    { "label": "Hướng 3", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." }
   ]
 }`;
 
   const directiveBlock = life.directive?.trim()
-    ? `\n[CHỈ ĐẠO ĐẠO DIỄN CHO CHƯƠNG NÀY]: ${life.directive.trim()}\n`
+    ? `\n[CHỈ ĐẠO CHƯƠNG NÀY]: ${life.directive.trim()}`
     : '';
 
-  const levelEnforcementLine = `[YÊU CẦU NGÔN NGỮ BẮT BUỘC]: ${cfg.hsk} · Hán ${cfg.density}%${densSpec.isFullChinese ? ' (100% tiếng Trung giản thể, bản Việt để ở "vi")' : ''} · Độ dài "${cfg.length}".`;
-
-  const usrPrompt = `NHÂN VẬT CHÍNH: ${life.protagonist.nameVi} (${life.protagonist.nameZh}), ${life.protagonist.age}t · ${life.protagonist.realm || life.protagonist.role} | Vị trí: ${life.protagonist.location}${life.protagonist.status ? ` | Trạng thái: ${life.protagonist.status}` : ''}
-Tính cách: ${life.protagonist.personality}${inventorySummary ? `\nHành trang: ${inventorySummary}` : ''}
-
-NPC:
-${npcSummary || '(Chưa có NPC)'}
-
-TRẠNG THÁI CỐT TRUYỆN:
-- Giai đoạn: ${st.currentStage || 'Khởi đầu'}
-- Điểm kết cần nối tiếp: ${st.lastEndingPoint || life.opening}
-- Mục tiêu/xung đột: ${st.nextGoalOrConflict || (life.causalSeeds || []).slice(0, 2).join('; ') || 'Mở biến cố đầu tiên'}
-- Tránh lặp motip: ${usedMotifsText}
-
-TÓM TẮT GẦN NHẤT:
-${summaries || '(Chưa có chương trước)'}
-
-ĐOẠN CUỐI CẢNH TRƯỚC:
-${lastSceneTail}
-${directiveBlock}
-${levelEnforcementLine}
+  const usrPrompt = `NV CHÍNH: ${life.protagonist.nameVi} (${life.protagonist.nameZh}), ${life.protagonist.age || 20}t · ${life.protagonist.realm || life.protagonist.role} | Tại: ${life.protagonist.location || ''}${life.protagonist.status ? ` | ${life.protagonist.status}` : ''}
+Tính cách: ${String(life.protagonist.personality || '').slice(0, 180)}${inventorySummary ? `\nHành trang liên quan: ${inventorySummary}` : ''}
+${npcSummary ? `\nNPC LIÊN QUAN:\n${npcSummary}` : ''}
+MỎ NEO CỐT TRUYỆN:
+- Điểm kết trước: ${st.lastEndingPoint || life.opening}
+- Giai đoạn / Xung đột kế tiếp: ${st.currentStage || 'Khởi đầu'} | ${st.nextGoalOrConflict || (life.causalSeeds || []).slice(0, 2).join('; ') || 'Mở biến cố'}
+${usedMotifsText ? `- Tránh lặp motip: ${usedMotifsText}\n` : ''}${summaries ? `TÓM TẮT GẦN NHẤT:\n${summaries}\n` : ''}CẢNH VỪA QUA:
+${lastSceneTail}${directiveBlock}
+[BẮT BUỘC]: ${cfg.hsk} · Hán ${cfg.density}%${densSpec.isFullChinese ? ' (100% tiếng Trung, bản Việt để trong "vi")' : ''} · ${cfg.length}.
 ${isFirst
-  ? `Viết Chương 1 mở màn cuốn hút theo đúng yêu cầu ngôn ngữ ở trên.`
-  : `HÀNH ĐỘNG MỚI CỦA ${life.protagonist.nameVi}: "${userAction}"\nViết Chương ${(life.chapters?.length || 0) + 1} nối tiếp trực tiếp, tạo chuyển biến rõ rệt, đúng ${cfg.hsk} & Hán ${cfg.density}%.`}`;
+  ? `Viết Chương 1 mở màn cuốn hút.`
+  : `HÀNH ĐỘNG CỦA ${life.protagonist.nameVi}: "${userAction}"\nViết Chương ${(life.chapters?.length || 0) + 1} nối tiếp trực tiếp, chuyển biến rõ rệt.`}`;
 
   return { sysPrompt, usrPrompt };
 }
@@ -6889,6 +7285,7 @@ async function generateChapter(userAction = '', isFirst = false) {
     renderSuggestions();
     renderStoryFeed({ mode: 'chapter_start', smooth: true });
     renderNotebook();
+    playUiSfx('page');
 
     // Auto-read first NPC dialogue if user enabled autoRead
     if (appState.settings.audio.autoRead) {
@@ -6897,6 +7294,27 @@ async function generateChapter(userAction = '', isFirst = false) {
         const plain = (firstDlg.zhRaw || firstDlg.zh || '').replace(/\{\{([^|{}]+)\|[^|{}]*\|[^|{}]*\}\}/g, '$1');
         speakZh(plain, appState.settings.audio.rate, [firstDlg.speaker, firstDlg.speakerRole].filter(Boolean).join(' · '), { context: 'dialogue', tone: firstDlg.tone || '' });
       }
+    }
+
+    // Quietly run 1-call batch vocabulary analysis, then optional 1-API chapter audio track in background (sequential, non-blocking)
+    if (hasAnyConfiguredApi()) {
+      setTimeout(async () => {
+        if (currentView !== 'story' || getActiveLife()?.id !== life.id) return;
+        if (window.NshnPwaCache?.analyzeChapterVocabBatch) {
+          await runActiveChapterVocabBatch({ silent: true }).catch(() => {});
+        }
+        const a = appState.settings.audio || {};
+        if (
+          currentView === 'story' &&
+          getActiveLife()?.id === life.id &&
+          a.autoBuildChapterAudio !== false &&
+          a.useApiForLongDialogue !== false &&
+          a.voiceMode !== 'device_only' &&
+          window.NshnPwaCache?.buildChapterAudioTrack
+        ) {
+          await buildActiveChapterAudioTrack({ silent: true }).catch(() => {});
+        }
+      }, 950);
     }
   } catch (e) {
     document.getElementById('story-loading-card')?.remove();
@@ -6930,8 +7348,9 @@ function toggleNotebook(forceClose = false) {
 }
 
 function switchNotebookTab(tab) {
+  playUiSfx('tap');
   currentNotebookTab = tab;
-  ['main', 'npc', 'vocab', 'frames'].forEach((t) => {
+  ['main', 'npc', 'vocab', 'frames', 'weakness'].forEach((t) => {
     const b = document.getElementById('nb-tab-' + t);
     if (!b) return;
     if (t === tab) {
@@ -7003,6 +7422,8 @@ function renderNotebook() {
 
   document.getElementById('nb-npc-cnt').textContent = String((life.npcs || []).length);
   document.getElementById('nb-vocab-cnt').textContent = String((life.vocab || []).length);
+  const weakCntEl = document.getElementById('nb-weak-cnt');
+  if (weakCntEl) weakCntEl.textContent = String((appState.pronunciationWeaknesses || []).length);
 
   if (currentNotebookTab === 'main') {
     const p = life.protagonist;
@@ -7184,7 +7605,62 @@ function renderNotebook() {
         ${cleanExample ? `<div class="pt-1 border-t border-black/10 zh-font opacity-90 break-words">VD: ${esc(cleanExample)}</div>` : ''}
       </div>`;
     }).join('') : `<div class="text-xs opacity-65 text-center py-4">Các khung câu thực chiến hoặc câu thoại bạn bấm sao lưu sẽ hiển thị tại đây.</div>`;
+  } else if (currentNotebookTab === 'weakness') {
+    const list = Array.isArray(appState.pronunciationWeaknesses) ? appState.pronunciationWeaknesses : [];
+    body.innerHTML = `
+      <div class="accent-soft p-3 space-y-2 text-xs max-w-full min-w-0">
+        <div class="font-bold section-heading" style="color:var(--accent);">${ico('mic', 14)}<span>Điểm yếu phát âm (${list.length})</span></div>
+        <div class="text-[11px] opacity-85 leading-relaxed">Hệ thống tự ghi lại các chữ Hán / thanh điệu bạn hay đọc lệch hoặc thiếu khi luyện mic để ôn tập nhanh mỗi ngày.</div>
+        <div class="flex flex-wrap gap-1.5 pt-0.5">
+          <button type="button" onclick="startWeaknessDrill30s()" class="btn-primary flex-1 py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap">${ico('zap', 13)}<span>Bài luyện 30 giây</span></button>
+          ${list.length ? `<button type="button" onclick="clearPronunciationWeaknesses()" class="btn-outline px-2.5 py-2 rounded-xl text-[11px] font-semibold text-rose-600 shrink-0">Xóa hết</button>` : ''}
+        </div>
+      </div>
+      ${list.length ? list.map((w, wIdx) => {
+        const safeZh = String(w.zh || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        const safePy = String(w.py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        return `
+        <div class="subtle p-2.5 space-y-1.5 text-xs max-w-full min-w-0">
+          <div class="flex items-start justify-between gap-2 min-w-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-baseline gap-1.5">
+                <span class="zh-font text-lg font-bold" style="color:var(--zh-color);">${esc(w.zh)}</span>
+                ${w.py ? `<span class="text-[11px] font-semibold" style="color:var(--accent);">${esc(w.py)}</span>` : ''}
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 tabular-nums">Sai ${w.missCount || 1}×</span>
+              </div>
+              <div class="text-[10.5px] font-semibold text-amber-600 mt-0.5 break-words">${esc(w.lastErrorType || 'Lệch phát âm')}</div>
+            </div>
+            <div class="flex items-center gap-0.5 shrink-0">
+              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.slowRate || 0.7, '', { context: 'weakness' })" class="icon-btn-pill" title="Nghe chậm 0.7× rõ âm">${ico('volumeSlow', 11)}<span>0.7×</span></button>
+              <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0, '', { context: 'weakness' })" class="icon-btn-sm" title="Nghe chuẩn 1.0×">${ico('volume', 13)}</button>
+              <button type="button" onclick="runPronunciationTest('${esc(safeZh)}', 'nb-weak-mic-${wIdx}', this, { pinyin: '${esc(safePy)}' })" class="icon-btn-sm" title="Đọc thử lại bằng mic">${ico('mic', 13)}</button>
+              <button type="button" onclick="removePronunciationWeakness(${wIdx})" class="icon-btn-sm icon-btn-danger" title="Đã khắc phục — xóa mục này">${ico('check', 13)}</button>
+            </div>
+          </div>
+          ${w.fixTip ? `<div class="text-[11px] opacity-85 leading-relaxed break-words">${esc(w.fixTip)}</div>` : ''}
+          ${w.sampleSentence ? `<div class="text-[10.5px] opacity-70 pt-1 border-t border-black/10 zh-font break-words">Ngữ cảnh: ${esc(w.sampleSentence)}</div>` : ''}
+          <div id="nb-weak-mic-${wIdx}" class="hidden card p-2 text-[11px] space-y-1 break-words"></div>
+        </div>`;
+      }).join('') : `<div class="text-xs opacity-65 text-center py-5 leading-relaxed">Chưa ghi nhận điểm yếu phát âm nào. Hãy bấm nút Mic trên bất kỳ câu thoại nào để luyện nói — các chữ đọc lệch/thiếu sẽ tự lưu về đây!</div>`}
+    `;
   }
+}
+
+function removePronunciationWeakness(idx) {
+  if (!Array.isArray(appState.pronunciationWeaknesses) || !appState.pronunciationWeaknesses[idx]) return;
+  appState.pronunciationWeaknesses.splice(idx, 1);
+  saveState();
+  renderNotebook();
+  showToast('Đã đánh dấu khắc phục điểm yếu phát âm!');
+}
+
+function clearPronunciationWeaknesses() {
+  confirmDialog('Xóa danh sách Điểm yếu phát âm?', 'Toàn bộ thống kê chữ hay đọc lệch sẽ được đặt lại về trống.', () => {
+    appState.pronunciationWeaknesses = [];
+    saveState(true);
+    renderNotebook();
+    showToast('Đã xóa danh sách điểm yếu phát âm.');
+  });
 }
 
 function clearDirective() {
@@ -7361,12 +7837,410 @@ function nextDrill(remembered) {
 function renderDrillDone() {
   const body = document.getElementById('drill-body');
   if (!body) return;
+  if (drillState.mode === 'weakness30') {
+    body.innerHTML = `
+      <div class="flex justify-center" style="color:var(--accent);">${ico('award', 36)}</div>
+      <div class="font-bold text-lg">Hoàn thành Bài luyện 30 giây!</div>
+      <div class="text-sm opacity-80">Bạn đã đọc chuẩn và khắc phục được <b>${drillState.score}</b> lượt âm khó.</div>
+      <button type="button" onclick="startWeaknessDrill30s()" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5">${ico('refresh', 15)}<span>Luyện lại 30 giây</span></button>
+    `;
+    return;
+  }
   body.innerHTML = `
     <div class="flex justify-center" style="color:var(--accent);">${ico('award', 36)}</div>
     <div class="font-bold text-lg">Hết 60 giây!</div>
     <div class="text-sm opacity-80">Bạn đã phản xạ chính xác <b>${drillState.score}</b> lượt từ vựng.</div>
     <button onclick="startReflexDrill()" class="btn-primary w-full py-2.5 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-1.5">${ico('refresh', 15)}<span>Chơi lại 60s</span></button>
   `;
+}
+
+function startWeaknessDrill30s() {
+  const coach = window.NshnPronunciationCoach;
+  const list = Array.isArray(appState.pronunciationWeaknesses) ? appState.pronunciationWeaknesses : [];
+  let deck = coach?.selectWeaknessDrillDeck ? coach.selectWeaknessDrillDeck(list, 8) : list.slice(0, 8);
+  if (!deck.length) {
+    // Fallback to top 6 saved vocab or common tone-contrast phrases so user can still practice 30s anytime
+    const life = getActiveLife();
+    const fallbackPool = (life?.vocab || []).slice(0, 6).map((v) => ({
+      zh: stripRichMarkup(v.zh || ''),
+      py: v.py || '',
+      lastErrorType: 'Luyện phát âm nhanh',
+      fixTip: v.vi || 'Nghe chậm 0.7× và đọc rõ thanh điệu.'
+    })).filter((x) => x.zh);
+    deck = fallbackPool.length ? fallbackPool : [
+      { zh: '三方', py: 'sānfāng', lastErrorType: 'Thanh 1 giữ cao đều', fixTip: 'Giữ cao độ ổn định ở cả hai âm tiết sān-fāng.' },
+      { zh: '充值', py: 'chōngzhí', lastErrorType: 'Âm bật hơi ch / zh', fixTip: 'Bật hơi mạnh ở chōng, uốn lưỡi rõ ở zhí.' },
+      { zh: '核实', py: 'héshí', lastErrorType: 'Thanh 2 đi lên', fixTip: 'Kéo giọng đi lên rõ ở cả hai chữ hé-shí.' },
+      { zh: '延迟', py: 'yánchí', lastErrorType: 'Thanh 2 + bật hơi', fixTip: 'Đọc rõ âm bật hơi chí.' },
+      { zh: '交接', py: 'jiāojiē', lastErrorType: 'Thanh 1 giữ cao', fixTip: 'Không tụt giọng cuối âm jiē.' }
+    ];
+  }
+
+  drillState = {
+    mode: 'weakness30',
+    timeLeft: 30,
+    score: 0,
+    idx: 0,
+    deck,
+    revealed: true
+  };
+  const tEl = document.getElementById('drill-timer');
+  if (tEl) tEl.textContent = '30s';
+  openModal('modal-drill');
+  renderWeaknessDrillCard();
+  clearInterval(drillTimerId);
+  drillTimerId = setInterval(() => {
+    drillState.timeLeft--;
+    const timerEl = document.getElementById('drill-timer');
+    if (timerEl) timerEl.textContent = `${drillState.timeLeft}s`;
+    if (drillState.timeLeft <= 0) {
+      clearInterval(drillTimerId);
+      renderDrillDone();
+    }
+  }, 1000);
+}
+
+function renderWeaknessDrillCard() {
+  const body = document.getElementById('drill-body');
+  const item = drillState.deck[drillState.idx % drillState.deck.length];
+  if (!body || !item) return;
+  const safeZh = String(item.zh || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const safePy = String(item.py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  speakZh(item.zh, appState.settings.audio.slowRate || 0.7, '', { context: 'vocab' });
+  body.innerHTML = `
+    <div class="text-xs opacity-75">Bài luyện 30 giây · Chữ ${(drillState.idx % drillState.deck.length) + 1}/${drillState.deck.length} · Đạt: <b>${drillState.score}</b></div>
+    <div class="zh-font text-5xl font-bold py-3" style="color:var(--zh-color);">${esc(item.zh)}</div>
+    <div class="text-sm font-bold" style="color:var(--accent);">${esc(item.py || '')}</div>
+    <div class="subtle p-2.5 text-xs space-y-1 text-left">
+      <div class="font-semibold text-amber-600">${esc(item.lastErrorType || 'Điểm cần luyện')}</div>
+      <div class="opacity-85 leading-relaxed">${esc(item.fixTip || 'Nghe chậm 0.7× rồi đọc lại thật rõ thanh điệu.')}</div>
+    </div>
+    <div class="flex flex-wrap items-center justify-center gap-1.5">
+      <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.slowRate || 0.7, '', { context: 'vocab' })" class="btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1">${ico('volumeSlow', 13)}<span>0.7×</span></button>
+      <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0, '', { context: 'vocab' })" class="btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1">${ico('volume', 13)}<span>1.0×</span></button>
+      <button type="button" onclick="runPronunciationTest('${esc(safeZh)}', 'weak-drill-mic-res', this, { pinyin: '${esc(safePy)}' })" class="btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1">${ico('mic', 13)}<span>Đọc thử</span></button>
+    </div>
+    <div id="weak-drill-mic-res" class="hidden card p-2 text-xs text-left break-words"></div>
+    <div class="grid grid-cols-2 gap-2 pt-1">
+      <button type="button" onclick="nextWeaknessDrill(false)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1">${ico('refresh', 13)}<span>Còn lệch</span></button>
+      <button type="button" onclick="nextWeaknessDrill(true)" class="btn-primary py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1">${ico('check', 13)}<span>Đã đọc chuẩn (+1)</span></button>
+    </div>
+  `;
+}
+
+function nextWeaknessDrill(mastered) {
+  const item = drillState.deck[drillState.idx % drillState.deck.length];
+  if (mastered && item) {
+    drillState.score++;
+    const rec = (appState.pronunciationWeaknesses || []).find((w) => w.zh === item.zh);
+    if (rec) {
+      rec.missCount = Math.max(0, (Number(rec.missCount) || 1) - 1);
+      rec.masteredHits = (Number(rec.masteredHits) || 0) + 1;
+      if (rec.missCount === 0) {
+        appState.pronunciationWeaknesses = appState.pronunciationWeaknesses.filter((w) => w.zh !== item.zh);
+      }
+      saveState();
+      renderNotebook();
+    }
+  }
+  drillState.idx++;
+  renderWeaknessDrillCard();
+}
+
+/* ==================== PASSIVE LISTENING, CHAPTER AUDIO & BATCH VOCAB ==================== */
+let chapterBatchBusy = false;
+let chapterAudioBusy = false;
+
+function getLatestActiveChapterPair() {
+  const life = getActiveLife();
+  if (!life || !Array.isArray(life.chapters) || !life.chapters.length) return null;
+  const idx = life.chapters.length - 1;
+  return { life, chapter: life.chapters[idx], idx };
+}
+
+async function playChapterDialogueLine(chapterIdx, blockIdx, rate, plainZh, roleHint, toneHint, contextKind = 'dialogue') {
+  const life = getActiveLife();
+  const ch = life?.chapters?.[chapterIdx];
+  const cache = window.NshnPwaCache;
+  const effDensity = normalizeDensity(life?.config?.density ?? appState.settings.hanDensity ?? 30);
+  if (life && ch && cache?.makeChapterAudioKey && cache?.playCachedChapterSentence) {
+    const chapterKey = cache.makeChapterAudioKey(life.id, ch, chapterIdx, {
+      density: effDensity,
+      audioSettings: appState.settings.audio
+    });
+    const res = await cache.playCachedChapterSentence({
+      chapterKey,
+      blockIdx,
+      rate: Number(rate) || 1.0
+    });
+    if (res && res.hit && !res.error) {
+      return;
+    }
+  }
+  speakZh(plainZh, Number(rate) || 1.0, roleHint || '', {
+    context: contextKind || 'dialogue',
+    tone: toneHint || ''
+  });
+}
+
+async function runActiveChapterVocabBatch(opts = {}) {
+  const silent = Boolean(opts.silent);
+  const pair = getLatestActiveChapterPair();
+  const cache = window.NshnPwaCache;
+  if (!pair || !cache?.analyzeChapterVocabBatch) {
+    if (!silent) showToast('Chưa có chương truyện để phân tích từ vựng.');
+    return;
+  }
+  if (!hasAnyConfiguredApi()) {
+    if (!silent) showToast('Cần nạp ít nhất 1 API Key để phân tích trọn gói từ vựng của chương.');
+    return;
+  }
+  if (chapterBatchBusy) {
+    if (!silent) showToast('Đang phân tích từ vựng chương...');
+    return;
+  }
+
+  const btn = document.getElementById('ctrl-vocab-batch-btn');
+  chapterBatchBusy = true;
+  if (btn && !silent) {
+    btn.disabled = true;
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Đang phân tích...</span>`;
+  }
+
+  try {
+    const effHsk = normalizeHskLevel(pair.life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+    const apiCfg = ensureProviderConfig();
+    const out = await cache.analyzeChapterVocabBatch({
+      chapter: pair.chapter,
+      hsk: effHsk,
+      apiConfig: apiCfg,
+      legacyApi: appState.settings.api,
+      onKeyMutate: () => { saveState(); renderApiHub(); }
+    });
+    if (out && out.entries) {
+      for (const [zh, entry] of Object.entries(out.entries)) {
+        const key = `${zh}|${effHsk}`;
+        appState.wordCache[key] = entry;
+      }
+      saveState();
+    }
+    refreshPwaStorageStats();
+    if (!silent) {
+      if (out.analyzed > 0) {
+        showToast(`Đã phân tích trọn gói ${out.analyzed} từ mới (${out.fromCache} từ có sẵn) trong 1 lượt API! Chạm từ bất kỳ để tra tức thì.`);
+      } else {
+        showToast(`Toàn bộ ${out.total} từ của chương đã có sẵn trong bộ nhớ offline (0 tốn API)!`);
+      }
+    }
+  } catch (err) {
+    if (!silent) showToast(`Lỗi phân tích từ vựng chương: ${err?.message || 'Thử lại sau'}`, 4500);
+  } finally {
+    chapterBatchBusy = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `${ico('sparkles', 13)}<span>Phân tích từ (1 API)</span>`;
+    }
+  }
+}
+
+async function buildActiveChapterAudioTrack(opts = {}) {
+  const silent = Boolean(opts?.silent);
+  const pair = getLatestActiveChapterPair();
+  const cache = window.NshnPwaCache;
+  if (!pair || !cache?.buildChapterAudioTrack) {
+    if (!silent) showToast('Chưa có chương truyện để tạo audio.');
+    return;
+  }
+  if (appState.settings.audio?.voiceMode === 'device_only') {
+    if (!silent) showToast('Đang chọn chế độ chỉ dùng giọng thiết bị zh-CN (0 API). Bấm trực tiếp từng câu hoặc Auto-Play để nghe.');
+    return;
+  }
+  if (chapterAudioBusy) {
+    if (!silent) showToast('Đang tạo bản audio cho chương...');
+    return;
+  }
+
+  const btn = document.getElementById('ctrl-chapter-audio-btn');
+  chapterAudioBusy = true;
+  if (btn && !silent) {
+    btn.disabled = true;
+    btn.innerHTML = `${ico('volume', 13)}<span>Đang tạo audio...</span>`;
+  }
+
+  try {
+    const apiCfg = ensureProviderConfig();
+    const effDensity = normalizeDensity(pair.life.config?.density ?? appState.settings.hanDensity ?? 30);
+    const res = await cache.buildChapterAudioTrack({
+      lifeId: pair.life.id,
+      chapter: pair.chapter,
+      chapterIdx: pair.idx,
+      density: effDensity,
+      audioSettings: appState.settings.audio,
+      apiConfig: apiCfg,
+      legacyApi: appState.settings.api,
+      onSpeakerVoiceMapUpdate: (nextMap) => {
+        appState.settings.audio.speakerVoiceMap = { ...(nextMap || {}) };
+        saveState();
+        if (typeof renderSpeakerVoiceMapUi === 'function') renderSpeakerVoiceMapUi();
+      },
+      onProgress: (m) => {
+        if (!silent) {
+          const st = document.getElementById('passive-player-status');
+          if (st) st.textContent = m;
+        }
+      }
+    });
+    refreshPwaStorageStats();
+    if (!silent) {
+      const count = res?.record?.timestamps?.length || 0;
+      const sizeText = cache.formatBytes ? cache.formatBytes(res?.record?.size || 0) : '';
+      const voiceTag = res?.record?.voiceName ? ` · ${res.record.voiceName}` : '';
+      showToast(res.cached
+        ? `Audio chương đã có sẵn offline (${count} đoạn${voiceTag} · ${sizeText}). Chạm từng đoạn để phát 0.7×/1.0×/1.15×!`
+        : `Đã tạo & lưu 1 file audio cả chương (${count} đoạn${voiceTag} · ${sizeText}, chỉ 1 lượt API)!`, 4200);
+    }
+  } catch (err) {
+    if (!silent) {
+      showToast(`Không tạo được audio AI (${err?.message || 'HTTP 429/Chưa có Gemini Key'}) — hệ thống vẫn phát mượt bằng giọng zh-CN trên thiết bị!`, 4800);
+    }
+  } finally {
+    chapterAudioBusy = false;
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = `${ico('volume', 13)}<span>Audio chương (1 API)</span>`;
+    }
+  }
+}
+
+function togglePassivePlayerBar(forceShow = null) {
+  playUiSfx('tap');
+  const bar = document.getElementById('passive-player-bar');
+  const btn = document.getElementById('ctrl-passive-toggle');
+  if (!bar) return;
+  const show = forceShow === null ? bar.classList.contains('hidden') : Boolean(forceShow);
+  bar.classList.toggle('hidden', !show);
+  if (btn) {
+    btn.style.borderColor = show ? 'var(--accent)' : '';
+    btn.style.color = show ? 'var(--accent)' : '';
+  }
+  syncPassivePlayerUi();
+}
+
+function syncPassivePlayerUi(snap = null) {
+  const cache = window.NshnPwaCache;
+  const s = snap || (cache?.getAutoPlaySnapshot ? cache.getAutoPlaySnapshot() : null);
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: true, repeat2x: false, readVi: false };
+  const activeRate = s && s.active ? s.rate : (opts.rate || 1.0);
+  const shadowPause = s && s.active ? s.shadowPause : Boolean(opts.shadowPause);
+  const repeat2x = s && s.active ? s.repeat2x : Boolean(opts.repeat2x);
+  const readVi = s && s.active ? s.readVi : Boolean(opts.readVi);
+
+  const playBtn = document.getElementById('btn-passive-playpause');
+  if (playBtn) {
+    if (s && s.active && !s.paused) {
+      playBtn.innerHTML = `${ico('pause', 12)}<span>Tạm dừng</span>`;
+    } else if (s && s.active && s.paused) {
+      playBtn.innerHTML = `${ico('play', 12)}<span>Tiếp tục</span>`;
+    } else {
+      playBtn.innerHTML = `${ico('play', 12)}<span>Phát tự động</span>`;
+    }
+  }
+
+  const statusEl = document.getElementById('passive-player-status');
+  if (statusEl) {
+    if (s && s.active && s.currentLine) {
+      statusEl.textContent = `Đoạn ${s.currentIdx + 1}/${s.total} · ${s.currentLine.speaker}: ${s.currentLine.text}`;
+    } else {
+      statusEl.textContent = 'Sẵn sàng nghe thụ động cả chương (hỗ trợ màn hình khóa · 0 tốn API)';
+    }
+  }
+
+  const rateBtns = [
+    ['passive-rate-07', 0.7],
+    ['passive-rate-10', 1.0],
+    ['passive-rate-115', 1.15]
+  ];
+  for (const [id, r] of rateBtns) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const isAct = Math.abs(activeRate - r) < 0.03;
+    el.className = isAct ? 'px-1.5 py-0.5 rounded font-semibold btn-primary' : 'px-1.5 py-0.5 rounded font-semibold opacity-75 hover:opacity-100';
+  }
+
+  const setOptBtn = (id, on) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = on
+      ? 'btn-primary px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap'
+      : 'btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap';
+  };
+  setOptBtn('passive-opt-pause', shadowPause);
+  setOptBtn('passive-opt-repeat', repeat2x);
+  setOptBtn('passive-opt-vi', readVi);
+}
+
+function togglePassiveAutoPlayRun() {
+  const cache = window.NshnPwaCache;
+  if (!cache?.startAutoPlay) return;
+  const snap = cache.getAutoPlaySnapshot();
+  if (snap.active && !snap.paused) {
+    cache.pauseAutoPlay();
+    return;
+  }
+  if (snap.active && snap.paused) {
+    cache.resumeAutoPlay();
+    return;
+  }
+  const pair = getLatestActiveChapterPair();
+  if (!pair) {
+    showToast('Chưa có chương truyện để nghe thụ động.');
+    return;
+  }
+  if (!availableZhVoices.length) loadVoices(false);
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: true, repeat2x: false, readVi: false };
+  const effDensity = normalizeDensity(pair.life.config?.density ?? appState.settings.hanDensity ?? 30);
+  const res = cache.startAutoPlay({
+    lifeId: pair.life.id,
+    chapter: pair.chapter,
+    chapterIdx: pair.idx,
+    density: effDensity,
+    rate: opts.rate || 1.0,
+    shadowPause: Boolean(opts.shadowPause),
+    repeat2x: Boolean(opts.repeat2x),
+    readVi: Boolean(opts.readVi),
+    audioSettings: appState.settings.audio,
+    availableVoices: availableZhVoices || [],
+    onStateChange: (nextSnap) => syncPassivePlayerUi(nextSnap)
+  });
+  if (!res.ok) showToast(res.error || 'Không thể phát tự động chương này.');
+}
+
+function stepPassiveAutoPlay(delta) {
+  window.NshnPwaCache?.stepAutoPlay(delta);
+}
+
+function stopPassiveAutoPlay() {
+  window.NshnPwaCache?.stopAutoPlay();
+  syncPassivePlayerUi();
+}
+
+function setPassiveRate(rate) {
+  appState.settings.audio.passiveOptions = {
+    ...(appState.settings.audio.passiveOptions || {}),
+    rate
+  };
+  saveState();
+  window.NshnPwaCache?.updateAutoPlayOptions({ rate });
+  syncPassivePlayerUi();
+}
+
+function togglePassiveOption(key) {
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: true, repeat2x: false, readVi: false };
+  opts[key] = !opts[key];
+  appState.settings.audio.passiveOptions = opts;
+  saveState();
+  window.NshnPwaCache?.updateAutoPlayOptions({ [key]: opts[key] });
+  syncPassivePlayerUi();
 }
 
 /* ============================================================================
@@ -7892,14 +8766,26 @@ async function submitSandboxTurn() {
   feed.scrollTop = feed.scrollHeight;
 
   try {
-    const history = appState.sandbox.messages.slice(-8).map((m) => `${m.role === 'user' ? 'Người dùng' : 'AI'}: ${m.text}`).join('\n\n');
+    const allMsgs = appState.sandbox.messages || [];
+    const recentMsgs = allMsgs.slice(-6);
+    const earlierCount = Math.max(0, allMsgs.length - recentMsgs.length);
+    const contextHeader = [
+      appState.sandbox.canonWork ? `[Nguyên tác/Chủ đề]: ${appState.sandbox.canonWork}` : '',
+      earlierCount > 0 ? `[Tóm tắt ngắn]: Đã trao đổi ${earlierCount} lượt trước đó trong cùng mạch kịch bản.` : ''
+    ].filter(Boolean).join('\n');
+    const history = recentMsgs.map((m, idx) => {
+      const cap = idx === recentMsgs.length - 1 ? 900 : 420;
+      const body = String(m.text || '').length > cap ? `${String(m.text).slice(0, cap)}…` : String(m.text || '');
+      return `${m.role === 'user' ? 'Người dùng' : 'AI'}: ${body}`;
+    }).join('\n\n');
+    const usrPayload = contextHeader ? `${contextHeader}\n\n${history}` : history;
     const sys = `Bạn là trợ lý mô phỏng thế giới đồng nhân & nhập vai học tiếng Trung 「人生汉语」.
-- Khi diễn cảnh, viết bằng ngôi thứ 3 sinh động, giàu chi tiết, lồng từ/câu thoại tiếng Trung theo đúng định dạng {{Chữ Hán|pinyin có dấu thanh|nghĩa tiếng Việt}} để người dùng chạm vào nghe phát âm & tra 4 hoàn cảnh.
-- Khi bàn luận đồng nhân, giữ đúng tên nhân vật, cảnh giới và tính cách chuẩn nguyên tác.`;
-    const res = await callAI(sys, history, {
+- Diễn cảnh ngôi thứ 3 sinh động, lồng từ/câu thoại tiếng Trung theo {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (1–4 chữ Hán/cụm).
+- Bàn luận đồng nhân giữ đúng tên, cảnh giới và tính cách chuẩn nguyên tác.`;
+    const res = await callAI(sys, usrPayload, {
       taskType: 'sandbox',
       expectJson: false,
-      maxTokens: 4096,
+      maxTokens: 3200,
       timeoutMs: 45000,
       signal: ctrl.signal,
       onProgress: (m) => { const s = document.getElementById('sb-load-sub'); if (s) s.textContent = m; }
@@ -8141,6 +9027,7 @@ function openStudioModal(tab = 'typo') {
 }
 
 function switchStudioTab(tab) {
+  playUiSfx('tap');
   ['screen', 'typo', 'audio', 'api'].forEach((t) => {
     document.getElementById('st-panel-' + t)?.classList.toggle('hidden', t !== tab);
     const b = document.getElementById('st-tab-' + t);
@@ -8156,6 +9043,66 @@ function switchStudioTab(tab) {
     }
   });
   if (tab === 'audio') refreshAudioCacheStats();
+  if (tab === 'api') refreshPwaStorageStats();
+}
+
+async function refreshPwaStorageStats() {
+  const cache = window.NshnPwaCache;
+  if (!cache?.getStorageStats) return;
+  const stats = await cache.getStorageStats();
+
+  const badge = document.getElementById('pwa-persist-badge');
+  if (badge) {
+    badge.textContent = stats.persisted ? 'Persistent Storage: Đã bảo vệ' : 'Lưu cục bộ chuẩn PWA';
+    badge.className = stats.persisted
+      ? 'text-[10.5px] font-semibold px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600'
+      : 'text-[10.5px] font-semibold px-2 py-0.5 rounded-lg card opacity-85';
+  }
+
+  const box = document.getElementById('pwa-cache-stats-box');
+  if (box) {
+    const estLine = stats.estimateQuota > 0
+      ? `Tổng dung lượng ứng dụng ước tính: <b>${cache.formatBytes(stats.estimateUsage)}</b> / ${cache.formatBytes(stats.estimateQuota)}`
+      : '';
+    box.innerHTML = `
+      <div>Audio chương đã lưu: <b>${stats.chapterAudioCount}/${stats.chapterAudioLimit} chương</b> (${cache.formatBytes(stats.chapterAudioBytes)})${stats.legacyAudioCount ? ` · Audio câu rời: <b>${stats.legacyAudioCount}</b> (${cache.formatBytes(stats.legacyAudioBytes)})` : ''}</div>
+      <div>Cache từ vựng phân tích trọn gói: <b>${stats.vocabBatchCount}/${stats.vocabBatchLimit} từ</b> (LRU tự xoay vòng)</div>
+      ${estLine ? `<div class="opacity-75">${estLine}</div>` : ''}
+    `;
+  }
+
+  const curLimit = Number(appState.settings.cache?.chapterAudioLimit) || stats.chapterAudioLimit || 50;
+  [25, 50, 100].forEach((lim) => {
+    const b = document.getElementById('btn-lru-' + lim);
+    if (!b) return;
+    b.className = lim === curLimit
+      ? 'px-2.5 py-1 rounded-lg font-semibold btn-primary transition'
+      : 'px-2.5 py-1 rounded-lg font-medium opacity-75 hover:opacity-100 transition';
+  });
+}
+
+function setPwaChapterAudioLimit(limit) {
+  const valid = [25, 50, 100].includes(Number(limit)) ? Number(limit) : 50;
+  appState.settings.cache = { ...(appState.settings.cache || {}), chapterAudioLimit: valid };
+  saveState();
+  window.NshnPwaCache?.setChapterAudioLimit(valid);
+  refreshPwaStorageStats();
+  showToast(`Đã đặt giới hạn cache audio tạm: ${valid} chương gần nhất (LRU).`);
+}
+
+async function clearPwaTempAudioCache() {
+  if (!window.NshnPwaCache?.clearChapterAudioCache) return;
+  await window.NshnPwaCache.clearChapterAudioCache();
+  await refreshAudioCacheStats();
+  await refreshPwaStorageStats();
+  showToast('Đã dọn sạch cache âm thanh tạm (dữ liệu Sổ Tay & truyện vẫn an toàn).');
+}
+
+async function clearPwaTempVocabCache() {
+  if (!window.NshnPwaCache?.clearVocabBatchCache) return;
+  await window.NshnPwaCache.clearVocabBatchCache();
+  await refreshPwaStorageStats();
+  showToast('Đã dọn sạch cache từ vựng phân tích tạm (từ đã lưu trong Sổ Tay vẫn nguyên vẹn).');
 }
 
 function selectDeviceProfile(dev) {
@@ -8208,9 +9155,40 @@ function saveTypoSettings() {
   saveState();
 }
 
+function renderSpeakerVoiceMapUi() {
+  const el = document.getElementById('a-speaker-voice-list');
+  if (!el) return;
+  const map = appState.settings?.audio?.speakerVoiceMap || {};
+  const entries = Object.entries(map);
+  if (!entries.length) {
+    el.textContent = 'Chưa gán giọng cố định — hệ thống sẽ tự phân giọng & ghi nhớ khi nhân vật cất lời.';
+    return;
+  }
+  el.textContent = entries.slice(0, 12).map(([k, v]) => `${k}: ${v}`).join(' · ');
+}
+
+function resetSpeakerVoiceMap() {
+  appState.settings.audio.speakerVoiceMap = {};
+  saveState();
+  renderSpeakerVoiceMapUi();
+  showToast('Đã đặt lại danh sách giọng nhân vật đã ghi nhớ.');
+}
+
 function saveAudioConfig() {
   const a = appState.settings.audio;
   a.voiceURI = document.getElementById('a-voice-select')?.value || '';
+  const voiceModeEl = document.getElementById('a-voice-mode');
+  if (voiceModeEl) a.voiceMode = voiceModeEl.value || 'auto';
+  const manualVoiceEl = document.getElementById('a-manual-voice');
+  if (manualVoiceEl) a.manualVoice = manualVoiceEl.value || 'Aoede';
+  const manualWrap = document.getElementById('a-manual-voice-wrap');
+  if (manualWrap) manualWrap.classList.toggle('hidden', a.voiceMode !== 'manual');
+
+  const autoChapEl = document.getElementById('a-auto-chapter-audio');
+  if (autoChapEl) a.autoBuildChapterAudio = !!autoChapEl.checked;
+  const uiSfxEl = document.getElementById('a-ui-sfx');
+  if (uiSfxEl) a.uiSfxEnabled = !!uiSfxEl.checked;
+
   a.rate = parseFloat(document.getElementById('r-a-rate')?.value) || 1.0;
   a.slowRate = parseFloat(document.getElementById('r-a-slow')?.value) || 0.7;
   a.pitch = parseFloat(document.getElementById('r-a-pitch')?.value) || 1.0;
@@ -8368,6 +9346,17 @@ function syncStudioInputs() {
   document.getElementById('a-auto-read').checked = !!a.autoRead;
   const apiTtsEl = document.getElementById('a-api-tts');
   if (apiTtsEl) apiTtsEl.checked = a.useApiForLongDialogue !== false;
+  const voiceModeEl = document.getElementById('a-voice-mode');
+  if (voiceModeEl) voiceModeEl.value = a.voiceMode || 'auto';
+  const manualVoiceEl = document.getElementById('a-manual-voice');
+  if (manualVoiceEl) manualVoiceEl.value = a.manualVoice || 'Aoede';
+  const manualWrap = document.getElementById('a-manual-voice-wrap');
+  if (manualWrap) manualWrap.classList.toggle('hidden', (a.voiceMode || 'auto') !== 'manual');
+  const autoChapEl = document.getElementById('a-auto-chapter-audio');
+  if (autoChapEl) autoChapEl.checked = a.autoBuildChapterAudio !== false;
+  const uiSfxEl = document.getElementById('a-ui-sfx');
+  if (uiSfxEl) uiSfxEl.checked = a.uiSfxEnabled !== false;
+  renderSpeakerVoiceMapUi();
 
   renderStudioLearningControls();
   updateTypoLivePreview();
@@ -8407,7 +9396,7 @@ function applyTypographyAndTheme() {
 }
 
 function exportBackup() {
-  // Strip personal API keys from exported JSON so backups are safe to share
+  // Compact minified JSON backup of Core Data only (strips personal API keys & excludes regenerable IDB audio/vocab caches)
   const safeCopy = JSON.parse(JSON.stringify(appState));
   if (safeCopy?.settings?.api) {
     safeCopy.settings.api.geminiKeys = [];
@@ -8420,42 +9409,349 @@ function exportBackup() {
       safeCopy.settings.api.custom.key = '';
     }
   }
+  // Keep backup compact by omitting ephemeral wordCache & apiLogs (core Sổ Tay, Điểm yếu phát âm, Tiến độ viết, Lịch sử chương are preserved)
+  safeCopy.wordCache = {};
+  safeCopy.apiLogs = [];
   if (window.NshnHanziPractice && typeof window.NshnHanziPractice.exportProgress === 'function') {
     safeCopy.hanziWritingProgress = window.NshnHanziPractice.exportProgress();
   }
-  const blob = new Blob([JSON.stringify(safeCopy, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(safeCopy)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = `nhan-sinh-han-ngu-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Đã tải sao lưu JSON (gồm truyện, Sổ Tay SRS & tiến độ viết chữ Hán, đã ẩn API Key).');
+  showToast('Đã tải sao lưu JSON gọn (gồm truyện, Sổ Tay, Điểm yếu phát âm & tiến độ viết, đã ẩn API Key).');
 }
 
-function importBackup(event) {
+/* ==================== FLOW 1: FULL APP BACKUP RESTORE (PHONE TRANSFER) ==================== */
+let pendingValidatedBackup = null;
+
+function openRestoreBackupModal() {
+  pendingValidatedBackup = null;
+  const ta = document.getElementById('restore-backup-text');
+  const prev = document.getElementById('restore-backup-preview');
+  const fileEl = document.getElementById('restore-backup-file');
+  if (ta) ta.value = '';
+  if (fileEl) fileEl.value = '';
+  if (prev) {
+    prev.innerHTML = '';
+    prev.classList.add('hidden');
+  }
+  openModal('modal-restore-backup');
+}
+
+function handleRestoreBackupFile(event) {
   const file = event.target?.files?.[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = () => {
-    try {
-      const parsed = JSON.parse(String(reader.result || '{}'));
-      appState = mergeWithDefaults(parsed);
-      if (parsed.hanziWritingProgress && window.NshnHanziPractice?.importProgress) {
-        window.NshnHanziPractice.importProgress(parsed.hanziWritingProgress);
-      }
-      saveState(true);
-      applyTypographyAndTheme();
-      updateApiHeaderBadge();
-      renderApiHub();
-      switchView('home');
-      showToast('Đã khôi phục dữ liệu (truyện, Sổ Tay SRS & tiến độ viết) thành công!');
-    } catch (e) {
-      showToast('Tệp JSON không hợp lệ: ' + e.message);
-    }
+    const ta = document.getElementById('restore-backup-text');
+    if (ta) ta.value = String(reader.result || '');
+    validateRestoreBackupPreview();
   };
   reader.readAsText(file);
   event.target.value = '';
+}
+
+function validateRestoreBackupPreview() {
+  const ta = document.getElementById('restore-backup-text');
+  const prev = document.getElementById('restore-backup-preview');
+  const raw = String(ta?.value || '').trim();
+  const mgr = window.NshnCustomStory;
+  if (!prev) return null;
+
+  if (!raw) {
+    pendingValidatedBackup = null;
+    prev.classList.remove('hidden');
+    prev.innerHTML = `<div class="text-amber-600 font-semibold">Vui lòng chọn tệp .json hoặc dán nội dung JSON sao lưu toàn app.</div>`;
+    return null;
+  }
+
+  try {
+    const check = mgr?.validateFullBackupPayload
+      ? mgr.validateFullBackupPayload(raw)
+      : { ok: true, data: JSON.parse(raw), summary: { livesCount: 0, chaptersCount: 0, vocabCount: 0, writingCount: 0, weaknessCount: 0, sessionsCount: 0 } };
+    pendingValidatedBackup = check.data;
+    const s = check.summary;
+    prev.classList.remove('hidden');
+    prev.innerHTML = `
+      <div class="font-bold text-emerald-600">JSON sao lưu toàn app hợp lệ!</div>
+      <div class="opacity-85">Gồm: <b>${s.livesCount}</b> cuộc đời (<b>${s.chaptersCount}</b> chương), <b>${s.vocabCount}</b> từ Sổ Tay, <b>${s.writingCount}</b> tiến độ tập viết, <b>${s.weaknessCount}</b> điểm yếu phát âm, <b>${s.sessionsCount}</b> phiên AI助手.</div>
+      <div class="text-[11px] opacity-70">Bấm "Xác nhận khôi phục toàn app" bên dưới để nạp vào máy này.</div>
+    `;
+    return check;
+  } catch (err) {
+    pendingValidatedBackup = null;
+    prev.classList.remove('hidden');
+    prev.innerHTML = `<div class="text-rose-600 font-semibold">${esc(err?.message || 'JSON không hợp lệ.')}</div>`;
+    return null;
+  }
+}
+
+function executeRestoreBackupAction() {
+  const check = validateRestoreBackupPreview();
+  if (!check || !pendingValidatedBackup) {
+    showToast('JSON chưa hợp lệ — dữ liệu hiện tại được giữ nguyên an toàn.');
+    return;
+  }
+  const s = check.summary;
+  const payload = pendingValidatedBackup;
+  confirmDialog(
+    'Xác nhận khôi phục toàn ứng dụng?',
+    `Hệ thống sẽ nạp bản sao lưu gồm ${s.livesCount} cuộc đời (${s.chaptersCount} chương), ${s.vocabCount} từ Sổ Tay và cài đặt vào máy này.`,
+    () => {
+      try {
+        // Preserve existing API keys if backup stripped them
+        const prevApi = appState?.settings?.api ? JSON.parse(JSON.stringify(appState.settings.api)) : null;
+        const restored = mergeWithDefaults(payload);
+        if (prevApi) {
+          if (!restored.settings.api.geminiKeys?.length && prevApi.geminiKeys?.length) {
+            restored.settings.api.geminiKeys = prevApi.geminiKeys;
+          }
+          if (!restored.settings.api.customKeys?.length && prevApi.customKeys?.length) {
+            restored.settings.api.customKeys = prevApi.customKeys;
+          }
+        }
+        appState = restored;
+        if (payload.hanziWritingProgress && window.NshnHanziPractice?.importProgress) {
+          window.NshnHanziPractice.importProgress(payload.hanziWritingProgress);
+        }
+        saveState(true);
+        applyTypographyAndTheme();
+        syncStudioInputs();
+        updateApiHeaderBadge();
+        renderApiHub();
+        closeModal('modal-restore-backup');
+        closeModal('modal-studio');
+        switchView('home');
+        playUiSfx('chime');
+        showToast('Đã khôi phục toàn bộ dữ liệu ứng dụng thành công!');
+      } catch (e) {
+        showToast('Không thể khôi phục JSON: ' + (e?.message || 'lỗi dữ liệu'));
+      }
+    }
+  );
+}
+
+function importBackup(event) {
+  openRestoreBackupModal();
+  handleRestoreBackupFile(event);
+}
+
+/* ==================== FLOW 2: NHÂN SINH TỰ CHỌN (ISOLATED CUSTOM STORY) ==================== */
+function copyTextToClipboardSafe(text, successMsg) {
+  const str = String(text || '');
+  if (!str) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(str)
+      .then(() => {
+        playUiSfx('chime');
+        showToast(successMsg || 'Đã sao chép vào bộ nhớ tạm!');
+      })
+      .catch(() => fallbackCopyText(str, successMsg));
+  } else {
+    fallbackCopyText(str, successMsg);
+  }
+}
+
+function fallbackCopyText(str, successMsg) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = str;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    playUiSfx('chime');
+    showToast(successMsg || 'Đã sao chép!');
+  } catch (_) {
+    showToast('Không thể sao chép tự động — hãy chọn và copy thủ công.');
+  }
+}
+
+function downloadJsonFile(objOrStr, filename) {
+  const content = typeof objOrStr === 'string' ? objOrStr : JSON.stringify(objOrStr, null, 2);
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function openCustomStoryModal() {
+  const st = document.getElementById('custom-story-status');
+  if (st) {
+    st.textContent = '';
+    st.classList.add('hidden');
+  }
+  renderCustomStoryModalLists();
+  openModal('modal-custom-story');
+}
+
+function renderCustomStoryModalLists() {
+  const allLives = Array.isArray(appState.lives) ? appState.lives : [];
+  const customLives = allLives.filter((l) => l && l.isCustomStory);
+
+  const targetSel = document.getElementById('custom-story-target');
+  if (targetSel) {
+    const prevVal = targetSel.value;
+    targetSel.innerHTML = `<option value="__new__">+ Tạo mục Nhân Sinh Tự Chọn mới độc lập</option>` +
+      customLives.map((l) => `<option value="${esc(l.id)}">Nối thêm chương vào: ${esc(l.title)} (${l.chapters?.length || 0} chương)</option>`).join('');
+    if (customLives.some((l) => l.id === prevVal)) targetSel.value = prevVal;
+  }
+
+  const exportSel = document.getElementById('custom-story-export-select');
+  if (exportSel) {
+    const activeId = appState.activeLifeId || allLives[0]?.id || '';
+    if (!allLives.length) {
+      exportSel.innerHTML = `<option value="">(Chưa có truyện — sẽ xuất bản mẫu)</option>`;
+    } else {
+      exportSel.innerHTML = allLives.map((l) => {
+        const tag = l.isCustomStory ? '[Tự chọn] ' : '';
+        return `<option value="${esc(l.id)}" ${l.id === activeId ? 'selected' : ''}>${esc(tag + l.title)} (${l.chapters?.length || 0} chương)</option>`;
+      }).join('');
+    }
+  }
+
+  const cntEl = document.getElementById('custom-story-count');
+  if (cntEl) cntEl.textContent = String(customLives.length);
+
+  const listEl = document.getElementById('custom-story-list');
+  if (listEl) {
+    if (!customLives.length) {
+      listEl.innerHTML = `<div class="subtle p-3 text-center opacity-70">Chưa có mục Nhân Sinh Tự Chọn nào. Hãy tải JSON mẫu hoặc dán JSON từ ChatGPT vào khung trên để bắt đầu!</div>`;
+    } else {
+      listEl.innerHTML = customLives.map((l) => `
+        <div class="subtle p-3 flex flex-wrap items-center justify-between gap-2 max-w-full min-w-0">
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-xs break-words">${esc(l.title)}</div>
+            <div class="text-[11px] opacity-75">${l.chapters?.length || 0} chương · ${esc(l.config?.hsk || 'HSK 2')} · Hán ${normalizeDensity(l.config?.density ?? 50)}%</div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" onclick="playUiSfx('tap'); closeModal('modal-custom-story'); enterLife('${esc(l.id)}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold">Mở đọc</button>
+            <button type="button" onclick="exportSpecificStoryJson('${esc(l.id)}', false)" class="btn-outline px-2 py-1 rounded-lg text-[11px] font-semibold">Xuất JSON</button>
+            <button type="button" onclick="deleteLife('${esc(l.id)}')" class="btn-outline px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600">Xóa mục tự chọn này</button>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function handleCustomStoryFile(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const inp = document.getElementById('custom-story-input');
+    if (inp) inp.value = String(reader.result || '');
+    showToast(`Đã nạp nội dung tệp "${file.name}". Bấm "Nạp & Mở trong Nhân Sinh Tự Chọn" để lưu.`);
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+function importCustomStoryAction() {
+  const mgr = window.NshnCustomStory;
+  const inp = document.getElementById('custom-story-input');
+  const statusEl = document.getElementById('custom-story-status');
+  const targetSel = document.getElementById('custom-story-target');
+  const raw = String(inp?.value || '').trim();
+
+  if (!mgr?.normalizeCustomStoryImport) {
+    showToast('Không tải được trình nạp Nhân Sinh Tự Chọn.');
+    return;
+  }
+
+  try {
+    const targetId = targetSel?.value || '__new__';
+    const existing = targetId !== '__new__'
+      ? (appState.lives || []).find((l) => l.id === targetId && l.isCustomStory)
+      : null;
+
+    const result = mgr.normalizeCustomStoryImport(raw, existing, {
+      hsk: appState.settings.hskLevel || 'HSK 2',
+      density: normalizeDensity(appState.settings.hanDensity ?? 50)
+    });
+
+    appState.lives = Array.isArray(appState.lives) ? appState.lives : [];
+    if (result.mode === 'append' && existing) {
+      const idx = appState.lives.findIndex((l) => l.id === existing.id);
+      if (idx >= 0) appState.lives[idx] = result.life;
+      else appState.lives.unshift(result.life);
+    } else {
+      appState.lives.unshift(result.life);
+    }
+
+    saveState(true);
+    if (inp) inp.value = '';
+    if (statusEl) {
+      statusEl.className = 'text-[11px] text-emerald-600 font-semibold leading-relaxed break-words';
+      statusEl.textContent = result.mode === 'append'
+        ? `Đã nối thêm ${result.addedChapters} chương vào "${result.life.title}"!`
+        : `Đã tạo mục Nhân Sinh Tự Chọn "${result.life.title}" (${result.addedChapters} chương) độc lập!`;
+      statusEl.classList.remove('hidden');
+    }
+
+    renderHome();
+    renderCustomStoryModalLists();
+    closeModal('modal-custom-story');
+    playUiSfx('chime');
+    showToast(`Đã nạp "${result.life.title}" vào Nhân Sinh Tự Chọn (tách biệt hoàn toàn với dữ liệu khác)!`);
+    enterLife(result.life.id);
+  } catch (err) {
+    if (statusEl) {
+      statusEl.className = 'text-[11px] text-rose-600 font-semibold leading-relaxed break-words';
+      statusEl.textContent = err?.message || 'Không thể đọc JSON/văn bản đã nhập.';
+      statusEl.classList.remove('hidden');
+    }
+    showToast(err?.message || 'Lỗi nạp Nhân Sinh Tự Chọn.');
+  }
+}
+
+function downloadSampleCustomStoryJson() {
+  const sample = window.NshnCustomStory?.buildSampleCustomStoryJson?.();
+  if (!sample) return;
+  downloadJsonFile(sample, 'nhan-sinh-tu-chon-mau.json');
+  showToast('Đã tải tệp JSON mẫu chuẩn cho Nhân Sinh Tự Chọn.');
+}
+
+function copySampleCustomStoryJson() {
+  const sample = window.NshnCustomStory?.buildSampleCustomStoryJson?.();
+  if (!sample) return;
+  copyTextToClipboardSafe(JSON.stringify(sample, null, 2), 'Đã copy JSON mẫu chuẩn! Bạn có thể dán gửi ChatGPT.');
+}
+
+function exportSpecificStoryJson(lifeId, copyOnly = false) {
+  const life = (appState.lives || []).find((l) => l.id === lifeId) || getActiveLife() || null;
+  const payload = window.NshnCustomStory?.exportStoryForAiContinuation?.(life);
+  if (!payload) return;
+  if (copyOnly) {
+    copyTextToClipboardSafe(JSON.stringify(payload, null, 2), `Đã copy JSON "${payload.title}" để gửi AI viết tiếp!`);
+  } else {
+    const slug = String(payload.title || 'story').toLowerCase().replace(/[^a-z0-9\u00c0-\u1ef9]+/g, '-').slice(0, 32) || 'story';
+    downloadJsonFile(payload, `nhan-sinh-${slug}.json`);
+    showToast(`Đã tải JSON bản hiện tại của "${payload.title}".`);
+  }
+}
+
+function exportSelectedStoryJson(copyOnly = false) {
+  const sel = document.getElementById('custom-story-export-select');
+  exportSpecificStoryJson(sel?.value || '', copyOnly);
+}
+
+function copyExternalAiPrompt() {
+  const sel = document.getElementById('custom-story-export-select');
+  const life = (appState.lives || []).find((l) => l.id === sel?.value) || getActiveLife() || null;
+  const prompt = window.NshnCustomStory?.buildExternalAiPrompt?.(life);
+  if (!prompt) return;
+  copyTextToClipboardSafe(prompt, 'Đã copy Prompt mẫu chuẩn JSON cho ChatGPT / AI ngoài!');
 }
 
 function downloadPwaFile(filename) {
@@ -8482,8 +9778,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v17';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=12', './audio-engine.js?v=12', './pronunciation-coach.js?v=1', './assistant-chat.js?v=1', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=2', './hanli-demo.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v19';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=14', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=2', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=3', './hanli-demo.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -8501,11 +9797,11 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (!req.url.startsWith(self.location.origin) || u.pathname.startsWith('/api/')) return;
-  const isCore = req.mode === 'navigate' || req.url.includes('api-client.js') || req.url.includes('audio-engine.js') || req.url.includes('pronunciation-coach.js') || req.url.includes('assistant-chat.js') || req.url.includes('level-adapter.js') || req.url.includes('hanzi-writer-studio.js') || req.url.includes('hanli-demo.js') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
+  const isCore = req.mode === 'navigate' || /\\.(?:html|js)$/i.test(u.pathname) || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
   e.respondWith(fetch(isCore ? new Request(req, { cache: 'no-cache' }) : req).then((r) => {
     if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cl)).catch(() => {}); }
     return r;
-  }).catch(() => caches.match(req)));
+  }).catch(() => caches.match(req).then((m) => m || (req.mode === 'navigate' ? caches.match('./index.html') : undefined))));
 });`;
   }
   const blob = new Blob([content], { type: mime });
@@ -8575,7 +9871,7 @@ window.addEventListener('offline', () => { syncOnlineBanner(); showToast('Bạn 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     window.NshnHanziPractice?.close();
-    ['modal-word', 'modal-add-npc', 'modal-confirm', 'modal-pwa', 'modal-forge', 'modal-assistant'].forEach((id) => closeModal(id));
+    ['modal-word', 'modal-add-npc', 'modal-confirm', 'modal-pwa', 'modal-forge', 'modal-assistant', 'modal-restore-backup', 'modal-custom-story'].forEach((id) => closeModal(id));
     if (!document.getElementById('modal-studio')?.classList.contains('hidden')) {
       saveApiHub(false);
       closeModal('modal-studio');
@@ -8623,9 +9919,17 @@ async function initApp() {
     }
   }
 
+  // Request PWA Persistent Storage & configure LRU chapter audio limit
+  if (window.NshnPwaCache) {
+    window.NshnPwaCache.setChapterAudioLimit(appState.settings.cache?.chapterAudioLimit || 50);
+    window.NshnPwaCache.requestPersistentStorage().then(() => {
+      refreshPwaStorageStats();
+    }).catch(() => {});
+  }
+
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=17')
+    navigator.serviceWorker.register('./sw.js?v=19')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -8633,6 +9937,8 @@ async function initApp() {
 
 window.addEventListener('pagehide', () => {
   stopActiveMic({ abort: true, silent: true });
+  try { window.NshnPwaCache?.stopAutoPlay(); } catch {}
+  try { window.NshnPwaCache?.stopChapterSegmentPlayback(); } catch {}
   try { window.NshnPronunciationCoach?.stopClipPlayback(); } catch {}
 });
 

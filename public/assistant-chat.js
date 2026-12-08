@@ -8,7 +8,7 @@
 
   const MAX_SESSIONS = 40;
   const MAX_MESSAGES_PER_SESSION = 120;
-  const MAX_HISTORY_TURNS = 14;
+  const MAX_HISTORY_TURNS = 8;
   const DEFAULT_SESSION_TITLE = 'Cuộc trò chuyện mới';
 
   function stripMarkupLight(str) {
@@ -268,7 +268,7 @@
     let excerpt = '';
     if (lastCh && Array.isArray(lastCh.blocks) && lastCh.blocks.length) {
       excerpt = lastCh.blocks
-        .slice(-4)
+        .slice(-3)
         .map((b) => {
           if (b.type === 'dialogue') {
             return `${b.speaker || 'Nhân vật'}: "${stripMarkupLight(b.zhRaw || b.zh || '')}" (${stripMarkupLight(b.vi || '')})`;
@@ -277,14 +277,14 @@
         })
         .filter(Boolean)
         .join('\n')
-        .slice(0, 520);
+        .slice(0, 380);
     } else if (life.opening) {
-      excerpt = stripMarkupLight(life.opening).slice(0, 360);
+      excerpt = stripMarkupLight(life.opening).slice(0, 260);
     }
 
     const npcSummary = (Array.isArray(life.npcs) ? life.npcs : [])
-      .slice(0, 6)
-      .map((n) => `${n.nameVi} (${n.nameZh}): ${n.role}, thiện cảm ${n.affection}/100, tâm lý: ${n.psychology}`)
+      .slice(0, 4)
+      .map((n) => `${n.nameVi} (${n.nameZh}): ${n.role}, thiện cảm ${n.affection}/100, ${String(n.psychology || '').slice(0, 60)}`)
       .join('\n');
 
     return {
@@ -297,7 +297,7 @@
       density,
       chapterNumber: lastCh ? (lastCh.number || chapters.length) : 0,
       chapterTitle: lastCh ? stripMarkupLight(lastCh.title || '') : '',
-      currentStage: stripMarkupLight(life.storyState?.currentStage || life.opening || '').slice(0, 260),
+      currentStage: stripMarkupLight(life.storyState?.currentStage || life.opening || '').slice(0, 180),
       excerpt,
       npcSummary
     };
@@ -314,56 +314,51 @@
       ? normalizeDensity(settings.hanDensity ?? 30)
       : Number(settings.hanDensity ?? 30));
 
-    const recentMessages = (session?.messages || [])
-      .filter((m) => !m.isError)
-      .slice(-MAX_HISTORY_TURNS)
-      .map((m) => `${m.role === 'user' ? 'Người dùng' : 'AI助手'}: ${stripMarkupLight(m.text)}`)
+    const validMsgs = (session?.messages || []).filter((m) => !m.isError);
+    const tail = validMsgs.slice(-MAX_HISTORY_TURNS);
+    const recentMessages = tail
+      .map((m, idx) => {
+        const clean = stripMarkupLight(m.text);
+        const cap = idx === tail.length - 1 ? 520 : 280;
+        const body = clean.length > cap ? `${clean.slice(0, cap)}…` : clean;
+        return `${m.role === 'user' ? 'Người dùng' : 'AI助手'}: ${body}`;
+      })
       .join('\n');
+    const earlierSummary = validMsgs.length > MAX_HISTORY_TURNS
+      ? `(${validMsgs.length - MAX_HISTORY_TURNS} lượt trước đó thuộc cùng chủ đề "${session?.title || ''}")\n`
+      : '';
 
     if (ctx) {
-      const sys = `Bạn là AI助手 — trợ lý tiếng Trung thông minh, thân thiện kiêm cộng sự đạo diễn của truyện "${ctx.lifeTitle}".
-NGUYÊN TẮC TRẢ LỜI:
-1. Duy trì mạch hội thoại nhiều lượt tự nhiên, sát ngữ cảnh chương đang đọc, giải thích rõ ràng khi người dùng hỏi từ vựng/ngữ pháp/cách diễn đạt, hoặc đối đáp tiếng Trung thực tế theo trình độ ${hsk} (mật độ tiếng Trung khoảng ${dens}%).
-2. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc theo cú pháp {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (từng cụm từ ngắn 1-4 chữ Hán, tuyệt đối không bọc cả câu dài vào 1 ngoặc kép).
-3. Nếu người dùng viết tiếng Trung chưa tự nhiên, trả lời mượt mà trong "reply" và đặt gợi ý chỉnh ngắn gọn vào "correctionTip" (để trống nếu không cần).
-4. Chỉ điền "setDirective", "addCausalSeed", hoặc "npcEdits" khi người dùng thực sự yêu cầu chỉnh cốt truyện chương tới hoặc sửa NPC; nếu chỉ trò chuyện/hỏi bài thì để rỗng.
-Trả về DUY NHẤT JSON hợp lệ:
-{
-  "reply": "Câu trả lời tự nhiên, rõ ràng, sát ngữ cảnh chương đang đọc",
-  "zhSpeech": "Phần câu tiếng Trung liền mạch trong reply (nếu có) để phát âm zh-CN",
-  "correctionTip": { "naturalZh": "", "note": "" },
-  "setDirective": "",
-  "addCausalSeed": "",
-  "npcEdits": []
-}`;
+      const sys = `Bạn là AI助手 — trợ lý tiếng Trung kiêm cộng sự truyện "${ctx.lifeTitle}".
+NGUYÊN TẮC:
+1. Trả lời sát ngữ cảnh chương đang đọc, duy trì mạch hội thoại tự nhiên theo trình độ ${hsk} (mật độ tiếng Trung ~${dens}%).
+2. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (1-4 chữ Hán/cụm).
+3. Nếu người dùng viết tiếng Trung chưa tự nhiên, gợi ý câu tự nhiên hơn trong "correctionTip" (để rỗng nếu không cần).
+4. Chỉ điền "setDirective"/"addCausalSeed"/"npcEdits" khi người dùng yêu cầu chỉnh cốt truyện hoặc NPC; không thì để rỗng.
+Trả về DUY NHẤT JSON:
+{"reply":"","zhSpeech":"","correctionTip":{"naturalZh":"","note":""},"setDirective":"","addCausalSeed":"","npcEdits":[]}`;
       const usr = `[NGỮ CẢNH ĐANG ĐỌC]
-- Cuộc đời: ${ctx.lifeTitle}
-- Nhân vật chính: ${ctx.protagonistNameVi} (${ctx.protagonistNameZh}) · ${ctx.protagonistRole}
-- Chương hiện tại: ${ctx.chapterNumber > 0 ? `Chương ${ctx.chapterNumber}${ctx.chapterTitle ? ` — ${ctx.chapterTitle}` : ''}` : 'Chưa khởi tạo chương 1'}
-- Giai đoạn: ${ctx.currentStage || '(Mới bắt đầu)'}
-- Trích đoạn gần nhất:
+- Truyện: ${ctx.lifeTitle} | NV chính: ${ctx.protagonistNameVi} (${ctx.protagonistNameZh}) · ${ctx.protagonistRole}
+- Chương: ${ctx.chapterNumber > 0 ? `Ch.${ctx.chapterNumber} ${ctx.chapterTitle}` : 'Chưa mở'} | Giai đoạn: ${ctx.currentStage || 'Mới bắt đầu'}
+- Đoạn gần nhất:
 ${ctx.excerpt || '(Chưa có)'}
-- NPC nổi bật:
+- NPC:
 ${ctx.npcSummary || '(Chưa có)'}
 
-[LỊCH SỬ HỘI THOẠI PHIÊN HIỆN TẠI]
-${recentMessages}`;
+[HỘI THOẠI]
+${earlierSummary}${recentMessages}`;
       return { sys, usr };
     }
 
-    const sys = `Bạn là AI助手 của ứng dụng học tiếng Trung 「人生汉语」 — trợ lý trò chuyện, giải thích từ vựng/ngữ pháp, luyện phản xạ giao tiếp tiếng Trung thân thiện và chính xác.
-NGUYÊN TẮC TRẢ LỜI:
-1. Trò chuyện nhiều lượt tự nhiên, ghi nhớ mạch câu chuyện trước đó trong phiên. Hỗ trợ giải thích câu/từ, đặt ví dụ thực tế, dịch thuật, sửa câu hoặc luyện hội thoại theo trình độ ${hsk} (mật độ tiếng Trung khoảng ${dens}% khi đối đáp song ngữ, hoặc toàn tiếng Trung nếu người dùng yêu cầu).
-2. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc theo cú pháp {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (mỗi cụm 1-4 chữ Hán, không bọc cả câu dài vào một cặp ngoặc).
-3. Nếu người dùng viết câu tiếng Trung có thể diễn đạt tự nhiên hơn, đặt gợi ý vào "correctionTip" (để trống nếu không cần).
-Trả về DUY NHẤT JSON hợp lệ:
-{
-  "reply": "Câu trả lời tự nhiên, rõ ràng và hữu ích",
-  "zhSpeech": "Phần câu tiếng Trung liền mạch trong reply (nếu có) để phát âm zh-CN",
-  "correctionTip": { "naturalZh": "", "note": "" }
-}`;
-    const usr = `[LỊCH SỬ HỘI THOẠI PHIÊN HIỆN TẠI]
-${recentMessages}`;
+    const sys = `Bạn là AI助手 của 「人生汉语」 — trợ lý trò chuyện, giải thích từ vựng/ngữ pháp và luyện phản xạ tiếng Trung theo trình độ ${hsk} (~${dens}% chữ Hán khi song ngữ).
+NGUYÊN TẮC:
+1. Ghi nhớ mạch hội thoại, giải thích ngắn gọn rõ ràng.
+2. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (1-4 chữ Hán/cụm).
+3. Điền "correctionTip" chỉ khi cần sửa câu tiếng Trung tự nhiên hơn.
+Trả về DUY NHẤT JSON:
+{"reply":"","zhSpeech":"","correctionTip":{"naturalZh":"","note":""}}`;
+    const usr = `[HỘI THOẠI]
+${earlierSummary}${recentMessages}`;
     return { sys, usr };
   }
 

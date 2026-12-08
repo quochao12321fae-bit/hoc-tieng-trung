@@ -27,6 +27,7 @@ const TASK_GEMINI_MODELS: Record<string, string[]> = {
   sandbox: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
   forge: ['gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
   pronunciation: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
+  vocab_batch: ['gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'],
 };
 
 const MODEL_NAME_RE = /^[a-zA-Z0-9._-]{2,80}$/;
@@ -613,12 +614,14 @@ async function startServer() {
   app.post('/api/gemini/tts', async (req: Request, res: Response) => {
     const body = req.body || {};
     const text = typeof body.text === 'string' ? body.text.trim() : '';
-    const rawVoice = typeof body.voiceName === 'string' ? body.voiceName.trim() : 'Kore';
-    const voiceName = ALLOWED_TTS_VOICES.has(rawVoice) ? rawVoice : 'Kore';
-    const style = typeof body.style === 'string' ? body.style.trim().slice(0, 240) : '';
+    const plainText = typeof body.plainText === 'string' && body.plainText.trim() ? body.plainText.trim() : text;
+    const rawVoice = typeof body.voiceName === 'string' ? body.voiceName.trim() : 'Aoede';
+    const voiceName = ALLOWED_TTS_VOICES.has(rawVoice) ? rawVoice : 'Aoede';
+    const style = typeof body.style === 'string' ? body.style.trim().slice(0, 260) : '';
+    const rawMulti = body.multiSpeaker || null;
 
-    if (!text || text.length > 1200) {
-      res.status(400).json({ error: 'Nội dung phát âm không hợp lệ hoặc vượt quá 1200 ký tự.', code: 'INVALID_INPUT' });
+    if (!text || text.length > 3600) {
+      res.status(400).json({ error: 'Nội dung phát âm không hợp lệ hoặc vượt quá 3600 ký tự.', code: 'INVALID_INPUT' });
       return;
     }
 
@@ -634,11 +637,98 @@ async function startServer() {
     const ttsClient = getGeminiTtsClient(resolved.apiKey, resolved.source);
     let lastErr: { status: number; code: string; message: string } | null = null;
 
+    // Optional 1-call dual-speaker TTS (Gemini 3.8 Flash TTS requires exactly 2 speakerVoiceConfigs)
+    const rawConfigs = Array.isArray(rawMulti)
+      ? rawMulti
+      : (rawMulti && typeof rawMulti === 'object' && Array.isArray(rawMulti.speakerVoiceConfigs)
+          ? rawMulti.speakerVoiceConfigs
+          : null);
+
+    if (rawConfigs && rawConfigs.length === 2) {
+      const validConfigs = rawConfigs
+        .map((c: Record<string, unknown>) => ({
+          speaker: String(c?.speaker || '').trim().slice(0, 40),
+          voiceName: ALLOWED_TTS_VOICES.has(String(c?.voiceName || '').trim())
+            ? String(c.voiceName).trim()
+            : 'Aoede',
+        }))
+        .filter((c: { speaker: string; voiceName: string }) => Boolean(c.speaker));
+
+      const rawParts = (!Array.isArray(rawMulti) && rawMulti && typeof rawMulti === 'object' && Array.isArray(rawMulti.parts))
+        ? rawMulti.parts
+        : null;
+
+      if (validConfigs.length === 2) {
+        try {
+          const msModel = 'gemini-3.8-flash-tts';
+          const msParts = rawParts && rawParts.length >= 2
+            ? rawParts
+                .map((p: Record<string, unknown>) => ({
+                  text: String(p?.text || '').trim().slice(0, 900),
+                  speaker: String(p?.speaker || '').trim().slice(0, 40),
+                  style: String(p?.style || '').trim().slice(0, 180),
+                }))
+                .filter((p: { text: string; speaker: string }) => Boolean(p.text && p.speaker))
+                .map((p: { text: string; speaker: string; style: string }) => ({
+                  text: p.text,
+                  speechMetadata: {
+                    speaker: p.speaker,
+                    ...(p.style ? { style: p.style } : {}),
+                  },
+                }))
+            : [{ text }];
+
+          const msRes = await ttsClient.models.generateContent({
+            model: msModel,
+            contents: [{ role: 'user', parts: msParts }],
+            config: {
+              responseModalities: ['AUDIO'],
+              speechConfig: {
+                multiSpeakerVoiceConfig: {
+                  speakerVoiceConfigs: validConfigs.map((c: { speaker: string; voiceName: string }) => ({
+                    speaker: c.speaker,
+                    voiceConfig: {
+                      prebuiltVoiceConfig: { voiceName: c.voiceName },
+                    },
+                  })),
+                },
+              },
+            },
+          });
+          const msAudioPart = msRes.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data);
+          const msBase64 = msAudioPart?.inlineData?.data;
+          const msMime = msAudioPart?.inlineData?.mimeType || 'audio/wav';
+          if (msBase64) {
+            const rawBuf = Buffer.from(msBase64, 'base64');
+            const playableBuf = ensureWavBuffer(rawBuf, msMime);
+            res.json({
+              audioBase64: playableBuf.toString('base64'),
+              mimeType: 'audio/wav',
+              model: msModel,
+              voiceName: validConfigs.map((c: { voiceName: string }) => c.voiceName).join('+'),
+              multiSpeaker: true,
+            });
+            return;
+          }
+        } catch (err) {
+          const status = extractErrorStatus(err);
+          const rawMsg = err instanceof Error ? err.message : String(err);
+          lastErr = classifyGeminiError(status, rawMsg);
+          // Fall through seamlessly to single-speaker TTS models on 400/404/429/503
+          if (status === 401 || status === 403) {
+            res.status(lastErr.status).json({ error: lastErr.message, code: lastErr.code });
+            return;
+          }
+        }
+      }
+    }
+
+    const singleText = plainText.slice(0, 3600);
     for (const model of DEFAULT_TTS_MODELS) {
       const isGemini38 = model.startsWith('gemini-3.8');
       const parts = isGemini38
-        ? [{ text, ...(style ? { speechMetadata: { style } } : {}) }]
-        : [{ text: style ? `[Speaking style: ${style}]\n${text}` : text }];
+        ? [{ text: singleText, ...(style ? { speechMetadata: { style } } : {}) }]
+        : [{ text: style ? `[Speaking style: ${style}]\n${singleText}` : singleText }];
 
       try {
         const response = await ttsClient.models.generateContent({

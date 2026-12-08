@@ -118,6 +118,18 @@
       requiresAudioInput: true,
       maxKeysToTry: 3
     },
+    vocab_batch: {
+      label: 'Phân tích từ vựng cả chương',
+      models: [
+        'gemini-3.1-flash-lite',
+        'gemini-4-hydrogen',
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash'
+      ],
+      upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
+      preferFastCustom: true,
+      maxKeysToTry: 3
+    },
     default: {
       label: 'Mặc định',
       models: [...GEMINI_DEFAULT_MODELS],
