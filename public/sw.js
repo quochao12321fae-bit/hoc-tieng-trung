@@ -1,16 +1,19 @@
-const CACHE_NAME = 'nshn-pwa-v19';
+const CACHE_NAME = 'nshn-pwa-v21';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './api-client.js?v=13',
-  './audio-engine.js?v=14',
+  './audio-engine.js?v=15',
   './pronunciation-coach.js?v=2',
-  './pwa-cache-manager.js?v=2',
+  './pwa-cache-manager.js?v=3',
   './custom-story-manager.js?v=1',
   './assistant-chat.js?v=2',
   './level-adapter.js?v=3',
   './hanzi-writer-studio.js?v=3',
   './hanli-demo.js?v=1',
+  './hsk-curriculum-data.js?v=1',
+  './hsk-course-ui.js?v=1',
+  './hsk-dict.json?v=1',
   './manifest.json?v=7',
   './icon-192.png?v=7',
   './icon-512.png?v=7'
@@ -65,6 +68,7 @@ self.addEventListener('fetch', (event) => {
     req.mode === 'navigate' ||
     url.pathname.endsWith('.html') ||
     url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.json') ||
     req.url.includes('api-client.js') ||
     req.url.includes('audio-engine.js') ||
     req.url.includes('pronunciation-coach.js') ||
@@ -74,6 +78,9 @@ self.addEventListener('fetch', (event) => {
     req.url.includes('level-adapter.js') ||
     req.url.includes('hanzi-writer-studio.js') ||
     req.url.includes('hanli-demo.js') ||
+    req.url.includes('hsk-curriculum-data.js') ||
+    req.url.includes('hsk-course-ui.js') ||
+    req.url.includes('hsk-dict.json') ||
     req.url.includes('manifest.json') ||
     req.url.includes('icon-192.png') ||
     req.url.includes('icon-512.png');

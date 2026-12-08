@@ -281,6 +281,53 @@
     return false;
   }
 
+  let uiSfxUnlocked = false;
+
+  function unlockUiSfxAudioContext() {
+    try {
+      const AudioCtx = global.AudioContext || global.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!uiSfxCtx || uiSfxCtx.state === 'closed') {
+        uiSfxCtx = new AudioCtx();
+      }
+      if (uiSfxCtx.state === 'suspended') {
+        const p = uiSfxCtx.resume();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      if (!uiSfxUnlocked || uiSfxCtx.state === 'suspended') {
+        // Play an inaudible 1-sample buffer to unlock iOS Safari WebAudio output synchronously inside user gesture
+        const buf = uiSfxCtx.createBuffer(1, 1, 22050);
+        const src = uiSfxCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(uiSfxCtx.destination);
+        if (typeof src.start === 'function') src.start(0);
+        else if (typeof src.noteOn === 'function') src.noteOn(0);
+        uiSfxUnlocked = true;
+      }
+      return uiSfxCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function installFirstTapAudioUnlock() {
+    if (typeof document === 'undefined') return;
+    const events = ['touchstart', 'pointerdown', 'click', 'keydown'];
+    const handleFirstGesture = () => {
+      const ctx = unlockUiSfxAudioContext();
+      if (ctx && ctx.state === 'running') {
+        events.forEach((ev) => {
+          try { document.removeEventListener(ev, handleFirstGesture, true); } catch (_) {}
+        });
+      }
+    };
+    events.forEach((ev) => {
+      try { document.addEventListener(ev, handleFirstGesture, { capture: true, passive: true }); } catch (_) {}
+    });
+  }
+
+  installFirstTapAudioUnlock();
+
   function getOrCreateUiSfxContext() {
     const AudioCtx = global.AudioContext || global.webkitAudioContext;
     if (!AudioCtx) return null;
@@ -288,7 +335,7 @@
       uiSfxCtx = new AudioCtx();
     }
     if (uiSfxCtx.state === 'suspended') {
-      uiSfxCtx.resume().catch(() => {});
+      unlockUiSfxAudioContext();
     }
     return uiSfxCtx;
   }
@@ -894,6 +941,10 @@
         resolve({ cancelled: true });
         return;
       }
+      if (currentObjectUrl) {
+        try { URL.revokeObjectURL(currentObjectUrl); } catch (_) {}
+        currentObjectUrl = null;
+      }
       const url = URL.createObjectURL(blob);
       currentObjectUrl = url;
       const audio = new Audio(url);
@@ -1319,6 +1370,7 @@
     stopAll,
     isChineseAudioPlaying,
     playUiSound,
+    unlockAudioContext: unlockUiSfxAudioContext,
     synthesizeAiSpeech,
     getCacheStats,
     clearAudioCache,

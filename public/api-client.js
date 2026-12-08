@@ -130,6 +130,18 @@
       preferFastCustom: true,
       maxKeysToTry: 3
     },
+    hsk_lesson: {
+      label: 'Tạo bài học HSK chi tiết',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
+      maxKeysToTry: 3
+    },
     default: {
       label: 'Mặc định',
       models: [...GEMINI_DEFAULT_MODELS],

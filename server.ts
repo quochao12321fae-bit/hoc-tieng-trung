@@ -28,6 +28,7 @@ const TASK_GEMINI_MODELS: Record<string, string[]> = {
   forge: ['gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
   pronunciation: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
   vocab_batch: ['gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'],
+  hsk_lesson: ['gemini-2.5-flash', 'gemini-4-hydrogen', 'gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'],
 };
 
 const MODEL_NAME_RE = /^[a-zA-Z0-9._-]{2,80}$/;

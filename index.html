@@ -660,6 +660,9 @@
     </div>
   </section>
 
+  <!-- Giáo Trình Tốc Độ (HSK 1–6) -->
+  <section id="home-hsk-section" class="space-y-3"></section>
+
   <!-- Saved Lives -->
   <section class="space-y-3">
     <div class="flex items-center justify-between gap-2">
@@ -752,7 +755,7 @@
   </div>
 
   <!-- Story Workspace (Main Feed + Responsive Notebook) -->
-  <div class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
+  <div id="story-workspace" class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
     <!-- Main Column -->
     <div class="flex-1 min-h-0 flex flex-col min-w-0 max-w-full overflow-hidden">
       <!-- Dedicated Relative Feed Wrapper so Scroll-to-Bottom NEVER overlaps dock/suggestions/text -->
@@ -819,6 +822,14 @@
       </div>
       <div id="notebook-body" translate="no" class="flex-1 overflow-y-auto overflow-x-clip p-3 space-y-3 safe-bottom max-w-full min-w-0"></div>
     </aside>
+  </div>
+</section>
+
+<!-- ==================== VIEW 2B: GIÁO TRÌNH TỐC ĐỘ (HSK 1–6) ==================== -->
+<section id="view-hsk" class="hidden flex-1 min-h-0 w-full max-w-full flex flex-col overflow-hidden overflow-x-clip">
+  <div id="hsk-workspace" class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
+    <div id="hsk-main-scroll" translate="no" class="flex-1 min-h-0 overflow-y-auto overflow-x-clip min-w-0 max-w-full"></div>
+    <div id="hsk-notebook-host" class="contents"></div>
   </div>
 </section>
 
@@ -990,7 +1001,10 @@
     <div class="px-5 pt-4 pb-3 flex items-start justify-between gap-2">
       <div>
         <div id="wi-zh" class="zh-font text-3xl font-bold leading-none" style="color: var(--text-main);">眼睛</div>
-        <div id="wi-py" class="text-sm font-medium mt-1" style="color: var(--accent);">yǎnjīng</div>
+        <div class="flex items-center flex-wrap gap-1.5 mt-1">
+          <span id="wi-py" class="text-sm font-medium" style="color: var(--accent);">yǎnjīng</span>
+          <span id="wi-hsk" class="text-xs font-medium opacity-65"></span>
+        </div>
       </div>
       <div class="flex items-center gap-1.5">
         <button id="wi-star-btn" onclick="toggleWordStar()" class="btn-outline w-9 h-9 rounded-xl inline-flex items-center justify-center" title="Lưu vào Sổ từ vựng" aria-label="Lưu từ vựng">
@@ -1987,14 +2001,16 @@
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
 <script src="./api-client.js?v=13"></script>
-<script src="./audio-engine.js?v=14"></script>
+<script src="./audio-engine.js?v=15"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
-<script src="./pwa-cache-manager.js?v=2"></script>
+<script src="./pwa-cache-manager.js?v=3"></script>
 <script src="./custom-story-manager.js?v=1"></script>
 <script src="./assistant-chat.js?v=2"></script>
 <script src="./level-adapter.js?v=3"></script>
 <script src="./hanzi-writer-studio.js?v=3"></script>
 <script src="./hanli-demo.js?v=1"></script>
+<script src="./hsk-curriculum-data.js?v=1"></script>
+<script src="./hsk-course-ui.js?v=1"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -2249,6 +2265,14 @@ function defaultState() {
     _savedAt: Date.now(),
     lives: getStarterLives(),
     activeLifeId: null,
+    sharedVocab: [],
+    sharedFrames: [],
+    hskCourse: {
+      activeLevel: 1,
+      progressMap: {},
+      hardWordsByLesson: {},
+      generatedLessons: {}
+    },
     assistant: {
       activeSessionId: null,
       sessions: []
@@ -2434,6 +2458,22 @@ function mergeWithDefaults(parsed) {
   const merged = {
     ...def,
     ...parsed,
+    sharedVocab: Array.isArray(parsed.sharedVocab) ? parsed.sharedVocab : [],
+    sharedFrames: Array.isArray(parsed.sharedFrames) ? parsed.sharedFrames : [],
+    hskCourse: {
+      activeLevel: (Number(parsed.hskCourse?.activeLevel) >= 1 && Number(parsed.hskCourse?.activeLevel) <= 6)
+        ? Number(parsed.hskCourse.activeLevel)
+        : 1,
+      progressMap: (parsed.hskCourse?.progressMap && typeof parsed.hskCourse.progressMap === 'object' && !Array.isArray(parsed.hskCourse.progressMap))
+        ? parsed.hskCourse.progressMap
+        : {},
+      hardWordsByLesson: (parsed.hskCourse?.hardWordsByLesson && typeof parsed.hskCourse.hardWordsByLesson === 'object' && !Array.isArray(parsed.hskCourse.hardWordsByLesson))
+        ? parsed.hskCourse.hardWordsByLesson
+        : {},
+      generatedLessons: (parsed.hskCourse?.generatedLessons && typeof parsed.hskCourse.generatedLessons === 'object' && !Array.isArray(parsed.hskCourse.generatedLessons))
+        ? parsed.hskCourse.generatedLessons
+        : {}
+    },
     sandbox: { ...def.sandbox, ...(parsed.sandbox || {}) },
     settings: {
       ...def.settings,
@@ -2881,7 +2921,10 @@ function cancelActiveRequestsOnNavigate(scopes = ['story', 'adapt', 'sandbox', '
     if (busyState[sc]?.active) cancelScopeRun(sc, true);
   });
   stopActiveMic({ abort: true, silent: true });
-  window.NshnAudioEngine?.stopAll();
+  window.NshnAudioEngine?.stopAll?.();
+  try { window.NshnPwaCache?.stopAutoPlay?.(); } catch (_) {}
+  try { window.NshnPwaCache?.stopChapterSegmentPlayback?.(); } catch (_) {}
+  try { window.NshnPronunciationCoach?.stopClipPlayback?.(); } catch (_) {}
 }
 
 function autoGrowTextarea(el) {
@@ -3104,7 +3147,7 @@ function recordPronunciationWeaknesses(entries) {
   saveState();
   const cntEl = document.getElementById('nb-weak-cnt');
   if (cntEl) cntEl.textContent = String(appState.pronunciationWeaknesses.length);
-  if (currentView === 'story' && currentNotebookTab === 'weakness') {
+  if ((currentView === 'story' || currentView === 'hsk') && currentNotebookTab === 'weakness') {
     renderNotebook();
   }
 }
@@ -5417,6 +5460,50 @@ function renderApiHub() {
 /* ============================================================================
  * 5. RICH CHINESE TOKEN RENDERING & CONTEXTUAL WORD INSPECTOR
  * ============================================================================ */
+let offlineHskDictList = [];
+const offlineHskDictMap = new Map();
+const storyTagDictMap = new Map();
+let offlineHskDictLoadPromise = null;
+
+function registerStoryTagDictEntry(zh, py, vi) {
+  const cleanZh = String(zh || '').replace(/[^\u4e00-\u9fff]/g, '').trim();
+  const cleanPy = String(py || '').trim();
+  const cleanVi = String(vi || '').split('|')[0].trim();
+  if (!cleanZh || cleanZh.length > 6 || !cleanVi) return;
+  const prev = storyTagDictMap.get(cleanZh);
+  if (!prev || (!prev.py && cleanPy)) {
+    storyTagDictMap.set(cleanZh, { zh: cleanZh, py: cleanPy || prev?.py || '', vi: cleanVi });
+  }
+}
+
+async function loadOfflineHskDict() {
+  if (offlineHskDictLoadPromise) return offlineHskDictLoadPromise;
+  offlineHskDictLoadPromise = (async () => {
+    try {
+      const res = await fetch('./hsk-dict.json?v=1');
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (Array.isArray(data)) {
+        offlineHskDictList = data;
+        data.forEach((item) => {
+          const cleanZh = String(item?.zh || '').trim();
+          if (cleanZh) {
+            offlineHskDictMap.set(cleanZh, {
+              zh: cleanZh,
+              py: String(item.py || '').trim(),
+              vi: String(item.vi || '').trim(),
+              hsk: Number(item.hsk) || 2
+            });
+          }
+        });
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  })();
+  return offlineHskDictLoadPromise;
+}
+
 function lookupUniformPinyin(zh) {
   const clean = String(zh || '').trim();
   if (!clean) return '';
@@ -5424,17 +5511,53 @@ function lookupUniformPinyin(zh) {
     const py = window.NshnPinyin.toPinyin(clean);
     if (py) return py;
   }
+  const dictHit = offlineHskDictMap.get(clean) || storyTagDictMap.get(clean);
+  if (dictHit?.py) return dictHit.py;
   const cached = appState.wordCache[clean] || WORD_CONTEXT_CACHE[clean];
   if (cached?.py) return cached.py;
   if (typeof NAME_CHAR_MAP !== 'undefined') {
     const chars = Array.from(clean);
     const parts = chars.map((ch) => {
-      const hit = appState.wordCache[ch] || WORD_CONTEXT_CACHE[ch] || NAME_CHAR_MAP[ch];
+      const hit = offlineHskDictMap.get(ch) || appState.wordCache[ch] || WORD_CONTEXT_CACHE[ch] || NAME_CHAR_MAP[ch];
       return hit?.py || '';
     });
     if (parts.every(Boolean)) return parts.join(' ');
   }
   return '';
+}
+
+function lookupOfflineDictEntry(zh, hintPy = '', hintVi = '', effHsk = null) {
+  const clean = stripRichMarkup(zh || '').trim();
+  if (!clean) return { zh: '', py: '', vi: '', hsk: null, source: 'none' };
+  const activeHsk = effHsk || normalizeHskLevel(getActiveLife()?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+  const hskKey = `${clean}|${activeHsk}`;
+  const wordCached = appState.wordCache?.[hskKey] || appState.wordCache?.[clean] || WORD_CONTEXT_CACHE?.[clean] || null;
+  const dictHit = offlineHskDictMap.get(clean) || null;
+  const storyHit = storyTagDictMap.get(clean) || null;
+  const savedHit = getUnifiedVocabEntries().find((u) => stripRichMarkup(u.v.zh || '') === clean)?.v || null;
+
+  let resolvedPy = String(hintPy || wordCached?.py || dictHit?.py || storyHit?.py || savedHit?.py || lookupUniformPinyin(clean) || '').trim();
+  let resolvedVi = String(hintVi || wordCached?.vi || dictHit?.vi || storyHit?.vi || savedHit?.vi || '').trim();
+  const resolvedHsk = dictHit?.hsk ? Number(dictHit.hsk) : null;
+
+  // Fallback character-by-character compound gloss if full word not in mini dict yet (0 API)
+  if (!resolvedVi && clean.length >= 2 && clean.length <= 4) {
+    const charGlosses = Array.from(clean).map((ch) => {
+      const hit = offlineHskDictMap.get(ch) || storyTagDictMap.get(ch);
+      return hit?.vi ? String(hit.vi).split(/[;,/]/)[0].trim() : '';
+    });
+    if (charGlosses.every(Boolean)) {
+      resolvedVi = `Ghép nghĩa: ${charGlosses.join(' + ')}`;
+    }
+  }
+
+  let source = 'pinyin';
+  if (dictHit?.vi) source = 'offline_dict';
+  else if (hintVi || storyHit?.vi) source = 'story_tag';
+  else if (wordCached?.vi) source = 'cache';
+  else if (savedHit?.vi) source = 'notebook';
+
+  return { zh: clean, py: resolvedPy, vi: resolvedVi, hsk: resolvedHsk, source };
 }
 
 function sanitizeRichMarkupForRender(input) {
@@ -5497,6 +5620,7 @@ function renderRichText(text) {
     } else {
       const hasValidPy = /[a-zA-Z\u00c0-\u024f]/.test(rawPy);
       const py = hasValidPy ? rawPy : lookupUniformPinyin(zh);
+      if (vi) registerStoryTagDictEntry(zh, py, vi);
       out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}${py ? `<rt>${esc(py)}</rt>` : ''}</ruby>`;
     }
     lastIndex = regex.lastIndex;
@@ -5531,9 +5655,10 @@ function renderPlainWithHanziClick(chunk) {
     }
     for (const tk of tokens) {
       const zh = tk.zh;
+      const dictHit = offlineHskDictMap.get(zh) || storyTagDictMap.get(zh);
       const cached = appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
-      const py = String(tk.py || cached?.py || lookupUniformPinyin(zh) || '').trim();
-      const vi = String(cached?.vi || '').trim();
+      const py = String(tk.py || dictHit?.py || cached?.py || lookupUniformPinyin(zh) || '').trim();
+      const vi = String(dictHit?.vi || cached?.vi || '').trim();
       out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}${py ? `<rt>${esc(py)}</rt>` : ''}</ruby>`;
     }
     last = hanziRe.lastIndex;
@@ -5542,10 +5667,203 @@ function renderPlainWithHanziClick(chunk) {
   return out;
 }
 
-function isWordSaved(zh) {
+function getUnifiedVocabEntries() {
   const life = getActiveLife();
-  if (!life) return false;
-  return (life.vocab || []).some((v) => v.zh === zh);
+  const entries = [];
+  const seen = new Set();
+
+  const pushBucket = (arr, sourceTag, bucketKey) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((v, idx) => {
+      if (!v || !v.zh) return;
+      const clean = stripRichMarkup(v.zh);
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      entries.push({ v, listRef: arr, listIdx: idx, sourceTag, bucketKey });
+    });
+  };
+
+  if (currentView === 'hsk') {
+    pushBucket(appState.sharedVocab, 'HSK', 'shared');
+    if (life) pushBucket(life.vocab, life.title || 'Truyện', 'life');
+    (appState.lives || []).forEach((l) => {
+      if (l !== life) pushBucket(l.vocab, l.title || 'Truyện', 'other_life');
+    });
+  } else {
+    if (life) pushBucket(life.vocab, '', 'life');
+    pushBucket(appState.sharedVocab, 'HSK', 'shared');
+  }
+  return entries;
+}
+
+function getUnifiedFrameEntries() {
+  const life = getActiveLife();
+  const entries = [];
+  const seen = new Set();
+
+  const pushBucket = (arr, bucketKey) => {
+    if (!Array.isArray(arr)) return;
+    arr.forEach((f, idx) => {
+      if (!f || !f.pattern) return;
+      const clean = stripRichMarkup(f.pattern);
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      entries.push({ f, listRef: arr, listIdx: idx, bucketKey });
+    });
+  };
+
+  if (currentView === 'hsk') {
+    pushBucket(appState.sharedFrames, 'shared');
+    if (life) pushBucket(life.frames, 'life');
+  } else {
+    if (life) pushBucket(life.frames, 'life');
+    pushBucket(appState.sharedFrames, 'shared');
+  }
+  return entries;
+}
+
+const SRS_MS_10M = 10 * 60 * 1000;
+const SRS_MS_1D = 24 * 60 * 60 * 1000;
+const SRS_MS_3D = 3 * 24 * 60 * 60 * 1000;
+const SRS_MS_5D = 5 * 24 * 60 * 60 * 1000;
+const SRS_MS_7D = 7 * 24 * 60 * 60 * 1000;
+
+function applyVocabSrsSchedule(item, level, now = Date.now()) {
+  if (!item || typeof item !== 'object') return item;
+  const valid = ['new', 'hard', 'mastered'].includes(level) ? level : 'new';
+  item.srsLevel = valid;
+  item.lastReviewedAt = now;
+
+  if (valid === 'hard') {
+    item.reviewStreak = 0;
+    const prevHard = Number(item.hardCount) || 0;
+    const nextHard = prevHard + 1;
+    item.hardCount = nextHard;
+    // First miss/mark: 10 minutes; repeat miss: 1 day
+    item.nextReviewAt = now + (nextHard <= 1 ? SRS_MS_10M : SRS_MS_1D);
+  } else if (valid === 'mastered') {
+    item.hardCount = 0;
+    const nextStreak = (Number(item.reviewStreak) || 0) + 1;
+    item.reviewStreak = nextStreak;
+    // Progressive retention interval: 3 days -> 5 days -> 7 days
+    const intervalMs = nextStreak <= 1 ? SRS_MS_3D : (nextStreak === 2 ? SRS_MS_5D : SRS_MS_7D);
+    item.nextReviewAt = now + intervalMs;
+  } else {
+    item.hardCount = 0;
+    item.reviewStreak = 0;
+    item.nextReviewAt = now;
+  }
+  return item;
+}
+
+function getVocabNextReviewAt(item) {
+  if (!item || typeof item !== 'object') return 0;
+  if (Number.isFinite(Number(item.nextReviewAt))) {
+    return Number(item.nextReviewAt);
+  }
+  const baseTs = Number(item.lastReviewedAt) || Number(item.savedAt) || 0;
+  if (item.srsLevel === 'mastered') return baseTs + SRS_MS_3D;
+  if (item.srsLevel === 'hard') return baseTs + SRS_MS_10M;
+  return 0;
+}
+
+function isVocabDueForReview(item, now = Date.now()) {
+  return getVocabNextReviewAt(item) <= now;
+}
+
+function formatVocabDueLabel(item, now = Date.now()) {
+  const dueAt = getVocabNextReviewAt(item);
+  const diff = dueAt - now;
+  if (diff <= 0) return 'Đến hạn ôn';
+  const mins = Math.ceil(diff / 60000);
+  if (mins < 60) return `Ôn sau ${mins} phút`;
+  const hours = Math.ceil(diff / 3600000);
+  if (hours < 24) return `Ôn sau ${hours} giờ`;
+  const days = Math.max(1, Math.round(diff / SRS_MS_1D));
+  return `Ôn sau ${days} ngày`;
+}
+
+function upsertSharedSrsVocab(entry) {
+  if (!entry || !entry.zh) return;
+  const cleanZh = stripRichMarkup(entry.zh);
+  if (!cleanZh) return;
+  appState.sharedVocab = Array.isArray(appState.sharedVocab) ? appState.sharedVocab : [];
+  const life = getActiveLife();
+
+  const existingShared = appState.sharedVocab.find((v) => stripRichMarkup(v.zh) === cleanZh);
+  const existingLife = life && Array.isArray(life.vocab)
+    ? life.vocab.find((v) => stripRichMarkup(v.zh) === cleanZh)
+    : null;
+  const target = existingShared || existingLife;
+  const now = Date.now();
+
+  if (target) {
+    if (entry.py && !target.py) target.py = entry.py;
+    if (entry.vi && !target.vi) target.vi = entry.vi;
+    if (entry.contextSentence && !target.contextSentence) target.contextSentence = entry.contextSentence;
+    if (entry.srsLevel) {
+      applyVocabSrsSchedule(target, entry.srsLevel, now);
+    } else {
+      target.lastReviewedAt = now;
+    }
+    if (!entry.silentToast) {
+      showToast(`Đã cập nhật "${cleanZh}" trong Sổ Tay SRS.`);
+    }
+  } else {
+    const newItem = {
+      zh: cleanZh,
+      py: entry.py || '',
+      vi: entry.vi || '',
+      srsLevel: entry.srsLevel || 'new',
+      contextSentence: entry.contextSentence || null,
+      savedAt: now,
+      nextReviewAt: now,
+      hardCount: 0,
+      reviewStreak: 0
+    };
+    if (entry.srsLevel && entry.srsLevel !== 'new') {
+      applyVocabSrsSchedule(newItem, entry.srsLevel, now);
+    }
+    appState.sharedVocab.unshift(newItem);
+    if (!entry.silentToast) {
+      playUiSfx('chime');
+      showToast(`Đã lưu "${cleanZh}" vào Sổ Tay SRS.`);
+    }
+  }
+  saveState();
+  if (currentView === 'hsk' || currentView === 'story') renderNotebook();
+}
+
+function saveSharedFrame(frameObj) {
+  if (!frameObj || !frameObj.pattern) return;
+  const plainZh = stripRichMarkup(frameObj.pattern);
+  if (!plainZh) return;
+  appState.sharedFrames = Array.isArray(appState.sharedFrames) ? appState.sharedFrames : [];
+  if (appState.sharedFrames.some((x) => stripRichMarkup(x.pattern || '') === plainZh)) {
+    showToast('Mẫu câu này đã có trong Sổ Tay -> Khung.');
+    return;
+  }
+  appState.sharedFrames.unshift({
+    pattern: plainZh,
+    py: frameObj.py || '',
+    vi: frameObj.vi || '',
+    example: frameObj.example || '',
+    source: frameObj.source || 'Giáo trình HSK'
+  });
+  if (appState.sharedFrames.length > 80) appState.sharedFrames.length = 80;
+  saveState();
+  renderNotebook();
+  playUiSfx('chime');
+  showToast('Đã lưu mẫu câu vào Sổ Tay -> Khung!');
+}
+
+function isWordSaved(zh) {
+  const clean = stripRichMarkup(zh || '');
+  if (!clean) return false;
+  const life = getActiveLife();
+  const inLife = life && Array.isArray(life.vocab) && life.vocab.some((v) => stripRichMarkup(v.zh) === clean);
+  const inShared = Array.isArray(appState.sharedVocab) && appState.sharedVocab.some((v) => stripRichMarkup(v.zh) === clean);
+  return Boolean(inLife || inShared);
 }
 
 function updateStarIcon() {
@@ -5557,34 +5875,40 @@ function updateStarIcon() {
 }
 
 function toggleWordStar() {
+  if (!currentInspectWord.zh) return;
   const life = getActiveLife();
-  if (!life || !currentInspectWord.zh) {
-    showToast('Hãy mở một Cuộc Đời để lưu từ vào Sổ Tay.');
-    return;
-  }
-  life.vocab = life.vocab || [];
-  const idx = life.vocab.findIndex((v) => v.zh === currentInspectWord.zh);
+  const cleanZh = stripRichMarkup(currentInspectWord.zh);
+  const targetArr = (currentView === 'story' && life)
+    ? (life.vocab = Array.isArray(life.vocab) ? life.vocab : [])
+    : (appState.sharedVocab = Array.isArray(appState.sharedVocab) ? appState.sharedVocab : []);
+
+  const idx = targetArr.findIndex((v) => stripRichMarkup(v.zh) === cleanZh);
   if (idx >= 0) {
-    life.vocab.splice(idx, 1);
-    showToast(`Đã bỏ lưu từ "${currentInspectWord.zh}".`);
+    targetArr.splice(idx, 1);
+    showToast(`Đã bỏ lưu từ "${cleanZh}".`);
   } else {
-    const contextSentence = window.NshnHanziPractice?.findContextSentenceFromLife
-      ? window.NshnHanziPractice.findContextSentenceFromLife(life, currentInspectWord.zh)
+    const contextSentence = (life && window.NshnHanziPractice?.findContextSentenceFromLife)
+      ? window.NshnHanziPractice.findContextSentenceFromLife(life, cleanZh)
       : null;
-    life.vocab.unshift({
-      zh: currentInspectWord.zh,
+    const now = Date.now();
+    targetArr.unshift({
+      zh: cleanZh,
       py: currentInspectWord.py || '',
       vi: currentInspectWord.vi || '',
       srsLevel: 'new',
       contextSentence: contextSentence || null,
-      savedAt: Date.now()
+      savedAt: now,
+      nextReviewAt: now,
+      hardCount: 0,
+      reviewStreak: 0
     });
     playUiSfx('chime');
-    showToast(`Đã lưu "${currentInspectWord.zh}" vào Sổ Tay.`);
+    showToast(`Đã lưu "${cleanZh}" vào Sổ Tay.`);
   }
   saveState();
   updateStarIcon();
   renderNotebook();
+  if (currentView === 'story') renderStoryFeed({ mode: 'preserve' });
 }
 
 function openHanziPractice(word, py = '', vi = '', contextSentence = null) {
@@ -5601,9 +5925,10 @@ function openHanziPractice(word, py = '', vi = '', contextSentence = null) {
   }
   const life = getActiveLife();
   let resolvedCtx = contextSentence;
-  if (!resolvedCtx && life && Array.isArray(life.vocab)) {
-    const saved = life.vocab.find((v) => stripRichMarkup(v.zh || '') === cleanWord && v.contextSentence);
-    if (saved) resolvedCtx = saved.contextSentence;
+  if (!resolvedCtx) {
+    const unified = getUnifiedVocabEntries();
+    const saved = unified.find((u) => stripRichMarkup(u.v.zh || '') === cleanWord && u.v.contextSentence);
+    if (saved) resolvedCtx = saved.v.contextSentence;
   }
   studio.open({
     word: cleanWord,
@@ -5612,7 +5937,7 @@ function openHanziPractice(word, py = '', vi = '', contextSentence = null) {
     life,
     contextSentence: resolvedCtx,
     onProgressChange: () => {
-      if (currentView === 'story') renderNotebook();
+      if (currentView === 'story' || currentView === 'hsk') renderNotebook();
     },
     onSpeak: (txt) => {
       speakZh(txt, appState.settings.audio.rate || 1.0, '', { context: 'vocab' });
@@ -5621,8 +5946,8 @@ function openHanziPractice(word, py = '', vi = '', contextSentence = null) {
 }
 
 function openSavedVocabWriting() {
-  const life = getActiveLife();
-  const vocab = Array.isArray(life?.vocab) ? life.vocab : [];
+  const unified = getUnifiedVocabEntries();
+  const vocab = unified.map((u) => u.v);
   const studio = window.NshnHanziPractice;
   if (!vocab.length) {
     showToast('Hãy lưu ít nhất 1 chữ Hán vào Sổ Tay trước khi tập viết.');
@@ -5640,14 +5965,14 @@ function openSavedVocabWriting() {
   openHanziPractice(target.zh, target.py || '', target.vi || '', target.contextSentence || null);
 }
 
-function renderWordContexts(contexts) {
+function renderWordContexts(contexts, opts = {}) {
   const list = document.getElementById('wi-contexts-list');
   if (!list) return;
   if (!Array.isArray(contexts) || !contexts.length) {
     list.innerHTML = `<div class="subtle p-3 text-xs opacity-70">Chưa có ví dụ theo hoàn cảnh.</div>`;
     return;
   }
-  list.innerHTML = contexts.map((c) => {
+  const cardsHtml = contexts.map((c) => {
     const cleanZh = stripRichMarkup(c.zh || '');
     const cleanVi = stripRichMarkup(c.vi || '');
     const safeEx = cleanZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
@@ -5668,6 +5993,31 @@ function renderWordContexts(contexts) {
       <div class="text-xs opacity-90 break-words">${esc(cleanVi)}</div>
     </div>`;
   }).join('');
+
+  const refreshFooter = (opts.allowRefresh && hasAnyConfiguredApi())
+    ? `<div class="pt-1 flex justify-end"><button type="button" onclick="loadWordAiContexts(true)" class="text-[11px] font-semibold opacity-70 hover:opacity-100 inline-flex items-center gap-1" style="color:var(--accent);">${ico('refresh', 12)}<span>Tạo lại 4 ví dụ khác (AI)</span></button></div>`
+    : '';
+  list.innerHTML = cardsHtml + refreshFooter;
+}
+
+function renderWordAiOnDemandPrompt(zh, effHsk) {
+  const list = document.getElementById('wi-contexts-list');
+  if (!list) return;
+  if (!hasAnyConfiguredApi()) {
+    list.innerHTML = `
+      <div class="subtle p-3 text-xs space-y-2">
+        <div class="opacity-85 leading-relaxed">Đã tra từ điển ngoại tuyến (0 tốn API). Nạp API Key nếu muốn AI tạo thêm 4 ví dụ theo hoàn cảnh (${esc(effHsk)}) cho từ <b class="zh-font">${esc(zh)}</b>.</div>
+        <button type="button" onclick="closeModal('modal-word'); openStudioModal('api')" class="btn-outline px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 min-h-[40px]">${ico('key', 13)}<span>Mở Kho API Key</span></button>
+      </div>`;
+    return;
+  }
+  list.innerHTML = `
+    <div class="subtle p-3.5 text-xs space-y-2.5">
+      <div class="opacity-85 leading-relaxed">Pinyin và nghĩa tiếng Việt đã được tra tức thì ngoại tuyến (<b>0 tốn API</b>). Bấm nút bên dưới khi bạn muốn xem 4 câu ví dụ theo hoàn cảnh thực tế (${esc(effHsk)}).</div>
+      <button type="button" id="wi-load-ai-btn" onclick="loadWordAiContexts(false)" class="btn-primary w-full py-2.5 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]">
+        ${ico('sparkles', 14)}<span>Xem 4 ví dụ theo hoàn cảnh (AI)</span>
+      </button>
+    </div>`;
 }
 
 async function inspectWord(zh, py, vi, opts = {}) {
@@ -5681,19 +6031,26 @@ async function inspectWord(zh, py, vi, opts = {}) {
     ? (appState.wordCache[hskCacheKey] || appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh])
     : null;
 
+  // Resolve instant offline lookup FIRST (0ms, 0 API)
+  const offlineInfo = lookupOfflineDictEntry(zh, py, vi, effHsk);
   currentInspectWord = {
-    zh,
-    py: py || memCached?.py || '',
-    vi: vi || memCached?.vi || ''
+    zh: offlineInfo.zh || zh,
+    py: offlineInfo.py || memCached?.py || '',
+    vi: offlineInfo.vi || memCached?.vi || '',
+    hsk: offlineInfo.hsk || null
   };
 
   if (!opts.forceRefresh) {
     speakZh(zh, appState.settings.audio.rate || 1.0, '', { context: 'inspect' });
   }
 
-  document.getElementById('wi-zh').textContent = zh;
-  document.getElementById('wi-py').textContent = currentInspectWord.py || 'Đang tra Pinyin...';
-  document.getElementById('wi-vi').textContent = currentInspectWord.vi || 'Đang tra nghĩa tiếng Việt...';
+  document.getElementById('wi-zh').textContent = currentInspectWord.zh;
+  document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
+  const wiHskEl = document.getElementById('wi-hsk');
+  if (wiHskEl) {
+    wiHskEl.textContent = currentInspectWord.hsk ? `· HSK ${currentInspectWord.hsk}` : '';
+  }
+  document.getElementById('wi-vi').textContent = currentInspectWord.vi || 'Chưa có sẵn trong từ điển mini ngoại tuyến';
   document.getElementById('wi-slow-lbl').textContent = String(appState.settings.audio.slowRate || 0.7);
   document.getElementById('wi-norm-lbl').textContent = String(appState.settings.audio.rate || 1.0);
   const micRes = document.getElementById('wi-mic-result');
@@ -5702,11 +6059,11 @@ async function inspectWord(zh, py, vi, opts = {}) {
   openModal('modal-word');
 
   if (memCached && Array.isArray(memCached.contexts) && memCached.contexts.length) {
-    renderWordContexts(memCached.contexts);
+    renderWordContexts(memCached.contexts, { allowRefresh: true });
     return;
   }
 
-  // Check Batch Vocab IndexedDB cache (1-call chapter analysis, LRU 1000) before calling AI -> 0 API calls
+  // Check Batch Vocab IndexedDB cache (1-call chapter analysis, LRU 1000) -> 0 API calls
   if (!opts.forceRefresh && window.NshnPwaCache?.getCachedVocabBatchEntry) {
     try {
       const batchCached = await window.NshnPwaCache.getCachedVocabBatchEntry(zh, effHsk);
@@ -5716,13 +6073,13 @@ async function inspectWord(zh, py, vi, opts = {}) {
         currentInspectWord.vi = batchCached.vi || currentInspectWord.vi;
         document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
         document.getElementById('wi-vi').textContent = currentInspectWord.vi || '—';
-        renderWordContexts(batchCached.contexts);
+        renderWordContexts(batchCached.contexts, { allowRefresh: true });
         return;
       }
     } catch (_) {}
   }
 
-  // Check IndexedDB Word Context cache (word + HSK) before calling AI
+  // Check IndexedDB Word Context cache (word + HSK) -> 0 API calls
   if (!opts.forceRefresh && adapter?.getCachedWordContext) {
     try {
       const idbCached = await adapter.getCachedWordContext(zh, effHsk);
@@ -5732,23 +6089,46 @@ async function inspectWord(zh, py, vi, opts = {}) {
         currentInspectWord.vi = idbCached.vi || currentInspectWord.vi;
         document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
         document.getElementById('wi-vi').textContent = currentInspectWord.vi || '—';
-        renderWordContexts(idbCached.contexts);
+        renderWordContexts(idbCached.contexts, { allowRefresh: true });
         return;
       }
     } catch (_) {}
   }
 
-  const list = document.getElementById('wi-contexts-list');
-  if (!hasAnyConfiguredApi()) {
-    list.innerHTML = `
-      <div class="subtle p-3 text-xs space-y-2">
-        <div class="opacity-80">Nạp API Key để AI tự phân tích 4 hoàn cảnh sử dụng tự nhiên (${esc(effHsk)}: Đời thường · Công sở · Thân mật · Văn chương) cho từ <b class="zh-font">${esc(zh)}</b>.</div>
-        <button onclick="closeModal('modal-word'); openStudioModal('api')" class="btn-primary px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5">${ico('key', 13)}<span>Mở Kho API Key</span></button>
-      </div>`;
+  if (opts.forceRefresh) {
+    await loadWordAiContexts(true);
     return;
   }
 
-  list.innerHTML = `<div class="subtle p-3 text-xs flex items-center gap-2"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span>Đang tra 4 hoàn cảnh (${esc(effHsk)}) cho "${esc(zh)}"...</span></div>`;
+  // Render on-demand AI examples prompt (0 automatic API calls on word tap)
+  renderWordAiOnDemandPrompt(currentInspectWord.zh, effHsk);
+}
+
+async function loadWordAiContexts(forceRefresh = false) {
+  const zh = currentInspectWord?.zh;
+  if (!zh) return;
+  const py = currentInspectWord.py || '';
+  const vi = currentInspectWord.vi || '';
+  const adapter = window.NshnLevelAdapter;
+  const effHsk = normalizeHskLevel(getActiveLife()?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+  const hskCacheKey = adapter?.makeWordContextKey ? adapter.makeWordContextKey(zh, effHsk) : `${zh}|${effHsk}`;
+  const list = document.getElementById('wi-contexts-list');
+  if (!list) return;
+
+  if (!hasAnyConfiguredApi()) {
+    renderWordAiOnDemandPrompt(zh, effHsk);
+    return;
+  }
+
+  if (!forceRefresh) {
+    const existing = appState.wordCache[hskCacheKey] || appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
+    if (existing && Array.isArray(existing.contexts) && existing.contexts.length) {
+      renderWordContexts(existing.contexts, { allowRefresh: true });
+      return;
+    }
+  }
+
+  list.innerHTML = `<div class="subtle p-3 text-xs flex items-center gap-2"><span class="audio-bar"></span><span class="audio-bar"></span><span class="audio-bar"></span><span>Đang tạo 4 ví dụ hoàn cảnh (${esc(effHsk)}) cho "${esc(zh)}"...</span></div>`;
 
   // Abort any in-flight word lookup before starting a new one
   if (busyState.word.active) releaseBusy('word', true);
@@ -5757,7 +6137,7 @@ async function inspectWord(zh, py, vi, opts = {}) {
   try {
     const hskSpec = adapter?.getHskSpec ? adapter.getHskSpec(effHsk) : { level: effHsk, styleGuide: '' };
     const sys = `Bạn là từ điển tiếng Trung ngữ dụng học bản xứ. Viết ví dụ sát trình độ ${effHsk} (${hskSpec.styleGuide || ''}). Trả về DUY NHẤT JSON hợp lệ, không markdown.`;
-    const usr = `Phân tích từ/cụm từ tiếng Trung: "${zh}" (Pinyin gợi ý: "${py || ''}", nghĩa gợi ý: "${vi || ''}", trình độ người học: ${effHsk}).
+    const usr = `Phân tích từ/cụm từ tiếng Trung: "${zh}" (Pinyin gợi ý: "${py}", nghĩa gợi ý: "${vi}", trình độ người học: ${effHsk}).
 Trả về JSON đúng cấu trúc:
 {
   "py": "pinyin có dấu thanh chuẩn",
@@ -5795,16 +6175,13 @@ Trả về JSON đúng cấu trúc:
       currentInspectWord.vi = entry.vi;
       document.getElementById('wi-py').textContent = entry.py || '—';
       document.getElementById('wi-vi').textContent = entry.vi || '—';
-      renderWordContexts(entry.contexts);
+      renderWordContexts(entry.contexts, { allowRefresh: true });
     }
   } catch (e) {
     if (e?.code !== 'USER_CANCELLED' && currentInspectWord.zh === zh) {
-      const safeZhArg = String(zh).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const safePyArg = String(py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const safeViArg = String(vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       list.innerHTML = `<div class="subtle p-3 text-xs text-rose-600 space-y-2">
-        <div class="inline-flex items-center gap-1.5">${ico('alert', 14)}<span>Không tra được ngữ cảnh: ${esc(e.message)}</span></div>
-        <button type="button" onclick="inspectWord('${esc(safeZhArg)}','${esc(safePyArg)}','${esc(safeViArg)}',{forceRefresh:true})" class="btn-outline px-3 py-1 rounded-lg font-semibold inline-flex items-center gap-1.5">${ico('refresh', 13)}<span>Thử lại</span></button>
+        <div class="inline-flex items-center gap-1.5">${ico('alert', 14)}<span>Không tải được 4 ví dụ: ${esc(e.message)}</span></div>
+        <button type="button" onclick="loadWordAiContexts(true)" class="btn-outline px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5">${ico('refresh', 13)}<span>Thử lại</span></button>
       </div>`;
     }
   } finally {
@@ -5840,18 +6217,76 @@ function toggleViewTools() {
   syncViewToolsBar();
 }
 
+function getHskCourseDeps() {
+  return {
+    getContainerEl: () => document.getElementById('hsk-main-scroll'),
+    getAppState: () => appState,
+    saveState: (immediate) => saveState(Boolean(immediate)),
+    showToast: (msg) => showToast(msg),
+    playUiSfx: (name) => playUiSfx(name),
+    speakZh: (text, rate, roleHint, opts) => speakZh(text, rate, roleHint, opts),
+    openHanziPractice: (zh, py, vi, ctx) => openHanziPractice(zh, py, vi, ctx),
+    saveVocabToNotebook: (entry) => upsertSharedSrsVocab(entry),
+    saveFrameToNotebook: (frame) => saveSharedFrame(frame),
+    getSavedVocabSet: () => getUnifiedVocabEntries().map((u) => stripRichMarkup(u.v.zh)),
+    callAI: (sys, usr, opts) => callAI(sys, usr, opts),
+    extractCleanJSON: (txt) => extractCleanJSON(txt),
+    hasAnyConfiguredApi: () => hasAnyConfiguredApi(),
+    openStudioModal: (tab) => openStudioModal(tab),
+    syncHeaderTitle: (lesson) => {
+      const hTitle = document.getElementById('header-title');
+      if (!hTitle || currentView !== 'hsk') return;
+      hTitle.textContent = lesson ? `HSK ${lesson.level} · Bài ${lesson.order}` : 'Giáo Trình Tốc Độ (HSK 1–6)';
+    },
+    scrollMainToTop: () => {
+      const sc = document.getElementById('hsk-main-scroll');
+      if (sc) sc.scrollTop = 0;
+    }
+  };
+}
+
+function openHskCourseView(level = null) {
+  if (window.NshnHskCourse) {
+    const lv = level != null ? Number(level) : (appState.hskCourse?.activeLevel || 1);
+    window.NshnHskCourse.setInitialMode(lv, null);
+  }
+  switchView('hsk');
+}
+
+function openHskCourseLesson(lessonId) {
+  switchView('hsk');
+  if (window.NshnHskCourse && lessonId) {
+    window.NshnHskCourse.openLesson(lessonId);
+  }
+}
+
 function switchView(view) {
   if (view !== currentView) {
     cancelActiveRequestsOnNavigate(['story', 'sandbox', 'assistant', 'word']);
+    if (currentView === 'hsk') {
+      window.NshnHskCourse?.cleanup?.();
+    }
   }
   currentView = view;
-  ['home', 'story', 'sandbox'].forEach((v) => {
+  ['home', 'story', 'sandbox', 'hsk'].forEach((v) => {
     const el = document.getElementById('view-' + v);
     if (el) el.classList.toggle('hidden', v !== view);
   });
 
-  // Lock 100dvh flex layout cleanly on story & sandbox so iPhone Safe Area never misaligns
-  const isCompactMode = view === 'story' || view === 'sandbox';
+  // Reparent shared #notebook-panel between Story Workspace and HSK Workspace
+  const nbPanel = document.getElementById('notebook-panel');
+  const storyWs = document.getElementById('story-workspace');
+  const hskHost = document.getElementById('hsk-notebook-host');
+  if (nbPanel) {
+    if (view === 'hsk' && hskHost && nbPanel.parentElement !== hskHost) {
+      hskHost.appendChild(nbPanel);
+    } else if (view !== 'hsk' && storyWs && nbPanel.parentElement !== storyWs) {
+      storyWs.appendChild(nbPanel);
+    }
+  }
+
+  // Lock 100dvh flex layout cleanly on story, sandbox & hsk so iPhone Safe Area never misaligns
+  const isCompactMode = view === 'story' || view === 'sandbox' || view === 'hsk';
   document.body.classList.toggle('app-locked-viewport', isCompactMode);
 
   const headerEl = document.getElementById('main-header');
@@ -5865,9 +6300,9 @@ function switchView(view) {
   headerEl?.classList.toggle('header-compact', isCompactMode);
   brandLogo?.classList.toggle('hidden', isCompactMode);
   btnBack?.classList.toggle('hidden', !isCompactMode);
-  btnTools?.classList.toggle('hidden', !isCompactMode);
+  btnTools?.classList.toggle('hidden', view !== 'story' && view !== 'sandbox');
   btnAsst?.classList.remove('hidden');
-  btnNb?.classList.toggle('hidden', view !== 'story');
+  btnNb?.classList.toggle('hidden', view !== 'story' && view !== 'hsk');
 
   if (view === 'home') {
     if (hTitle) hTitle.textContent = '人生汉语';
@@ -5881,6 +6316,14 @@ function switchView(view) {
     renderSuggestions();
     renderStoryFeed({ mode: 'chapter_start', smooth: false });
     renderNotebook();
+  } else if (view === 'hsk') {
+    if (hTitle) hTitle.textContent = 'Giáo Trình Tốc Độ (HSK 1–6)';
+    window.NshnHskCourse?.renderView(document.getElementById('hsk-main-scroll'), appState, getHskCourseDeps());
+    if (currentNotebookTab === 'main' || currentNotebookTab === 'npc') {
+      switchNotebookTab('vocab');
+    } else {
+      renderNotebook();
+    }
   } else if (view === 'sandbox') {
     sandboxToolsOpen = false;
     if (hTitle) hTitle.textContent = appState.sandbox?.canonWork ? `Mô phỏng · ${appState.sandbox.canonWork}` : 'Mô Phỏng Tùy Ý';
@@ -5892,7 +6335,10 @@ function switchView(view) {
 function renderHome() {
   const lives = appState.lives || [];
   const totalChapters = lives.reduce((s, l) => s + (l.chapters?.length || 0), 0);
-  const totalVocab = lives.reduce((s, l) => s + (l.vocab?.length || 0), 0);
+  const unifiedVocabSeen = new Set();
+  lives.forEach((l) => (l.vocab || []).forEach((v) => { if (v?.zh) unifiedVocabSeen.add(stripRichMarkup(v.zh)); }));
+  (appState.sharedVocab || []).forEach((v) => { if (v?.zh) unifiedVocabSeen.add(stripRichMarkup(v.zh)); });
+  const totalVocab = unifiedVocabSeen.size;
   const totalNpcs = lives.reduce((s, l) => s + (l.npcs?.length || 0), 0);
 
   document.getElementById('home-lives-count').textContent = String(lives.length);
@@ -5902,6 +6348,8 @@ function renderHome() {
     <div class="subtle p-2.5 text-center"><div class="text-base font-bold" style="color:var(--accent);">${totalVocab}</div><div class="opacity-70">Từ đã lưu</div></div>
     <div class="subtle p-2.5 text-center"><div class="text-base font-bold" style="color:var(--accent);">${totalNpcs}</div><div class="opacity-70">Nhân vật NPC</div></div>
   `;
+
+  window.NshnHskCourse?.renderHomeSummary(document.getElementById('home-hsk-section'), appState);
 
   const worldMeta = {
     REAL_MODERN: { icon: 'building', label: 'Đời thực & Công sở' },
@@ -5943,6 +6391,12 @@ function renderHome() {
 }
 
 function enterLife(id) {
+  if (appState.activeLifeId && appState.activeLifeId !== id) {
+    try { window.NshnPwaCache?.stopAutoPlay?.(); } catch (_) {}
+    try { window.NshnPwaCache?.stopChapterSegmentPlayback?.(); } catch (_) {}
+    try { window.NshnAudioEngine?.stopAll?.(); } catch (_) {}
+    try { window.NshnPronunciationCoach?.stopClipPlayback?.(); } catch (_) {}
+  }
   appState.activeLifeId = id;
   saveState();
   switchView('story');
@@ -6336,6 +6790,226 @@ function getActiveDeviceProfile() {
 let lastAnchoredChapterKey = '';
 let chapterAnchorTimer = null;
 
+const CHAPTER_SUMMARY_WORDS_CACHE = new Map();
+const TRIVIAL_STOP_HANZI = new Set([
+  '我','你','您','他','她','它','们','的','了','吗','呢','吧','啊','呀','哦',
+  '是','在','有','没','不','也','都','很','太','就','和','与','而','这','那',
+  '个','一','二','三','四','五','六','七','八','九','十','把','被','让','给',
+  '到','去','来','上','下','里','外','中','说','道','看','听','想','要','会',
+  '能','请','问','对','好','大','小','多','少'
+]);
+
+function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
+  if (!ch || typeof ch !== 'object') return [];
+  const effHskStr = normalizeHskLevel(ch.configMeta?.hsk || life?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+  const targetHskNum = Math.max(1, Math.min(6, parseInt((effHskStr.match(/(\d)/) || [])[1] || '2', 10)));
+  const savedSet = new Set(getUnifiedVocabEntries().map((u) => stripRichMarkup(u.v.zh || '')));
+  const candidateMap = new Map();
+
+  const recordCandidate = (zh, py, vi, sampleText = '', weightBonus = 0) => {
+    const cleanZh = String(zh || '').replace(/[^\u4e00-\u9fff]/g, '').trim();
+    if (!cleanZh || cleanZh.length > 6 || savedSet.has(cleanZh)) return;
+    if (cleanZh.length === 1 && TRIVIAL_STOP_HANZI.has(cleanZh) && weightBonus < 5) return;
+
+    const dictHit = offlineHskDictMap.get(cleanZh);
+    const storyHit = storyTagDictMap.get(cleanZh);
+    const cacheHit = appState.wordCache?.[`${cleanZh}|${effHskStr}`] || appState.wordCache?.[cleanZh] || WORD_CONTEXT_CACHE?.[cleanZh];
+    const resolvedVi = String(vi || dictHit?.vi || storyHit?.vi || cacheHit?.vi || '').split('|')[0].trim();
+    if (!resolvedVi) return;
+
+    const resolvedPy = String(py || dictHit?.py || storyHit?.py || cacheHit?.py || lookupUniformPinyin(cleanZh) || '').trim();
+    const resolvedHsk = dictHit?.hsk ? Number(dictHit.hsk) : null;
+
+    let score = weightBonus;
+    if (cleanZh.length >= 2) score += 36;
+    else score += 8;
+
+    if (resolvedHsk != null) {
+      const diff = Math.abs(resolvedHsk - targetHskNum);
+      if (resolvedHsk === targetHskNum) score += 55;
+      else if (diff === 1) score += 38;
+      else if (resolvedHsk > targetHskNum) score += 22;
+      else score += 12;
+    } else if (storyHit || vi) {
+      score += 32;
+    }
+
+    const prev = candidateMap.get(cleanZh);
+    if (!prev) {
+      candidateMap.set(cleanZh, {
+        zh: cleanZh,
+        py: resolvedPy,
+        vi: resolvedVi,
+        hsk: resolvedHsk,
+        contextSentence: sampleText
+          ? { zh: stripRichMarkup(sampleText), vi: '', chapterLabel: `Chương ${ch.number || 1}` }
+          : null,
+        freq: 1,
+        score
+      });
+    } else {
+      prev.freq += 1;
+      prev.score = Math.max(prev.score, score) + Math.min(prev.freq * 3, 12);
+      if (!prev.py && resolvedPy) prev.py = resolvedPy;
+      if (!prev.vi && resolvedVi) prev.vi = resolvedVi;
+      if (!prev.contextSentence && sampleText) {
+        prev.contextSentence = { zh: stripRichMarkup(sampleText), vi: '', chapterLabel: `Chương ${ch.number || 1}` };
+      }
+    }
+  };
+
+  const scanText = (raw) => {
+    const src = sanitizeRichMarkupForRender(raw || '');
+    if (!src) return;
+    const plainLine = stripRichMarkup(src);
+
+    const tagRe = /\{\{([^|{}]+)\|([^|{}]*)(?:\|([^{}]*))?\}\}/g;
+    let m;
+    while ((m = tagRe.exec(src)) !== null) {
+      const tZh = String(m[1] || '').trim();
+      const tPy = String(m[2] || '').trim();
+      const tVi = String(m[3] || '').split('|')[0].trim();
+      if (tZh && /[\u4e00-\u9fff]/.test(tZh) && tZh.length <= 6) {
+        if (tVi) registerStoryTagDictEntry(tZh, tPy, tVi);
+        recordCandidate(tZh, tPy, tVi, plainLine, 14);
+      }
+    }
+
+    const cleanPlain = src.replace(/\{\{|\}\}/g, '').replace(/\|[^|{}]*/g, '');
+    const hanziRuns = cleanPlain.match(/[\u4e00-\u9fff]+/g) || [];
+    for (const run of hanziRuns) {
+      for (let i = 0; i < run.length; ) {
+        let matched = null;
+        const maxLen = Math.min(4, run.length - i);
+        for (let len = maxLen; len >= 2; len--) {
+          const sub = run.slice(i, i + len);
+          if (offlineHskDictMap.has(sub) || WORD_CONTEXT_CACHE?.[sub] || storyTagDictMap.has(sub)) {
+            matched = sub;
+            break;
+          }
+        }
+        if (matched) {
+          recordCandidate(matched, '', '', plainLine, 10);
+          i += matched.length;
+        } else {
+          const single = run[i];
+          if (offlineHskDictMap.has(single)) {
+            recordCandidate(single, '', '', plainLine, 2);
+          }
+          i += 1;
+        }
+      }
+      if (window.NshnPinyin?.segmentHanziWithPinyin) {
+        const segs = window.NshnPinyin.segmentHanziWithPinyin(run) || [];
+        for (const tk of segs) {
+          if (tk?.zh && (offlineHskDictMap.has(tk.zh) || storyTagDictMap.has(tk.zh))) {
+            recordCandidate(tk.zh, tk.py || '', '', plainLine, 8);
+          }
+        }
+      }
+    }
+  };
+
+  (ch.blocks || []).forEach((b) => {
+    if (b.type === 'dialogue') {
+      scanText(b.zh || b.zhRaw || '');
+    } else {
+      scanText(b.text || '');
+    }
+  });
+  if (ch.sensory) scanText(ch.sensory);
+  if (ch.innerThought) scanText(ch.innerThought);
+  if (ch.causalSummary) scanText(ch.causalSummary);
+
+  return Array.from(candidateMap.values())
+    .sort((a, b) => b.score - a.score || b.zh.length - a.zh.length || b.freq - a.freq)
+    .slice(0, maxCount);
+}
+
+function getChapterSummaryWords(life, ch, idx) {
+  if (!life || !ch) return [];
+  const effHsk = normalizeHskLevel(ch.configMeta?.hsk || life?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+  const dictStamp = offlineHskDictMap.size;
+  const cacheKey = `${life.id}:${ch.id || idx}:${effHsk}:${ch.adaptedAt || 0}:${(ch.blocks || []).length}:${dictStamp}`;
+  let list = CHAPTER_SUMMARY_WORDS_CACHE.get(cacheKey);
+  if (!list) {
+    list = extractChapterCoreNewVocab(life, ch, 8);
+    CHAPTER_SUMMARY_WORDS_CACHE.set(cacheKey, list);
+  }
+  return list;
+}
+
+function saveChapterSummaryWord(chapterIdx, zh) {
+  const life = getActiveLife();
+  const ch = life?.chapters?.[chapterIdx];
+  if (!life || !ch || !zh) return;
+  const list = getChapterSummaryWords(life, ch, chapterIdx);
+  const item = list.find((w) => w.zh === zh);
+  if (!item) return;
+
+  if (isWordSaved(item.zh)) {
+    showToast(`"${item.zh}" đã có sẵn trong Sổ Tay.`);
+    return;
+  }
+
+  life.vocab = Array.isArray(life.vocab) ? life.vocab : [];
+  const now = Date.now();
+  life.vocab.unshift({
+    zh: item.zh,
+    py: item.py || '',
+    vi: item.vi || '',
+    srsLevel: 'new',
+    contextSentence: item.contextSentence || null,
+    savedAt: now,
+    nextReviewAt: now,
+    hardCount: 0,
+    reviewStreak: 0
+  });
+  saveState();
+  playUiSfx('chime');
+  showToast(`Đã lưu "${item.zh}" vào Sổ Tay SRS.`);
+  renderNotebook();
+  renderStoryFeed({ mode: 'preserve' });
+}
+
+function saveAllChapterSummaryWords(chapterIdx) {
+  const life = getActiveLife();
+  const ch = life?.chapters?.[chapterIdx];
+  if (!life || !ch) return;
+  const list = getChapterSummaryWords(life, ch, chapterIdx);
+  if (!list.length) return;
+
+  life.vocab = Array.isArray(life.vocab) ? life.vocab : [];
+  const now = Date.now();
+  let added = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const item = list[i];
+    if (!isWordSaved(item.zh)) {
+      life.vocab.unshift({
+        zh: item.zh,
+        py: item.py || '',
+        vi: item.vi || '',
+        srsLevel: 'new',
+        contextSentence: item.contextSentence || null,
+        savedAt: now,
+        nextReviewAt: now,
+        hardCount: 0,
+        reviewStreak: 0
+      });
+      added++;
+    }
+  }
+  if (!added) {
+    showToast('Toàn bộ từ trọng tâm của chương đã nằm trong Sổ Tay.');
+    return;
+  }
+  saveState();
+  playUiSfx('chime');
+  showToast(`Đã lưu tất cả ${added} từ vựng trọng tâm của chương vào Sổ Tay!`);
+  renderNotebook();
+  renderStoryFeed({ mode: 'preserve' });
+}
+
 function renderStoryFeed(scrollOptions = {}) {
   const life = getActiveLife();
   const feed = document.getElementById('story-feed');
@@ -6537,6 +7211,47 @@ function renderStoryFeed(scrollOptions = {}) {
       ? renderRichText(ch.title)
       : esc(stripRichMarkup(ch.title || `Chương ${idx + 1}`));
 
+    const summaryWords = getChapterSummaryWords(life, ch, idx);
+    const unsavedSummaryCount = summaryWords.filter((w) => !isWordSaved(w.zh)).length;
+    const chapterVocabSummaryBox = summaryWords.length ? `
+      <div class="subtle p-3 text-xs space-y-2.5 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div class="font-bold section-heading min-w-0" style="color:var(--accent);">
+            ${ico('bookOpen', 15)}
+            <span class="truncate">Từ vựng trọng tâm chương (${summaryWords.length} · ${esc(chHsk || effHsk)})</span>
+          </div>
+          <button type="button" onclick="saveAllChapterSummaryWords(${idx})" class="${unsavedSummaryCount ? 'btn-primary' : 'btn-outline opacity-75'} px-3 py-1.5 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap min-h-[36px] shrink-0">
+            ${ico(unsavedSummaryCount ? 'star' : 'check', 13)}
+            <span>${unsavedSummaryCount ? `Lưu tất cả (${unsavedSummaryCount})` : 'Đã lưu hết'}</span>
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+          ${summaryWords.map((w) => {
+            const saved = isWordSaved(w.zh);
+            const safeZh = w.zh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safePy = String(w.py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safeVi = String(w.vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+            <div class="card p-2.5 flex items-center justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1 cursor-pointer" onclick="inspectWord('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')">
+                <div class="flex items-baseline gap-1.5 flex-wrap">
+                  <span class="zh-font text-base font-bold leading-snug" style="color:var(--zh-color);">${esc(w.zh)}</span>
+                  ${w.hsk ? `<span class="text-[10.5px] opacity-60 tabular-nums">· HSK ${w.hsk}</span>` : ''}
+                </div>
+                <div class="text-[11px] opacity-75 truncate">${esc(w.py || '')}${w.py && w.vi ? ' — ' : ''}${esc(w.vi || '')}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0, '', { context: 'vocab' })" class="icon-btn-sm min-w-[38px] min-h-[38px]" title="Nghe phát âm ${esc(w.zh)}" aria-label="Nghe phát âm ${esc(w.zh)}">${ico('volume', 14)}</button>
+                <button type="button" onclick="saveChapterSummaryWord(${idx}, '${esc(safeZh)}')" class="${saved ? 'btn-outline opacity-75' : 'btn-primary'} px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 min-h-[38px] whitespace-nowrap" title="${saved ? 'Đã lưu trong Sổ Tay' : 'Lưu 1 chạm vào Sổ Tay'}">
+                  ${ico(saved ? 'check' : 'plus', 12)}<span>${saved ? 'Đã lưu' : 'Lưu'}</span>
+                </button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
+
     return `
       <article id="story-chapter-${idx}" data-chapter-id="${esc(chapterAnchorId)}" data-chapter-index="${idx}" class="space-y-3 scene-enter scroll-mt-3 max-w-full min-w-0">
         ${userBubble}
@@ -6566,6 +7281,7 @@ function renderStoryFeed(scrollOptions = {}) {
           <div class="space-y-3 min-w-0">${blocksHtml}</div>
           ${causalBox}
           ${framesBox}
+          ${chapterVocabSummaryBox}
         </div>
       </article>
     `;
@@ -7373,20 +8089,61 @@ function setVocabSrsFilter(filter) {
   renderNotebook();
 }
 
-function setVocabSrsLevel(idx, level) {
-  const life = getActiveLife();
-  if (!life || !Array.isArray(life.vocab) || !life.vocab[idx]) return;
+function setVocabSrsLevel(unifiedIdx, level) {
+  const entries = getUnifiedVocabEntries();
+  const target = entries[unifiedIdx];
+  if (!target || !target.v) return;
   const valid = ['new', 'hard', 'mastered'].includes(level) ? level : 'new';
-  life.vocab[idx].srsLevel = valid;
-  life.vocab[idx].lastReviewedAt = Date.now();
+  applyVocabSrsSchedule(target.v, valid, Date.now());
   saveState();
   renderNotebook();
 }
 
-function removeFrame(idx) {
-  const life = getActiveLife();
-  if (!life || !Array.isArray(life.frames) || !life.frames[idx]) return;
-  life.frames.splice(idx, 1);
+function escapeCsvCell(val) {
+  const str = String(val == null ? '' : val).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  if (/[",\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function exportVocabToAnkiCsv() {
+  const entries = getUnifiedVocabEntries();
+  if (!entries.length) {
+    showToast('Sổ Tay chưa có từ vựng nào để xuất CSV.');
+    return;
+  }
+  const rows = [['Chữ Hán', 'Pinyin', 'Nghĩa Việt', 'Câu ngữ cảnh'].map(escapeCsvCell).join(',')];
+  entries.forEach(({ v }) => {
+    const cleanZh = stripRichMarkup(v.zh || '');
+    const cleanPy = String(v.py || '').trim();
+    const cleanVi = stripRichMarkup(v.vi || '');
+    const ctxText = typeof v.contextSentence === 'string'
+      ? stripRichMarkup(v.contextSentence)
+      : stripRichMarkup(v.contextSentence?.zh || '');
+    rows.push([cleanZh, cleanPy, cleanVi, ctxText].map(escapeCsvCell).join(','));
+  });
+  const csvContent = '\uFEFF' + rows.join('\r\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `nhan-sinh-han-ngu-anki-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => {
+    try { URL.revokeObjectURL(url); } catch (_) {}
+  }, 1000);
+  playUiSfx('chime');
+  showToast(`Đã xuất ${entries.length} từ ra tệp CSV chuẩn Anki / Quizlet!`);
+}
+
+function removeFrame(unifiedIdx) {
+  const entries = getUnifiedFrameEntries();
+  const target = entries[unifiedIdx];
+  if (!target || !Array.isArray(target.listRef)) return;
+  target.listRef.splice(target.listIdx, 1);
   saveState();
   renderNotebook();
   showToast('Đã xóa mẫu câu khỏi Sổ Tay.');
@@ -7418,14 +8175,36 @@ function removeInventoryItem(idx) {
 function renderNotebook() {
   const life = getActiveLife();
   const body = document.getElementById('notebook-body');
-  if (!life || !body) return;
+  if (!body) return;
 
-  document.getElementById('nb-npc-cnt').textContent = String((life.npcs || []).length);
-  document.getElementById('nb-vocab-cnt').textContent = String((life.vocab || []).length);
+  const unifiedVocab = getUnifiedVocabEntries();
+  const unifiedFrames = getUnifiedFrameEntries();
+
+  document.getElementById('nb-npc-cnt').textContent = String((life?.npcs || []).length);
+  document.getElementById('nb-vocab-cnt').textContent = String(unifiedVocab.length);
   const weakCntEl = document.getElementById('nb-weak-cnt');
   if (weakCntEl) weakCntEl.textContent = String((appState.pronunciationWeaknesses || []).length);
 
   if (currentNotebookTab === 'main') {
+    if (!life) {
+      const hskStats = window.NshnHskCourse?.getCurriculumStats
+        ? window.NshnHskCourse.getCurriculumStats(appState)
+        : { completedCount: 0, totalCount: 36 };
+      body.innerHTML = `
+        <div class="accent-soft p-3 space-y-1.5 text-xs">
+          <div class="font-bold text-sm" style="color:var(--accent);">Giáo Trình Tốc Độ (HSK 1–6)</div>
+          <div class="opacity-85">Tiến độ hoàn thành: <b class="tabular-nums">${hskStats.completedCount}/${hskStats.totalCount}</b> bài</div>
+          <div class="opacity-80">Từ vựng Sổ Tay SRS dùng chung: <b class="tabular-nums">${unifiedVocab.length}</b> từ</div>
+        </div>
+        <div class="subtle p-3 space-y-2 text-xs">
+          <div class="opacity-80 leading-relaxed">Các mục từ vựng, khung câu, tập viết 田字格 và điểm yếu phát âm được đồng bộ xuyên suốt giữa Giáo Trình HSK và Truyện Nhập Vai.</div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" onclick="switchNotebookTab('vocab')" class="btn-primary py-2 px-2.5 rounded-xl text-xs font-semibold">Mở Từ SRS</button>
+            <button type="button" onclick="exportBackup()" class="btn-outline py-2 px-2.5 rounded-xl text-xs font-semibold">Sao lưu JSON</button>
+          </div>
+        </div>`;
+      return;
+    }
     const p = life.protagonist;
     const st = life.storyState || defaultStoryState(life.opening || '');
     const recentSums = (life.chapterSummaries || []).slice(-4).reverse();
@@ -7491,6 +8270,10 @@ function renderNotebook() {
       </div>
     `;
   } else if (currentNotebookTab === 'npc') {
+    if (!life) {
+      body.innerHTML = `<div class="subtle p-4 text-xs opacity-75 text-center leading-relaxed">Hồ sơ NPC chỉ áp dụng khi bạn đang chơi trong một Cuộc Đời nhập vai. Dùng tab <b>Từ</b>, <b>Khung</b> hoặc <b>Âm</b> để ôn tập chung với Giáo Trình HSK!</div>`;
+      return;
+    }
     const npcs = life.npcs || [];
     body.innerHTML = `
       <button onclick="openNpcModal(-1)" class="btn-primary w-full py-2 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">${ico('plus', 14)}<span>Thêm NPC thủ công</span></button>
@@ -7518,70 +8301,89 @@ function renderNotebook() {
       `).join('') : `<div class="text-xs opacity-65 text-center py-4">Chưa có NPC nào trong cuộc đời này.</div>`}
     `;
   } else if (currentNotebookTab === 'vocab') {
-    const vocab = life.vocab || [];
     const studio = window.NshnHanziPractice;
-    const cntAll = vocab.length;
-    const cntNew = vocab.filter((v) => (v.srsLevel || 'new') === 'new').length;
-    const cntHard = vocab.filter((v) => v.srsLevel === 'hard').length;
-    const cntMastered = vocab.filter((v) => v.srsLevel === 'mastered').length;
+    const nowMs = Date.now();
+    const cntAll = unifiedVocab.length;
+    const cntDue = unifiedVocab.filter(({ v }) => isVocabDueForReview(v, nowMs)).length;
+    const cntNew = unifiedVocab.filter(({ v }) => (v.srsLevel || 'new') === 'new').length;
+    const cntHard = unifiedVocab.filter(({ v }) => v.srsLevel === 'hard').length;
+    const cntMastered = unifiedVocab.filter(({ v }) => v.srsLevel === 'mastered').length;
 
-    const filteredEntries = vocab
-      .map((v, origIdx) => ({ v, origIdx }))
-      .filter(({ v }) => currentVocabSrsFilter === 'all' || (v.srsLevel || 'new') === currentVocabSrsFilter);
+    const filteredEntries = unifiedVocab
+      .map((entry, unifiedIdx) => ({ ...entry, unifiedIdx }))
+      .filter(({ v }) => {
+        if (currentVocabSrsFilter === 'due') return isVocabDueForReview(v, nowMs);
+        if (currentVocabSrsFilter === 'all') return true;
+        return (v.srsLevel || 'new') === currentVocabSrsFilter;
+      });
 
     const srsTabBtn = (key, label, cnt) => {
       const active = currentVocabSrsFilter === key;
-      return `<button type="button" onclick="setVocabSrsFilter('${key}')" class="${active ? 'btn-primary' : 'btn-outline'} px-2 py-1 rounded-lg text-[10.5px] font-semibold whitespace-nowrap">${label} (${cnt})</button>`;
+      return `<button type="button" onclick="setVocabSrsFilter('${key}')" class="${active ? 'btn-primary' : 'btn-outline'} px-2 py-1 rounded-lg text-[10.5px] font-semibold whitespace-nowrap tabular-nums">${label} (${cnt})</button>`;
     };
 
     body.innerHTML = `
+      <div class="accent-soft p-2.5 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="font-bold tabular-nums" style="color:var(--accent);">Đến hạn ôn: ${cntDue} từ</div>
+          <div class="text-[10.5px] opacity-75">Hay quên: 10 phút / 1 ngày · Đã thuộc: 3–7 ngày</div>
+        </div>
+        <button type="button" onclick="setVocabSrsFilter('due')" class="btn-outline px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shrink-0 whitespace-nowrap">${cntDue ? `Lọc (${cntDue})` : 'Xem'}</button>
+      </div>
       <div class="grid grid-cols-2 gap-1.5">
         <button type="button" onclick="startReflexDrill()" class="btn-primary py-2 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">${ico('zap', 13)}<span>Ôn SRS 60s</span></button>
         <button type="button" onclick="openSavedVocabWriting()" class="btn-outline py-2 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap">${ico('edit', 13)}<span>Tập viết Hán tự</span></button>
       </div>
+      <button type="button" onclick="exportVocabToAnkiCsv()" class="btn-outline w-full py-2 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap" title="Xuất danh sách từ vựng ra tệp CSV UTF-8 BOM cho Anki / Quizlet">${ico('download', 13)}<span>Xuất CSV (Anki / Quizlet)</span></button>
       <div class="flex flex-wrap gap-1 pt-0.5">
         ${srsTabBtn('all', 'Tất cả', cntAll)}
+        ${srsTabBtn('due', 'Đến hạn', cntDue)}
         ${srsTabBtn('new', 'Mới lưu', cntNew)}
         ${srsTabBtn('hard', 'Hay quên', cntHard)}
         ${srsTabBtn('mastered', 'Đã thuộc', cntMastered)}
       </div>
-      ${filteredEntries.length ? filteredEntries.map(({ v, origIdx }) => {
+      ${filteredEntries.length ? filteredEntries.map(({ v, unifiedIdx, sourceTag }) => {
         const cleanZh = stripRichMarkup(v.zh || '');
         const cleanVi = stripRichMarkup(v.vi || '');
         const safeZh = cleanZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safePy = String(v.py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeVi = cleanVi.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const srs = v.srsLevel || 'new';
+        const isDue = isVocabDueForReview(v, nowMs);
+        const dueLabel = formatVocabDueLabel(v, nowMs);
         const stats = studio?.getWordMasteryStats ? studio.getWordMasteryStats(cleanZh) : { total: 0, mastered: 0, practiced: 0 };
         const masteryMeta = stats.total > 0 && stats.practiced > 0
-          ? `<div class="text-[10.5px] opacity-70 mt-0.5 tabular-nums">${stats.mastered >= stats.total ? `Đã thuộc nét ${stats.mastered}/${stats.total}` : `Đã tập viết ${stats.practiced}/${stats.total} chữ`}</div>`
+          ? (stats.mastered >= stats.total ? `Đã thuộc nét ${stats.mastered}/${stats.total}` : `Đã tập viết ${stats.practiced}/${stats.total} chữ`)
           : '';
         return `
         <div class="subtle p-2.5 space-y-2 text-xs max-w-full min-w-0">
           <div class="flex items-center justify-between gap-2 max-w-full min-w-0">
             <div class="min-w-0 cursor-pointer flex-1" onclick="inspectWord('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')">
-              <div class="zh-font text-lg font-bold leading-tight break-words" style="color:var(--zh-color);">${esc(cleanZh)}</div>
+              <div class="flex items-baseline gap-1.5 flex-wrap">
+                <span class="zh-font text-lg font-bold leading-tight break-words" style="color:var(--zh-color);">${esc(cleanZh)}</span>
+                ${sourceTag ? `<span class="text-[10px] opacity-60">· ${esc(sourceTag)}</span>` : ''}
+                <span class="text-[10px] tabular-nums ${isDue ? 'font-semibold text-amber-600' : 'opacity-60'}">· ${esc(dueLabel)}</span>
+              </div>
               <div class="text-[11px] opacity-75 break-words">${esc(v.py || '')}${v.py && cleanVi ? ' — ' : ''}${esc(cleanVi)}</div>
-              ${masteryMeta}
+              ${masteryMeta ? `<div class="text-[10.5px] opacity-70 mt-0.5 tabular-nums">${esc(masteryMeta)}</div>` : ''}
             </div>
             <div class="flex items-center gap-0.5 shrink-0">
               <button type="button" onclick="openHanziPractice('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')" class="icon-btn-sm" title="Tập viết chữ Hán (田字格)" aria-label="Tập viết chữ Hán">${ico('edit', 13)}</button>
               <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="icon-btn-sm" title="Nghe phát âm" aria-label="Nghe phát âm">${ico('volume', 14)}</button>
               <button type="button" onclick="copyZhText('${esc(safeZh)}')" class="icon-btn-sm" title="Sao chép chữ Hán" aria-label="Sao chép">${ico('copy', 13)}</button>
-              <button type="button" onclick="removeVocab(${origIdx})" class="icon-btn-sm icon-btn-danger" title="Xóa khỏi Sổ Tay" aria-label="Xóa từ">${ico('x', 14)}</button>
+              <button type="button" onclick="removeVocab(${unifiedIdx})" class="icon-btn-sm icon-btn-danger" title="Xóa khỏi Sổ Tay" aria-label="Xóa từ">${ico('x', 14)}</button>
             </div>
           </div>
           <div class="flex items-center gap-1 pt-1 border-t text-[10px]" style="border-color:var(--border);">
-            <button type="button" onclick="setVocabSrsLevel(${origIdx},'new')" class="${srs === 'new' ? 'accent-soft font-bold' : 'opacity-65 hover:opacity-100'} px-2 py-0.5 rounded-md" style="${srs === 'new' ? 'color:var(--accent);' : ''}">Mới lưu</button>
-            <button type="button" onclick="setVocabSrsLevel(${origIdx},'hard')" class="${srs === 'hard' ? 'bg-amber-500/20 text-amber-700 font-bold' : 'opacity-65 hover:opacity-100'} px-2 py-0.5 rounded-md">Hay quên</button>
-            <button type="button" onclick="setVocabSrsLevel(${origIdx},'mastered')" class="${srs === 'mastered' ? 'bg-emerald-500/20 text-emerald-700 font-bold' : 'opacity-65 hover:opacity-100'} px-2 py-0.5 rounded-md">Đã thuộc</button>
+            <button type="button" onclick="setVocabSrsLevel(${unifiedIdx},'new')" class="${srs === 'new' ? 'accent-soft font-bold' : 'opacity-65 hover:opacity-100'} px-2 py-0.5 rounded-md" style="${srs === 'new' ? 'color:var(--accent);' : ''}">Mới lưu</button>
+            <button type="button" onclick="setVocabSrsLevel(${unifiedIdx},'hard')" class="${srs === 'hard' ? 'bg-amber-500/20 text-amber-700 font-bold' : 'opacity-65 hover:opacity-100'} px-2 py-0.5 rounded-md">Hay quên</button>
+            <button type="button" onclick="setVocabSrsLevel(${unifiedIdx},'mastered')" class="${srs === 'mastered' ? 'bg-emerald-500/20 text-emerald-700 font-bold' : 'opacity-65 hover:opacity-100'} px-2 py-0.5 rounded-md">Đã thuộc</button>
           </div>
         </div>`;
-      }).join('') : `<div class="text-xs opacity-65 text-center py-4">${vocab.length ? 'Không có từ vựng nào trong nhóm SRS này.' : 'Bấm vào bất kỳ chữ Hán nào trong truyện rồi chọn biểu tượng sao để lưu và tập viết tại đây.'}</div>`}
+      }).join('') : `<div class="text-xs opacity-65 text-center py-4">${unifiedVocab.length ? 'Không có từ vựng nào trong nhóm SRS này.' : 'Bấm vào bất kỳ chữ Hán nào trong truyện hoặc trong Giáo Trình HSK để lưu và tập viết tại đây.'}</div>`}
     `;
   } else if (currentNotebookTab === 'frames') {
-    const frames = life.frames || [];
-    body.innerHTML = frames.length ? frames.map((f, fIdx) => {
+    body.innerHTML = unifiedFrames.length ? unifiedFrames.map(({ f }, fIdx) => {
       const cleanPattern = stripRichMarkup(f.pattern || '');
       const cleanExample = stripRichMarkup(f.example || '');
       const cleanVi = stripRichMarkup(f.vi || '');
@@ -7604,7 +8406,7 @@ function renderNotebook() {
         <div class="break-words">${esc(cleanVi)}</div>
         ${cleanExample ? `<div class="pt-1 border-t border-black/10 zh-font opacity-90 break-words">VD: ${esc(cleanExample)}</div>` : ''}
       </div>`;
-    }).join('') : `<div class="text-xs opacity-65 text-center py-4">Các khung câu thực chiến hoặc câu thoại bạn bấm sao lưu sẽ hiển thị tại đây.</div>`;
+    }).join('') : `<div class="text-xs opacity-65 text-center py-4">Các khung câu thực chiến hoặc mẫu ngữ pháp HSK bạn lưu sẽ hiển thị tại đây.</div>`;
   } else if (currentNotebookTab === 'weakness') {
     const list = Array.isArray(appState.pronunciationWeaknesses) ? appState.pronunciationWeaknesses : [];
     body.innerHTML = `
@@ -7672,12 +8474,16 @@ function clearDirective() {
   renderNotebook();
 }
 
-function removeVocab(idx) {
-  const life = getActiveLife();
-  if (!life) return;
-  life.vocab.splice(idx, 1);
+function removeVocab(unifiedIdx) {
+  const entries = getUnifiedVocabEntries();
+  const target = entries[unifiedIdx];
+  if (!target || !Array.isArray(target.listRef)) return;
+  target.listRef.splice(target.listIdx, 1);
   saveState();
   renderNotebook();
+  if (currentView === 'hsk') {
+    window.NshnHskCourse?.renderView(document.getElementById('hsk-main-scroll'), appState, getHskCourseDeps());
+  }
 }
 
 function openNpcModal(editIdx = -1) {
@@ -7761,16 +8567,23 @@ let drillTimerId = null;
 let drillState = { timeLeft: 60, score: 0, idx: 0, deck: [], revealed: false };
 
 function startReflexDrill() {
-  const life = getActiveLife();
-  const allVocab = [...(life?.vocab || [])];
+  const unified = getUnifiedVocabEntries();
+  const allVocab = unified.map((u) => u.v);
   if (allVocab.length < 1) {
     Object.entries(WORD_CONTEXT_CACHE).forEach(([zh, info]) => allVocab.push({ zh, py: info.py, vi: info.vi }));
   }
+  const nowMs = Date.now();
+  const dueCards = allVocab.filter((v) => isVocabDueForReview(v, nowMs)).sort((a, b) => getVocabNextReviewAt(a) - getVocabNextReviewAt(b));
+  const laterCards = allVocab.filter((v) => !isVocabDueForReview(v, nowMs)).sort(() => Math.random() - 0.5);
+  const orderedDeck = [...dueCards, ...laterCards];
+
   drillState = {
+    mode: 'srs60',
     timeLeft: 60,
     score: 0,
     idx: 0,
-    deck: allVocab.sort(() => Math.random() - 0.5),
+    duePriorityCount: dueCards.length,
+    deck: orderedDeck,
     revealed: false
   };
   openModal('modal-drill');
@@ -7796,9 +8609,10 @@ function renderDrillCard() {
   const body = document.getElementById('drill-body');
   const item = drillState.deck[drillState.idx % drillState.deck.length];
   if (!body || !item) return;
+  const isDueCard = isVocabDueForReview(item, Date.now());
   speakZh(item.zh, appState.settings.audio.rate, '', { context: 'vocab' });
   body.innerHTML = `
-    <div class="text-xs opacity-70">Điểm phản xạ: <b>${drillState.score}</b></div>
+    <div class="text-xs opacity-75 tabular-nums">${drillState.duePriorityCount ? `Ưu tiên đến hạn: <b>${drillState.duePriorityCount}</b> · ` : ''}Điểm phản xạ: <b>${drillState.score}</b>${isDueCard ? ' · <span style="color:var(--accent);" class="font-semibold">Đến hạn ôn</span>' : ''}</div>
     <div class="zh-font text-5xl font-bold py-4" style="color:var(--zh-color);">${esc(item.zh)}</div>
     <button onclick="speakZh('${esc(item.zh)}', appState.settings.audio.rate, '', { context: 'vocab' })" class="btn-outline px-4 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5">${ico('volume', 14)}<span>Nghe lại</span></button>
     ${drillState.revealed ? `
@@ -7807,7 +8621,7 @@ function renderDrillCard() {
         <div class="text-sm">${esc(item.vi)}</div>
       </div>
       <div class="grid grid-cols-2 gap-2 pt-1">
-        <button onclick="nextDrill(false)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">${ico('refresh', 14)}<span>Chưa nhớ</span></button>
+        <button onclick="nextDrill(false)" class="btn-outline py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">${ico('refresh', 14)}<span>Chưa nhớ (10p)</span></button>
         <button onclick="nextDrill(true)" class="btn-primary py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5">${ico('check', 14)}<span>Đã thuộc (+1)</span></button>
       </div>
     ` : `
@@ -7818,12 +8632,12 @@ function renderDrillCard() {
 
 function nextDrill(remembered) {
   const item = drillState.deck[drillState.idx % drillState.deck.length];
-  const life = getActiveLife();
-  if (item && life && Array.isArray(life.vocab)) {
-    const match = life.vocab.find((v) => stripRichMarkup(v.zh || '') === stripRichMarkup(item.zh || ''));
-    if (match) {
-      match.srsLevel = remembered ? 'mastered' : 'hard';
-      match.lastReviewedAt = Date.now();
+  if (item) {
+    const cleanTarget = stripRichMarkup(item.zh || '');
+    const unified = getUnifiedVocabEntries();
+    const matchEntry = unified.find((u) => stripRichMarkup(u.v.zh || '') === cleanTarget);
+    if (matchEntry && matchEntry.v) {
+      applyVocabSrsSchedule(matchEntry.v, remembered ? 'mastered' : 'hard', Date.now());
       saveState();
       renderNotebook();
     }
@@ -9422,7 +10236,7 @@ function exportBackup() {
   a.download = `nhan-sinh-han-ngu-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
-  showToast('Đã tải sao lưu JSON gọn (gồm truyện, Sổ Tay, Điểm yếu phát âm & tiến độ viết, đã ẩn API Key).');
+  showToast('Đã tải sao lưu JSON gọn (gồm truyện, Giáo trình HSK 1–6, Sổ Tay, Điểm yếu phát âm & tiến độ viết, đã ẩn API Key).');
 }
 
 /* ==================== FLOW 1: FULL APP BACKUP RESTORE (PHONE TRANSFER) ==================== */
@@ -9478,7 +10292,7 @@ function validateRestoreBackupPreview() {
     prev.classList.remove('hidden');
     prev.innerHTML = `
       <div class="font-bold text-emerald-600">JSON sao lưu toàn app hợp lệ!</div>
-      <div class="opacity-85">Gồm: <b>${s.livesCount}</b> cuộc đời (<b>${s.chaptersCount}</b> chương), <b>${s.vocabCount}</b> từ Sổ Tay, <b>${s.writingCount}</b> tiến độ tập viết, <b>${s.weaknessCount}</b> điểm yếu phát âm, <b>${s.sessionsCount}</b> phiên AI助手.</div>
+      <div class="opacity-85">Gồm: <b>${s.livesCount}</b> cuộc đời (<b>${s.chaptersCount}</b> chương), <b>${s.hskCompletedCount || 0}</b> bài HSK xong (<b>${s.hskGeneratedCount || 0}</b> bài HSK AI cache), <b>${s.vocabCount}</b> từ Sổ Tay, <b>${s.writingCount}</b> tiến độ tập viết, <b>${s.weaknessCount}</b> điểm yếu phát âm, <b>${s.sessionsCount}</b> phiên AI助手.</div>
       <div class="text-[11px] opacity-70">Bấm "Xác nhận khôi phục toàn app" bên dưới để nạp vào máy này.</div>
     `;
     return check;
@@ -9778,8 +10592,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v19';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=14', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=2', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=3', './hanli-demo.js?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v21';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=15', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=3', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=3', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=1', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -9797,7 +10611,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (!req.url.startsWith(self.location.origin) || u.pathname.startsWith('/api/')) return;
-  const isCore = req.mode === 'navigate' || /\\.(?:html|js)$/i.test(u.pathname) || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
+  const isCore = req.mode === 'navigate' || /\\.(?:html|js|json)$/i.test(u.pathname) || req.url.includes('hsk-dict.json') || req.url.includes('manifest.json') || req.url.includes('icon-192.png') || req.url.includes('icon-512.png');
   e.respondWith(fetch(isCore ? new Request(req, { cache: 'no-cache' }) : req).then((r) => {
     if (r && r.status === 200) { const cl = r.clone(); caches.open(CACHE_NAME).then((c) => c.put(req, cl)).catch(() => {}); }
     return r;
@@ -9810,7 +10624,7 @@ self.addEventListener('fetch', (e) => {
   a.href = url;
   a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 1000);
   showToast(`Đã tải ${filename}.`);
 }
 
@@ -9906,6 +10720,11 @@ async function initApp() {
   loadVoices(false);
   switchView('home');
   checkServerGeminiStatus();
+  loadOfflineHskDict().then((loaded) => {
+    if (loaded && currentView === 'story') {
+      renderStoryFeed({ mode: 'preserve' });
+    }
+  }).catch(() => {});
 
   // Hydrate full history from IndexedDB if newer
   const updatedFromIdb = await hydrateFromIdb();
@@ -9913,6 +10732,10 @@ async function initApp() {
     applyTypographyAndTheme();
     updateApiHeaderBadge();
     renderHome();
+    if (currentView === 'hsk') {
+      window.NshnHskCourse?.renderView(document.getElementById('hsk-main-scroll'), appState, getHskCourseDeps());
+      renderNotebook();
+    }
     if (!document.getElementById('modal-assistant')?.classList.contains('hidden')) {
       renderAssistantSessionsList();
       renderAssistantFeed();
@@ -9929,7 +10752,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=19')
+    navigator.serviceWorker.register('./sw.js?v=21')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
@@ -9937,6 +10760,7 @@ async function initApp() {
 
 window.addEventListener('pagehide', () => {
   stopActiveMic({ abort: true, silent: true });
+  try { window.NshnHskCourse?.cleanup?.(); } catch {}
   try { window.NshnPwaCache?.stopAutoPlay(); } catch {}
   try { window.NshnPwaCache?.stopChapterSegmentPlayback(); } catch {}
   try { window.NshnPronunciationCoach?.stopClipPlayback(); } catch {}

@@ -181,6 +181,8 @@
     const hasAppKeys = (
       Array.isArray(data.lives) ||
       Array.isArray(data.vocab) ||
+      Array.isArray(data.sharedVocab) ||
+      (data.hskCourse && typeof data.hskCourse === 'object') ||
       (data.settings && typeof data.settings === 'object') ||
       (data.writingProgress && typeof data.writingProgress === 'object') ||
       (data.assistant && typeof data.assistant === 'object')
@@ -188,12 +190,20 @@
 
     if (!hasAppKeys) {
       throw new Error(
-        'JSON không khớp cấu trúc bản sao lưu toàn ứng dụng 人生汉语 (thiếu lives / vocab / settings). Dữ liệu hiện tại được giữ nguyên.'
+        'JSON không khớp cấu trúc bản sao lưu toàn ứng dụng 人生汉语 (thiếu lives / vocab / hskCourse / settings). Dữ liệu hiện tại được giữ nguyên.'
       );
     }
 
     const lives = Array.isArray(data.lives) ? data.lives : [];
     const vocab = Array.isArray(data.vocab) ? data.vocab : [];
+    const sharedVocabCount = Array.isArray(data.sharedVocab) ? data.sharedVocab.length : 0;
+    const lifeVocabCount = lives.reduce((s, l) => s + (Array.isArray(l?.vocab) ? l.vocab.length : 0), 0);
+    const hskCompletedCount = data.hskCourse?.progressMap && typeof data.hskCourse.progressMap === 'object'
+      ? Object.values(data.hskCourse.progressMap).filter((p) => p && p.completed).length
+      : 0;
+    const hskGeneratedCount = data.hskCourse?.generatedLessons && typeof data.hskCourse.generatedLessons === 'object'
+      ? Object.keys(data.hskCourse.generatedLessons).length
+      : 0;
     const writingCount = data.writingProgress && typeof data.writingProgress === 'object'
       ? Object.keys(data.writingProgress).length
       : 0;
@@ -210,7 +220,9 @@
       summary: {
         livesCount: lives.length,
         chaptersCount: lives.reduce((s, l) => s + (Array.isArray(l?.chapters) ? l.chapters.length : 0), 0),
-        vocabCount: vocab.length,
+        vocabCount: vocab.length + lifeVocabCount + sharedVocabCount,
+        hskCompletedCount,
+        hskGeneratedCount,
         writingCount,
         weaknessCount,
         sessionsCount,

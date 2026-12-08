@@ -931,29 +931,40 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     return false;
   }
 
-  function stopChapterSegmentPlayback() {
-    segmentPlayToken++;
+  function revokeSegmentResources(expectedAudio = null, expectedUrl = null) {
     if (segmentMonitorTimer) {
       clearInterval(segmentMonitorTimer);
       segmentMonitorTimer = null;
     }
-    if (segmentAudioEl) {
+    const targetAudio = expectedAudio || segmentAudioEl;
+    if (targetAudio) {
       try {
-        segmentAudioEl.pause();
-        segmentAudioEl.src = '';
+        targetAudio.onended = null;
+        targetAudio.onerror = null;
+        targetAudio.onloadedmetadata = null;
+        targetAudio.pause();
+        targetAudio.src = '';
       } catch (_) {}
-      segmentAudioEl = null;
+      if (!expectedAudio || segmentAudioEl === expectedAudio) segmentAudioEl = null;
     }
-    if (segmentObjectUrl) {
-      try { URL.revokeObjectURL(segmentObjectUrl); } catch (_) {}
-      segmentObjectUrl = null;
+    const targetUrl = expectedUrl || segmentObjectUrl;
+    if (targetUrl) {
+      try { URL.revokeObjectURL(targetUrl); } catch (_) {}
+      if (!expectedUrl || segmentObjectUrl === expectedUrl) segmentObjectUrl = null;
     }
+    if (!expectedAudio && !expectedUrl) segmentChapterKey = '';
+  }
+
+  function stopChapterSegmentPlayback() {
+    segmentPlayToken++;
+    revokeSegmentResources();
     segmentChapterKey = '';
   }
 
   /**
    * Plays a specific sentence/narrative block from the cached single chapter audio track by seeking startTime..endTime.
    * Supports live playbackRate (0.7x, 1.0x, 1.15x) with 0 API calls.
+   * Always revokes the Blob Object URL immediately once finished, errored, or stopped to protect mobile Safari RAM.
    */
   async function playCachedChapterSentence(params = {}) {
     const {
@@ -985,25 +996,15 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       global.NshnAudioEngine.stopAll();
     }
 
+    revokeSegmentResources();
     const token = ++segmentPlayToken;
-    if (segmentMonitorTimer) {
-      clearInterval(segmentMonitorTimer);
-      segmentMonitorTimer = null;
-    }
 
-    if (!segmentAudioEl || segmentChapterKey !== chapterKey) {
-      if (segmentAudioEl) {
-        try { segmentAudioEl.pause(); segmentAudioEl.src = ''; } catch (_) {}
-      }
-      if (segmentObjectUrl) {
-        try { URL.revokeObjectURL(segmentObjectUrl); } catch (_) {}
-      }
-      segmentObjectUrl = URL.createObjectURL(record.blob);
-      segmentAudioEl = new Audio(segmentObjectUrl);
-      segmentChapterKey = chapterKey;
-    }
+    const url = URL.createObjectURL(record.blob);
+    segmentObjectUrl = url;
+    const audio = new Audio(url);
+    segmentAudioEl = audio;
+    segmentChapterKey = chapterKey;
 
-    const audio = segmentAudioEl;
     const clampedRate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
     audio.playbackRate = clampedRate;
     if ('preservesPitch' in audio) audio.preservesPitch = true;
@@ -1018,9 +1019,9 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       const finish = (res) => {
         if (settled) return;
         settled = true;
-        if (segmentMonitorTimer) {
-          clearInterval(segmentMonitorTimer);
-          segmentMonitorTimer = null;
+        revokeSegmentResources(audio, url);
+        if (segmentChapterKey === chapterKey && !segmentObjectUrl) {
+          segmentChapterKey = '';
         }
         resolve(res);
       };
@@ -1037,12 +1038,11 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         audio.onerror = () => finish({ hit: false, error: true });
 
         segmentMonitorTimer = setInterval(() => {
-          if (token !== segmentPlayToken || !segmentAudioEl) {
+          if (token !== segmentPlayToken || segmentAudioEl !== audio) {
             finish({ hit: true, cancelled: true });
             return;
           }
           if (audio.currentTime >= endSec - 0.04) {
-            try { audio.pause(); } catch (_) {}
             finish({ hit: true, played: true, seg, voiceName: record.voiceName });
           }
         }, 45);
@@ -1064,6 +1064,8 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
 
   /* ==================== PASSIVE LISTENING AUTO-PLAYER + MEDIA SESSION API ==================== */
 
+  let autoPlayWakeLock = null;
+
   const autoPlayerState = {
     active: false,
     paused: false,
@@ -1082,6 +1084,51 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     availableVoices: [],
     onStateChange: null
   };
+
+  async function acquireAutoPlayWakeLock() {
+    try {
+      if (!autoPlayerState.active || autoPlayerState.paused) return false;
+      if (!global.navigator || !('wakeLock' in global.navigator) || typeof global.navigator.wakeLock?.request !== 'function') {
+        return false;
+      }
+      if (autoPlayWakeLock && !autoPlayWakeLock.released) return true;
+      const sentinel = await global.navigator.wakeLock.request('screen');
+      if (!autoPlayerState.active || autoPlayerState.paused) {
+        try { await sentinel.release(); } catch (_) {}
+        return false;
+      }
+      autoPlayWakeLock = sentinel;
+      try {
+        sentinel.addEventListener('release', () => {
+          if (autoPlayWakeLock === sentinel) autoPlayWakeLock = null;
+        });
+      } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function releaseAutoPlayWakeLock() {
+    const sentinel = autoPlayWakeLock;
+    autoPlayWakeLock = null;
+    if (!sentinel) return;
+    try {
+      await sentinel.release();
+    } catch (_) {}
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (autoPlayerState.active && !autoPlayerState.paused) {
+          acquireAutoPlayWakeLock();
+        }
+      } else {
+        releaseAutoPlayWakeLock();
+      }
+    });
+  }
 
   function emitAutoPlayerState() {
     updateMediaSessionState();
@@ -1253,6 +1300,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       autoPlayerState.active = false;
       autoPlayerState.paused = false;
       autoPlayerState.currentIdx = 0;
+      releaseAutoPlayWakeLock();
       emitAutoPlayerState();
     }
   }
@@ -1299,6 +1347,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     if (typeof onStateChange === 'function') autoPlayerState.onStateChange = onStateChange;
 
     const token = ++autoPlayerState.token;
+    acquireAutoPlayWakeLock();
     emitAutoPlayerState();
     runAutoPlayLoop(token);
     return { ok: true, total: lines.length };
@@ -1311,6 +1360,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     clearTimeout(autoPlayerState.pauseTimer);
     autoPlayerState.pauseTimer = null;
     stopChapterSegmentPlayback();
+    releaseAutoPlayWakeLock();
     if ('speechSynthesis' in global) {
       try { global.speechSynthesis.cancel(); } catch (_) {}
     }
@@ -1321,6 +1371,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     if (!autoPlayerState.active || !autoPlayerState.paused) return;
     autoPlayerState.paused = false;
     const token = ++autoPlayerState.token;
+    acquireAutoPlayWakeLock();
     emitAutoPlayerState();
     runAutoPlayLoop(token);
   }
@@ -1332,6 +1383,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     clearTimeout(autoPlayerState.pauseTimer);
     autoPlayerState.pauseTimer = null;
     stopChapterSegmentPlayback();
+    releaseAutoPlayWakeLock();
     if ('speechSynthesis' in global) {
       try { global.speechSynthesis.cancel(); } catch (_) {}
     }
