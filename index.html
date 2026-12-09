@@ -117,24 +117,24 @@
       --theme-hex: #EAEAEA;
     }
 
-    body[data-theme="sakura"] {
+    body[data-theme="co-thu"] {
       color-scheme: light;
-      --bg-main: #FDF4F6;
+      --bg-main: #F2E6C9;
       --bg-page: var(--bg-main);
-      --bg-card: #FFFFFF;
-      --bg-sub: #F8E8EC;
+      --bg-card: #FAF2DE;
+      --bg-sub: #E9DAB7;
       --bg-subtle: var(--bg-sub);
-      --bg-accent-soft: #FCE7EE;
-      --accent-border: rgba(157, 23, 77, 0.24);
-      --border: #EED5DC;
-      --text-main: #3B2830;
-      --text-muted: #7A5C68;
-      --accent: #9D174D;
-      --accent-hover: #831843;
+      --bg-accent-soft: #EFE0BE;
+      --accent-border: rgba(139, 58, 43, 0.28);
+      --border: #D6C39C;
+      --text-main: #1A1815;
+      --text-muted: #5C5343;
+      --accent: #8B3A2B;
+      --accent-hover: #702C20;
       --btn-primary-text: #FFFFFF;
-      --zh-color: #9D174D;
-      --rt-color: #84606F;
-      --theme-hex: #FDF4F6;
+      --zh-color: #1A1815;
+      --rt-color: #5C5343;
+      --theme-hex: #F2E6C9;
     }
 
     body[data-theme="sandstone"] {
@@ -936,6 +936,7 @@
   try {
     var __t = localStorage.getItem('nshn_theme_preset');
     var __l = localStorage.getItem('nshn_layout_mode');
+    if (__t === 'sakura') __t = 'co-thu';
     if (__t) document.body.setAttribute('data-theme', __t);
     if (__l) document.body.setAttribute('data-layout-mode', __l);
   } catch (e) {}
@@ -1761,12 +1762,12 @@
 
       <!-- TAB 2: TYPOGRAPHY & 5 THEMES -->
       <div id="st-panel-typo" class="hidden space-y-3.5">
-        <div class="accent-soft p-3 space-y-1.5" translate="no">
+        <div id="typo-preview-box" class="p-3 rounded-xl border space-y-2 transition-colors" style="background-color: var(--bg-main); border-color: var(--border);" translate="no">
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span class="font-bold uppercase opacity-75">Xem trước trực tiếp (Không đè Pinyin)</span>
+            <span class="font-bold uppercase" style="color: var(--text-muted);">Xem trước trực tiếp (Không đè Pinyin)</span>
             <span id="typo-preview-meta" class="font-semibold" style="color: var(--accent);">HSK 2 · Hán 30% · Dài</span>
           </div>
-          <div id="typo-preview" class="rich-text"></div>
+          <div id="typo-preview" class="rich-text rounded-xl border px-3 py-2.5 transition-colors" style="background-color: var(--bg-card); border-color: var(--border); color: var(--text-main);"></div>
         </div>
 
         <!-- Bộ chọn nhanh Mật độ Hán, HSK & Độ dài chương -->
@@ -1831,9 +1832,9 @@
               <span class="text-xs font-semibold truncate">Thủy mặc</span>
             </button>
 
-            <button type="button" onclick="setTheme('sakura')" data-theme-card="sakura" class="theme-preset-card" title="Hoa Anh Đào Nhạt (Sakura)">
-              <span class="theme-swatch-circle" style="background:#FDF4F6;"><span class="theme-swatch-dot" style="background:#9D174D;"></span></span>
-              <span class="text-xs font-semibold truncate">Anh đào</span>
+            <button type="button" onclick="setTheme('co-thu')" data-theme-card="co-thu" class="theme-preset-card" title="Cổ Thư (Giấy Sách Cổ)">
+              <span class="theme-swatch-circle" style="background:#F2E6C9; border-color:#D6C39C;"><span class="theme-swatch-dot" style="background:#8B5A2B;"></span></span>
+              <span class="text-xs font-semibold truncate">Cổ thư</span>
             </button>
 
             <button type="button" onclick="setTheme('sandstone')" data-theme-card="sandstone" class="theme-preset-card" title="Cát Sa Mạc (Sandstone)">
@@ -11149,7 +11150,7 @@ var THEME_PRESET_LABELS = {
   'matcha': 'Trà Xanh Matcha',
   'clean-slate': 'Công Sở Hiện Đại (Slate)',
   'ink-wash': 'Mực Tàu Thủy Mặc',
-  'sakura': 'Hoa Anh Đào Nhạt (Sakura)',
+  'co-thu': 'Cổ Thư (Giấy Sách Cổ)',
   'sandstone': 'Cát Sa Mạc (Sandstone)',
   'nordic-frost': 'Xanh Bắc Âu (Nordic Frost)',
   'midnight-amber': 'Đêm Khuya Ấm (Midnight Amber)',
@@ -11165,7 +11166,8 @@ var LAYOUT_MODE_LABELS = {
 
 function normalizeThemePreset(theme) {
   const raw = String(theme || '').trim().toLowerCase();
-  if (raw === 'tuyen-chi' || raw === 'co-thu') return 'giay-co-dien';
+  if (raw === 'tuyen-chi') return 'giay-co-dien';
+  if (raw === 'sakura') return 'co-thu';
   if (raw === 'truc-lam') return 'matcha';
   if (raw === 'hai-lam') return 'clean-slate';
   if (raw === 'muc-dem') return 'midnight-amber';
@@ -11869,7 +11871,7 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v24';
+    content = `const CACHE_NAME = 'nshn-pwa-v25';
 const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=17', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=5', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
@@ -12044,7 +12046,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=24')
+    navigator.serviceWorker.register('./sw.js?v=25')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
