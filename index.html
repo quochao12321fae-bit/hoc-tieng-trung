@@ -512,18 +512,56 @@
 
     /* ==================== SAFE AREA FOR IPHONE PWA ==================== */
     .safe-header {
-      padding-top: calc(10px + env(safe-area-inset-top));
-      padding-bottom: 10px;
-      padding-left: calc(12px + env(safe-area-inset-left));
-      padding-right: calc(12px + env(safe-area-inset-right));
+      padding-top: calc(8px + env(safe-area-inset-top));
+      padding-bottom: 8px;
+      padding-left: calc(10px + env(safe-area-inset-left));
+      padding-right: calc(10px + env(safe-area-inset-right));
       background-color: var(--bg-card);
-      border-bottom: 1px solid var(--border);
     }
 
     .safe-header.header-compact {
-      padding-top: calc(6px + env(safe-area-inset-top));
-      padding-bottom: 6px;
-      min-height: 44px;
+      padding-top: calc(5px + env(safe-area-inset-top));
+      padding-bottom: 5px;
+      min-height: 40px;
+    }
+
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+
+    #btn-view-tools .tools-chevron-svg {
+      transition: transform 0.2s ease;
+    }
+    #btn-view-tools.is-open .tools-chevron-svg {
+      transform: rotate(180deg);
+    }
+
+    @media (max-width: 768px) {
+      #story-controls-bar,
+      #passive-player-bar {
+        -webkit-overflow-scrolling: touch;
+      }
+      .dlg-action-bar {
+        gap: 2px !important;
+        margin-left: auto;
+      }
+      .dlg-action-bar .icon-btn,
+      .dlg-action-bar .icon-btn-sm {
+        width: 24px;
+        height: 24px;
+      }
+      .dlg-action-bar .icon-btn-pill {
+        height: 24px;
+        padding: 0 5px;
+        font-size: 10.5px;
+      }
+      .dlg-speaker-wrap {
+        min-width: 112px;
+      }
     }
 
     .safe-bottom {
@@ -953,46 +991,151 @@
   } catch (e) {}
 </script>
 
-<!-- ==================== GLOBAL HEADER ==================== -->
-<header id="main-header" class="safe-header sticky top-0 z-30 shrink-0 w-full max-w-full overflow-x-clip flex items-center justify-between gap-2 shadow-xs">
-  <div class="flex items-center gap-2 min-w-0">
-    <button id="btn-back-home" onclick="switchView('home')" class="hidden btn-outline w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Quay lại Thư viện" aria-label="Quay lại Thư viện" data-i18n-title="nav.back" data-i18n-aria="nav.back">
-      <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-    </button>
-    <div onclick="switchView('home')" class="flex items-center gap-2.5 cursor-pointer min-w-0">
-      <span id="header-brand-logo" class="shrink-0 flex items-center">
-        <img data-brand-logo="true" src="./icon-192.png?v=7" alt="人生汉语" width="36" height="36" class="app-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-        <div class="app-logo-fallback" aria-hidden="true">汉</div>
-      </span>
-      <div class="min-w-0">
-        <div id="header-title" class="text-sm sm:text-base font-bold leading-tight truncate zh-font">
-          人生汉语
+<!-- ==================== UNIFIED STICKY TOP CHROME (HEADER + CHIPS + AUDIO PLAYER) ==================== -->
+<div id="app-top-chrome" class="sticky top-0 z-30 shrink-0 w-full max-w-full shadow-xs" style="background-color: var(--bg-card); border-bottom: 1px solid var(--border);">
+  <!-- Row 1: Compact Header -->
+  <header id="main-header" class="safe-header w-full max-w-full overflow-x-clip flex items-center justify-between gap-1.5 sm:gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+      <button id="btn-back-home" onclick="switchView('home')" class="hidden btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Quay lại Thư viện" aria-label="Quay lại Thư viện" data-i18n-title="nav.back" data-i18n-aria="nav.back">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div onclick="switchView('home')" class="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+        <span id="header-brand-logo" class="shrink-0 flex items-center">
+          <img data-brand-logo="true" src="./icon-192.png?v=7" alt="人生汉语" width="36" height="36" class="app-logo-img" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+          <div class="app-logo-fallback" aria-hidden="true">汉</div>
+        </span>
+        <div class="min-w-0 flex-1">
+          <div id="header-title" class="text-[13px] sm:text-base font-bold leading-tight truncate zh-font">
+            人生汉语
+          </div>
         </div>
       </div>
     </div>
+
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+      <button id="btn-quick-settings" onclick="playUiSfx('tap'); openStudioModal('style')" class="hidden btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Cài đặt hiển thị &amp; âm thanh" aria-label="Cài đặt" data-i18n-title="nav.studioMenu" data-i18n-aria="nav.studioMenu">
+        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+      </button>
+      <button id="btn-open-assistant" onclick="openAssistantModal()" class="btn-outline px-2 sm:px-2.5 h-7 sm:h-8 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0" title="AI助手" aria-label="AI助手">
+        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+        <span>AI助手</span>
+      </button>
+      <button id="btn-open-notebook" onclick="toggleNotebook()" class="hidden btn-primary w-7 h-7 sm:w-auto sm:px-2.5 sm:h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0" title="Sổ Tay Nhân Sinh" data-i18n-title="nav.notebookFull">
+        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h4"/></svg>
+        <span class="hidden sm:inline" data-i18n="nav.notebook">Sổ Tay</span>
+      </button>
+      <button onclick="openStudioModal('screen')" class="btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Menu Tùy Biến &amp; Cài đặt" aria-label="Menu Tùy Biến" data-i18n-title="nav.studioMenu" data-i18n-aria="nav.studioMenu">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+      </button>
+      <button id="btn-view-tools" onclick="playUiSfx('tap'); toggleViewTools()" class="hidden btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Thu gọn / Mở rộng thanh công cụ" aria-label="Thu gọn / Mở rộng thanh công cụ" data-i18n-title="nav.quickTools" data-i18n-aria="nav.quickTools">
+        <svg class="icon-svg tools-chevron-svg" width="15" height="15" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Row 2: Single-Row Horizontally Scrollable Story Chip Bar (Never Wraps) -->
+  <div id="story-controls-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] max-w-full min-w-0" style="background-color: var(--bg-card); border-color: var(--border);">
+    <span id="ctrl-realm" class="accent-soft px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0" style="color: var(--accent);">
+      <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+      <span data-i18n="story.role">Vai trò</span>
+    </span>
+    <select id="ctrl-hsk" onchange="updateStoryConfig('hsk', this.value)" class="subtle px-2 py-1 rounded-lg font-semibold outline-none shrink-0 whitespace-nowrap" title="Cấp độ HSK" data-i18n-title="story.hskTitle">
+      <option value="HSK 1">HSK 1</option>
+      <option value="HSK 2">HSK 2</option>
+      <option value="HSK 3">HSK 3</option>
+      <option value="HSK 4">HSK 4</option>
+      <option value="HSK 5">HSK 5</option>
+      <option value="HSK 6">HSK 6</option>
+    </select>
+    <select id="ctrl-density" onchange="updateStoryConfig('density', parseInt(this.value,10))" class="subtle px-2 py-1 rounded-lg font-semibold outline-none shrink-0 whitespace-nowrap" title="Mật độ tiếng Trung trong lời dẫn" data-i18n-title="story.densityTitle">
+      <option value="10">Hán 10%</option>
+      <option value="30">Hán 30%</option>
+      <option value="50">Hán 50%</option>
+      <option value="70">Hán 70%</option>
+      <option value="100">Hán 100%</option>
+    </select>
+    <select id="ctrl-length" onchange="updateStoryConfig('length', this.value)" class="subtle px-2 py-1 rounded-lg font-semibold outline-none shrink-0 whitespace-nowrap" title="Độ dài mỗi chương" data-i18n-title="story.lengthTitle">
+      <option value="Ngắn / Gọn" data-i18n="story.lengthShort">Ngắn / Gọn</option>
+      <option value="Vừa" data-i18n="story.lengthMedium">Vừa</option>
+      <option value="Dài" data-i18n="story.lengthLong">Dài</option>
+      <option value="Đại chương" data-i18n="story.lengthEpic">Đại chương</option>
+    </select>
+    <button id="ctrl-blind" onclick="toggleBlindMode()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+      <span data-i18n="story.blindOff">Ẩn đáp án</span>
+    </button>
+    <button type="button" id="ctrl-passive-toggle" onclick="togglePassivePlayerBar()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+      <span data-i18n="story.listenChapter">Nghe cả chương</span>
+    </button>
+    <button type="button" id="ctrl-chapter-audio-btn" onclick="buildActiveChapterAudioTrack()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      <span data-i18n="story.chapterAudioBtn">Audio chương (1 API)</span>
+    </button>
+    <button type="button" id="ctrl-vocab-batch-btn" onclick="runActiveChapterVocabBatch({ silent: false })" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+      <span data-i18n="story.vocabBatchBtn">Phân tích từ (1 API)</span>
+    </button>
+    <span id="ctrl-directive-pill" class="hidden accent-soft px-2 py-1 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0" style="color: var(--accent);" onclick="openAssistantModal()">
+      <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+      <span data-i18n="story.directivePill">Có chỉ đạo chương tới</span>
+    </span>
   </div>
 
-  <div class="flex items-center gap-1.5 shrink-0">
-    <button id="btn-view-tools" onclick="toggleViewTools()" class="hidden btn-outline w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Tùy chọn chương &amp; công cụ nhanh" aria-label="Tùy chọn nhanh" data-i18n-title="nav.quickTools" data-i18n-aria="nav.quickTools">
-      <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
-    </button>
-    <button id="btn-open-assistant" onclick="openAssistantModal()" class="btn-outline px-2.5 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" title="AI助手" aria-label="AI助手">
-      <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
-      <span>AI助手</span>
-    </button>
-    <button id="btn-open-notebook" onclick="toggleNotebook()" class="hidden btn-primary px-2.5 h-8 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" title="Sổ Tay Nhân Sinh" data-i18n-title="nav.notebookFull">
-      <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h4"/></svg>
-      <span class="hidden sm:inline" data-i18n="nav.notebook">Sổ Tay</span>
-    </button>
-    <button onclick="openStudioModal('screen')" class="btn-outline w-8 h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Menu Tùy Biến &amp; Cài đặt" aria-label="Menu Tùy Biến" data-i18n-title="nav.studioMenu" data-i18n-aria="nav.studioMenu">
-      <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24">
-        <line x1="4" y1="7" x2="20" y2="7"></line>
-        <line x1="4" y1="12" x2="20" y2="12"></line>
-        <line x1="4" y1="17" x2="20" y2="17"></line>
-      </svg>
+  <!-- Row 3: Single-Row Horizontally Scrollable Audio Player (Inside Unified Sticky Chrome, Shown Only When Active/Opened, With Close Button) -->
+  <div id="passive-player-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-[11px] max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
+    <div class="flex-1 min-w-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
+      <button type="button" onclick="stepPassiveAutoPlay(-1)" class="icon-btn-sm shrink-0" title="Đoạn trước" aria-label="Đoạn trước" data-i18n-title="story.prevSeg" data-i18n-aria="story.prevSeg">
+        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
+      </button>
+      <button type="button" id="btn-passive-playpause" onclick="togglePassiveAutoPlayRun()" class="btn-primary px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        <span data-i18n="story.playAuto">Phát tự động</span>
+      </button>
+      <button type="button" id="btn-passive-play-all" onclick="togglePlayAllChapters()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+        <span data-i18n="story.playAll">Nghe toàn bộ</span>
+      </button>
+      <button type="button" onclick="stepPassiveAutoPlay(1)" class="icon-btn-sm shrink-0" title="Đoạn tiếp" aria-label="Đoạn tiếp" data-i18n-title="story.nextSeg" data-i18n-aria="story.nextSeg">
+        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
+      </button>
+      <button type="button" onclick="stopPassiveAutoPlay()" class="icon-btn-sm icon-btn-danger shrink-0" title="Dừng phát" aria-label="Dừng phát" data-i18n-title="story.stop" data-i18n-aria="story.stop">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
+      </button>
+      <div class="inline-flex rounded-lg p-0.5 border shrink-0" style="background-color: var(--bg-card); border-color: var(--border);">
+        <button type="button" id="passive-rate-07" onclick="setPassiveRate(0.7)" class="px-1.5 py-0.5 rounded font-semibold whitespace-nowrap">0.7×</button>
+        <button type="button" id="passive-rate-10" onclick="setPassiveRate(1.0)" class="px-1.5 py-0.5 rounded font-semibold btn-primary whitespace-nowrap">1.0×</button>
+        <button type="button" id="passive-rate-115" onclick="setPassiveRate(1.15)" class="px-1.5 py-0.5 rounded font-semibold whitespace-nowrap">1.15×</button>
+      </div>
+      <button type="button" id="passive-opt-pause" onclick="togglePassiveOption('shadowPause')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap shrink-0" data-i18n="story.optShadowPause">Nghỉ 1.5s</button>
+      <button type="button" id="passive-opt-repeat" onclick="togglePassiveOption('repeat2x')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap shrink-0" data-i18n="story.optRepeat2x">Lặp 2×</button>
+      <button type="button" id="passive-opt-vi" onclick="togglePassiveOption('readVi')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap shrink-0" data-i18n="story.optReadVi">Đọc nghĩa VI</button>
+      <span id="passive-player-status" class="hidden md:inline truncate opacity-80 min-w-0 max-w-[240px] shrink-0" data-i18n="story.passiveReadyDefault">Sẵn sàng nghe thụ động (hỗ trợ điều khiển màn hình khóa · 0 tốn API)</span>
+    </div>
+    <button type="button" onclick="closePassivePlayerBar()" class="icon-btn-sm shrink-0" title="Đóng thanh phát nhạc" aria-label="Đóng thanh phát nhạc" data-i18n-title="error.close" data-i18n-aria="error.close">
+      <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>
   </div>
-</header>
+
+  <!-- Collapsible Sandbox Tools Bar (Inside Unified Sticky Chrome) -->
+  <div id="sandbox-tools-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar text-[11px] max-w-full" style="background-color: var(--bg-card); border-color: var(--border);">
+    <span id="sb-canon-pill" class="accent-soft px-2 py-1 rounded-lg font-semibold truncate max-w-[180px] shrink-0" style="color: var(--accent);" data-i18n="sb.modeFree">Chế độ: Tự do</span>
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button onclick="saveSandboxAsLife()" class="btn-outline px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+        <span data-i18n="sb.saveAsLife">Lưu thành Cuộc Đời</span>
+      </button>
+      <button onclick="resetSandbox()" class="btn-outline px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        <span data-i18n="common.new">Mới</span>
+      </button>
+    </div>
+  </div>
+</div>
 
 <!-- OFFLINE NOTICE BAR -->
 <div id="offline-banner" class="hidden bg-amber-600 text-white text-xs font-semibold text-center py-1.5 px-3 shrink-0" data-i18n="banner.offline">
@@ -1084,89 +1227,6 @@
 
 <!-- ==================== VIEW 2: STORY PLAYING SCREEN ==================== -->
 <section id="view-story" class="hidden flex-1 min-h-0 w-full max-w-full flex flex-col overflow-hidden overflow-x-clip">
-  <!-- Collapsible Compact Story Control Bar -->
-  <div id="story-controls-bar" class="hidden border-b px-3 py-1.5 flex flex-wrap items-center gap-1.5 shrink-0 text-[11px]" style="background-color: var(--bg-card); border-color: var(--border);">
-    <span id="ctrl-realm" class="accent-soft px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap" style="color: var(--accent);">
-      <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>
-      <span data-i18n="story.role">Vai trò</span>
-    </span>
-    <select id="ctrl-hsk" onchange="updateStoryConfig('hsk', this.value)" class="subtle px-2 py-1 rounded-lg font-semibold outline-none" title="Cấp độ HSK" data-i18n-title="story.hskTitle">
-      <option value="HSK 1">HSK 1</option>
-      <option value="HSK 2">HSK 2</option>
-      <option value="HSK 3">HSK 3</option>
-      <option value="HSK 4">HSK 4</option>
-      <option value="HSK 5">HSK 5</option>
-      <option value="HSK 6">HSK 6</option>
-    </select>
-    <select id="ctrl-density" onchange="updateStoryConfig('density', parseInt(this.value,10))" class="subtle px-2 py-1 rounded-lg font-semibold outline-none" title="Mật độ tiếng Trung trong lời dẫn" data-i18n-title="story.densityTitle">
-      <option value="10">Hán 10%</option>
-      <option value="30">Hán 30%</option>
-      <option value="50">Hán 50%</option>
-      <option value="70">Hán 70%</option>
-      <option value="100">Hán 100%</option>
-    </select>
-    <select id="ctrl-length" onchange="updateStoryConfig('length', this.value)" class="subtle px-2 py-1 rounded-lg font-semibold outline-none" title="Độ dài mỗi chương" data-i18n-title="story.lengthTitle">
-      <option value="Ngắn / Gọn" data-i18n="story.lengthShort">Ngắn / Gọn</option>
-      <option value="Vừa" data-i18n="story.lengthMedium">Vừa</option>
-      <option value="Dài" data-i18n="story.lengthLong">Dài</option>
-      <option value="Đại chương" data-i18n="story.lengthEpic">Đại chương</option>
-    </select>
-    <button id="ctrl-blind" onclick="toggleBlindMode()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
-      <span data-i18n="story.blindOff">Ẩn đáp án</span>
-    </button>
-    <button type="button" id="ctrl-passive-toggle" onclick="togglePassivePlayerBar()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
-      <span data-i18n="story.listenChapter">Nghe cả chương</span>
-    </button>
-    <button type="button" id="ctrl-chapter-audio-btn" onclick="buildActiveChapterAudioTrack()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-      <span data-i18n="story.chapterAudioBtn">Audio chương (1 API)</span>
-    </button>
-    <button type="button" id="ctrl-vocab-batch-btn" onclick="runActiveChapterVocabBatch({ silent: false })" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-      <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
-      <span data-i18n="story.vocabBatchBtn">Phân tích từ (1 API)</span>
-    </button>
-    <span id="ctrl-directive-pill" class="hidden accent-soft px-2 py-1 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap" style="color: var(--accent);" onclick="openAssistantModal()">
-      <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
-      <span data-i18n="story.directivePill">Có chỉ đạo chương tới</span>
-    </span>
-  </div>
-
-  <!-- Passive Listening Auto-Play Bar (Media Session API · 0 Extra API) -->
-  <div id="passive-player-bar" class="hidden border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px] max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
-    <div class="flex items-center gap-1.5 min-w-0 flex-1">
-      <button type="button" onclick="stepPassiveAutoPlay(-1)" class="icon-btn-sm shrink-0" title="Đoạn trước" aria-label="Đoạn trước" data-i18n-title="story.prevSeg" data-i18n-aria="story.prevSeg">
-        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
-      </button>
-      <button type="button" id="btn-passive-playpause" onclick="togglePassiveAutoPlayRun()" class="btn-primary px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
-        <span data-i18n="story.playAuto">Phát tự động</span>
-      </button>
-      <button type="button" id="btn-passive-play-all" onclick="togglePlayAllChapters()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
-        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
-        <span data-i18n="story.playAll">Nghe toàn bộ</span>
-      </button>
-      <button type="button" onclick="stepPassiveAutoPlay(1)" class="icon-btn-sm shrink-0" title="Đoạn tiếp" aria-label="Đoạn tiếp" data-i18n-title="story.nextSeg" data-i18n-aria="story.nextSeg">
-        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
-      </button>
-      <button type="button" onclick="stopPassiveAutoPlay()" class="icon-btn-sm icon-btn-danger shrink-0" title="Dừng phát" aria-label="Dừng phát" data-i18n-title="story.stop" data-i18n-aria="story.stop">
-        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
-      </button>
-      <span id="passive-player-status" class="truncate opacity-85 min-w-0" data-i18n="story.passiveReadyDefault">Sẵn sàng nghe thụ động (hỗ trợ điều khiển màn hình khóa · 0 tốn API)</span>
-    </div>
-    <div class="flex flex-wrap items-center gap-1 shrink-0">
-      <div class="inline-flex rounded-lg p-0.5 border" style="background-color: var(--bg-card); border-color: var(--border);">
-        <button type="button" id="passive-rate-07" onclick="setPassiveRate(0.7)" class="px-1.5 py-0.5 rounded font-semibold">0.7×</button>
-        <button type="button" id="passive-rate-10" onclick="setPassiveRate(1.0)" class="px-1.5 py-0.5 rounded font-semibold btn-primary">1.0×</button>
-        <button type="button" id="passive-rate-115" onclick="setPassiveRate(1.15)" class="px-1.5 py-0.5 rounded font-semibold">1.15×</button>
-      </div>
-      <button type="button" id="passive-opt-pause" onclick="togglePassiveOption('shadowPause')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" data-i18n="story.optShadowPause">Nghỉ 1.5s</button>
-      <button type="button" id="passive-opt-repeat" onclick="togglePassiveOption('repeat2x')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" data-i18n="story.optRepeat2x">Lặp 2×</button>
-      <button type="button" id="passive-opt-vi" onclick="togglePassiveOption('readVi')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" data-i18n="story.optReadVi">Đọc nghĩa VI</button>
-    </div>
-  </div>
-
   <!-- Story Workspace (3-Column Standard / Centered Zen / Chat & Script + Slide-over Notebook Drawer) -->
   <div id="story-workspace" class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
     <!-- Left Column (Standard 3-Column on Tablet/Desktop): Chapter Navigation -->
@@ -1193,7 +1253,7 @@
     <div id="story-main-col" class="flex-1 min-h-0 flex flex-col min-w-0 max-w-full overflow-hidden">
       <!-- Dedicated Relative Feed Wrapper so Scroll-to-Bottom NEVER overlaps dock/suggestions/text -->
       <div class="relative flex-1 min-h-0 flex flex-col overflow-hidden min-w-0 max-w-full">
-        <div id="story-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip px-3 sm:px-6 pt-5 pb-16 space-y-5 scroll-smooth max-w-full min-w-0"></div>
+        <div id="story-feed" translate="no" class="flex-1 overflow-y-auto overflow-x-clip px-3 sm:px-6 pt-3.5 sm:pt-5 pb-16 space-y-5 scroll-smooth scroll-pt-4 max-w-full min-w-0"></div>
         <button id="btn-scroll-bottom" onclick="scrollFeedToBottom()" class="hidden absolute right-3 bottom-3 z-20 w-9 h-9 rounded-full btn-primary shadow-lg flex items-center justify-center opacity-90 hover:opacity-100" title="Cuộn xuống cuối" aria-label="Cuộn xuống cuối" data-i18n-title="story.scrollBottom" data-i18n-aria="story.scrollBottom">
           <svg class="icon-svg" width="16" height="16" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
         </button>
@@ -1273,20 +1333,6 @@
 
 <!-- ==================== VIEW 3: SANDBOX (MÔ PHỎNG TÙY Ý) ==================== -->
 <section id="view-sandbox" class="hidden flex-1 min-h-0 w-full max-w-full flex flex-col overflow-hidden overflow-x-clip">
-  <!-- Collapsible Sandbox Tools Bar (toggled via top header sliders button) -->
-  <div id="sandbox-tools-bar" class="hidden border-b px-3 py-1.5 flex flex-wrap items-center justify-between gap-1.5 shrink-0 text-[11px] max-w-full" style="background-color: var(--bg-card); border-color: var(--border);">
-    <span id="sb-canon-pill" class="accent-soft px-2 py-1 rounded-lg font-semibold truncate max-w-[180px]" style="color: var(--accent);" data-i18n="sb.modeFree">Chế độ: Tự do</span>
-    <div class="flex items-center gap-1.5 shrink-0">
-      <button onclick="saveSandboxAsLife()" class="btn-outline px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
-        <span data-i18n="sb.saveAsLife">Lưu thành Cuộc Đời</span>
-      </button>
-      <button onclick="resetSandbox()" class="btn-outline px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
-        <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
-        <span data-i18n="common.new">Mới</span>
-      </button>
-    </div>
-  </div>
 
   <div id="sandbox-feed" translate="no" class="flex-1 min-h-0 overflow-y-auto overflow-x-clip px-3 sm:px-6 py-5 max-w-4xl w-full mx-auto space-y-4 min-w-0"></div>
 
@@ -6890,17 +6936,24 @@ Trả về JSON đúng cấu trúc:
 /* ============================================================================
  * 6. VIEW NAVIGATION, HOME LIBRARY & STORY FEED
  * ============================================================================ */
-let storyToolsOpen = window.innerWidth >= 768;
+let storyToolsOpen = true;
 let sandboxToolsOpen = false;
+let passiveBarPinnedOpen = false;
 
 function syncViewToolsBar() {
   const storyBar = document.getElementById('story-controls-bar');
   const sbBar = document.getElementById('sandbox-tools-bar');
+  const passiveBar = document.getElementById('passive-player-bar');
   const btnTools = document.getElementById('btn-view-tools');
   if (storyBar) storyBar.classList.toggle('hidden', currentView !== 'story' || !storyToolsOpen);
   if (sbBar) sbBar.classList.toggle('hidden', currentView !== 'sandbox' || !sandboxToolsOpen);
+  if (passiveBar && currentView !== 'story') {
+    passiveBarPinnedOpen = false;
+    passiveBar.classList.add('hidden');
+  }
   if (btnTools) {
     const active = (currentView === 'story' && storyToolsOpen) || (currentView === 'sandbox' && sandboxToolsOpen);
+    btnTools.classList.toggle('is-open', active);
     btnTools.style.borderColor = active ? 'var(--accent)' : '';
     btnTools.style.color = active ? 'var(--accent)' : '';
   }
@@ -6992,6 +7045,7 @@ function switchView(view) {
   const headerEl = document.getElementById('main-header');
   const brandLogo = document.getElementById('header-brand-logo');
   const btnBack = document.getElementById('btn-back-home');
+  const btnQuickSettings = document.getElementById('btn-quick-settings');
   const btnTools = document.getElementById('btn-view-tools');
   const btnAsst = document.getElementById('btn-open-assistant');
   const btnNb = document.getElementById('btn-open-notebook');
@@ -7000,6 +7054,7 @@ function switchView(view) {
   headerEl?.classList.toggle('header-compact', isCompactMode);
   brandLogo?.classList.toggle('hidden', isCompactMode);
   btnBack?.classList.toggle('hidden', !isCompactMode);
+  btnQuickSettings?.classList.toggle('hidden', !isCompactMode);
   btnTools?.classList.toggle('hidden', view !== 'story' && view !== 'sandbox');
   btnAsst?.classList.remove('hidden');
   btnNb?.classList.toggle('hidden', view !== 'story' && view !== 'hsk');
@@ -7010,7 +7065,7 @@ function switchView(view) {
   } else if (view === 'story') {
     const life = getActiveLife();
     if (!life) { switchView('home'); return; }
-    storyToolsOpen = window.innerWidth >= 768;
+    storyToolsOpen = true;
     if (hTitle) hTitle.textContent = life.title || '人生汉语';
     syncStoryControls();
     renderSuggestions();
@@ -7847,7 +7902,7 @@ function renderBlockAudioToolbar(chapterIdx, segId, safePlainZh, safeRole = '', 
   const mainIcoSize = compact ? 13 : 15;
   const slowIcoSize = compact ? 12 : 13;
   return `
-    <div class="flex flex-wrap items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+    <div class="dlg-action-bar flex flex-nowrap items-center gap-0.5 sm:gap-1 shrink-0" onclick="event.stopPropagation()">
       <button type="button" onclick="playChapterSegment(${chapterIdx}, '${esc(segId)}', appState.settings.audio.slowRate || 0.7, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}', '${esc(contextKind)}')" class="icon-btn-pill" title="Đọc chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', slowIcoSize)}<span>0.7×</span></button>
       <button type="button" onclick="playChapterSegment(${chapterIdx}, '${esc(segId)}', appState.settings.audio.rate || 1.0, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}', '${esc(contextKind)}')" class="${mainBtnCls}" title="Nghe chuẩn 1.0×" aria-label="Nghe chuẩn 1.0x">${ico('volume', mainIcoSize)}</button>
       <button type="button" onclick="playChapterSegment(${chapterIdx}, '${esc(segId)}', 1.15, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}', '${esc(contextKind)}')" class="icon-btn-pill" title="Nghe tốc độ nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe nhanh 1.15x"><span>1.15×</span></button>
@@ -7983,6 +8038,11 @@ function renderStoryFeed(scrollOptions = {}) {
           <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="${esc(uiT('common.copy', 'Sao chép'))}" aria-label="${esc(uiT('common.copy', 'Sao chép'))}">${ico('copy', 14)}</button>`;
         const actionBtns = renderBlockAudioToolbar(idx, `blk-${bIdx}`, safePlainZh, safeRole, safeTone, 'dialogue', extraDlgBtns, false);
 
+        const speakerLabelHtml = `${esc(stripRichMarkup(b.speaker || ''))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}`;
+        const intentRowHtml = b.intent
+          ? `<div class="dlg-intent-row w-full text-xs opacity-75 italic leading-snug break-words">${esc(uiT('feed.intent', 'Ý đồ:'))} ${esc(stripRichMarkup(b.intent))}</div>`
+          : '';
+
         if (isScriptMode) {
           const spKey = stripRichMarkup(b.speaker || '').trim().toLowerCase();
           const isProtag = isProtagonistSpeaker(b.speaker, life);
@@ -7991,15 +8051,15 @@ function renderStoryFeed(scrollOptions = {}) {
           return `
             <div data-audio-seg="${idx}:blk-${bIdx}" class="flex items-end gap-2 sm:gap-2.5 max-w-full min-w-0 ${isRightSide ? 'justify-end' : 'justify-start'}">
               ${!isRightSide ? `<div class="script-avatar zh-font" style="${avatar.style}" title="${esc(stripRichMarkup(b.speaker || ''))}">${esc(avatar.label)}</div>` : ''}
-              <div class="${isRightSide ? 'script-bubble-right' : 'script-bubble-left'} max-w-[88%] sm:max-w-[82%] p-3 sm:p-3.5 space-y-2 min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
-                <div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
-                  <div class="min-w-0 flex-1 space-y-0.5">
-                    <div class="text-xs font-bold leading-snug truncate" style="color: var(--accent);">
-                      ${esc(stripRichMarkup(b.speaker || ''))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}
+              <div class="${isRightSide ? 'script-bubble-right' : 'script-bubble-left'} max-w-[94%] sm:max-w-[82%] p-3 sm:p-3.5 space-y-2 min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                    <div class="dlg-speaker-wrap text-xs font-bold leading-snug min-w-0 flex-1 break-words" style="color: var(--accent);">
+                      ${speakerLabelHtml}
                     </div>
-                    ${b.intent ? `<div class="text-[11px] opacity-70 italic break-words">${esc(uiT('feed.intent', 'Ý đồ:'))} ${esc(stripRichMarkup(b.intent))}</div>` : ''}
+                    ${actionBtns}
                   </div>
-                  ${actionBtns}
+                  ${intentRowHtml}
                 </div>
                 <div class="dlg-tokens rich-text leading-[2.5]">${renderRichText(b.zh || plainZh)}</div>
                 <div class="dlg-vi-text text-xs sm:text-sm opacity-85 border-t pt-2 break-words" style="border-color:var(--border);">
@@ -8015,12 +8075,15 @@ function renderStoryFeed(scrollOptions = {}) {
 
         return `
           <div data-audio-seg="${idx}:blk-${bIdx}" class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
-            <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
-              <div class="min-w-0 flex-1 space-y-0.5">
-                <div class="text-xs font-bold section-heading min-w-0" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(stripRichMarkup(b.speaker || ''))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}</span></div>
-                ${b.intent ? `<div class="text-[11px] opacity-70 italic break-words">${esc(uiT('feed.intent', 'Ý đồ:'))} ${esc(stripRichMarkup(b.intent))}</div>` : ''}
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                <div class="dlg-speaker-wrap text-xs font-bold leading-snug min-w-0 flex-1 flex items-start gap-1.5 break-words" style="color:var(--accent);">
+                  <span class="shrink-0 mt-[1px]">${ico('message', 14)}</span>
+                  <span class="min-w-0 break-words">${speakerLabelHtml}</span>
+                </div>
+                ${actionBtns}
               </div>
-              ${actionBtns}
+              ${intentRowHtml}
             </div>
             <div class="dlg-tokens rich-text leading-[2.5]">${renderRichText(b.zh || plainZh)}</div>
             <div class="dlg-vi-text text-xs sm:text-sm opacity-85 border-t pt-2 break-words" style="border-color:var(--border);">
@@ -9751,7 +9814,19 @@ function highlightActiveAudioSegment(chapterIdx, segId, opts = {}) {
   activeAudioHighlightEl = el;
   if (opts.scroll) {
     try {
-      el.scrollIntoView({ behavior: opts.smooth !== false ? 'smooth' : 'auto', block: 'center', inline: 'nearest' });
+      const feed = document.getElementById('story-feed');
+      if (feed && feed.contains(el)) {
+        const feedRect = feed.getBoundingClientRect();
+        const elRect = el.getBoundingClientRect();
+        const topMargin = 20;
+        const bottomMargin = 24;
+        if (elRect.top < feedRect.top + topMargin || elRect.bottom > feedRect.bottom - bottomMargin) {
+          const targetTop = Math.max(0, feed.scrollTop + (elRect.top - feedRect.top) - Math.max(topMargin, feedRect.height * 0.18));
+          feed.scrollTo({ top: targetTop, behavior: opts.smooth !== false ? 'smooth' : 'auto' });
+        }
+      } else {
+        el.scrollIntoView({ behavior: opts.smooth !== false ? 'smooth' : 'auto', block: 'center', inline: 'nearest' });
+      }
     } catch (_) {}
   }
 }
@@ -10093,7 +10168,8 @@ function togglePassivePlayerBar(forceShow = null) {
   const btn = document.getElementById('ctrl-passive-toggle');
   if (!bar) return;
   const show = forceShow === null ? bar.classList.contains('hidden') : Boolean(forceShow);
-  bar.classList.toggle('hidden', !show);
+  passiveBarPinnedOpen = show;
+  bar.classList.toggle('hidden', !show || currentView !== 'story');
   if (btn) {
     btn.style.borderColor = show ? 'var(--accent)' : '';
     btn.style.color = show ? 'var(--accent)' : '';
@@ -10101,9 +10177,35 @@ function togglePassivePlayerBar(forceShow = null) {
   syncAudioPlayerToActiveChapter();
 }
 
+function closePassivePlayerBar() {
+  playUiSfx('tap');
+  passiveBarPinnedOpen = false;
+  window.NshnPwaCache?.stopAutoPlay();
+  clearActiveAudioHighlight();
+  const bar = document.getElementById('passive-player-bar');
+  const btn = document.getElementById('ctrl-passive-toggle');
+  if (bar) bar.classList.add('hidden');
+  if (btn) {
+    btn.style.borderColor = '';
+    btn.style.color = '';
+  }
+  syncPassivePlayerUi();
+}
+
 function syncPassivePlayerUi(snap = null) {
   const cache = window.NshnPwaCache;
   const s = snap || (cache?.getAutoPlaySnapshot ? cache.getAutoPlaySnapshot() : null);
+  const bar = document.getElementById('passive-player-bar');
+  const toggleBtn = document.getElementById('ctrl-passive-toggle');
+  const isPlayingActive = Boolean(s && s.active);
+  if (bar && currentView === 'story') {
+    const shouldShow = isPlayingActive || passiveBarPinnedOpen;
+    bar.classList.toggle('hidden', !shouldShow);
+    if (toggleBtn) {
+      toggleBtn.style.borderColor = shouldShow ? 'var(--accent)' : '';
+      toggleBtn.style.color = shouldShow ? 'var(--accent)' : '';
+    }
+  }
   const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: false, repeat2x: false, readVi: false };
   const activeRate = s && s.active ? s.rate : (opts.rate || 1.0);
   const shadowPause = s && s.active ? s.shadowPause : Boolean(opts.shadowPause);
@@ -10286,6 +10388,7 @@ function stepPassiveAutoPlay(delta) {
 }
 
 function stopPassiveAutoPlay() {
+  passiveBarPinnedOpen = false;
   window.NshnPwaCache?.stopAutoPlay();
   clearActiveAudioHighlight();
   syncPassivePlayerUi();
@@ -12047,7 +12150,7 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v28';
+    content = `const CACHE_NAME = 'nshn-pwa-v29';
 const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=6', './custom-story-manager.js?v=2', './assistant-chat.js?v=2', './level-adapter.js?v=4', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
@@ -12227,7 +12330,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=28')
+    navigator.serviceWorker.register('./sw.js?v=29')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
