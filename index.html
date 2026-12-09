@@ -1042,10 +1042,6 @@
     <div id="home-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs"></div>
     <!-- Action Buttons -->
     <div class="flex flex-wrap gap-2 pt-1">
-      <button type="button" onclick="playUiSfx('tap'); launchHanLiMode()" class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs inline-flex items-center gap-1.5">
-        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/></svg>
-        <span data-i18n="home.btnHanLi">Hóa thân Hàn Lập (韩立 · 2 chương mẫu)</span>
-      </button>
       <button type="button" onclick="playUiSfx('tap'); openForgeModal()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
         <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
         <span data-i18n="home.btnForge">Kiến Tạo Cuộc Đời Mới</span>
@@ -7116,25 +7112,6 @@ function enterLife(id) {
   }
 }
 
-function launchHanLiMode() {
-  const demo = window.NshnHanLiDemo;
-  if (!demo || typeof demo.createHanLiLife !== 'function') {
-    showToast('Không tìm thấy dữ liệu mẫu Hàn Lập.');
-    return;
-  }
-  appState.lives = Array.isArray(appState.lives) ? appState.lives : [];
-  let hanLi = appState.lives.find((l) => l.id === demo.HAN_LI_LIFE_ID || l.isHanLiPreset || l.protagonist?.nameZh === '韩立');
-  if (!hanLi) {
-    hanLi = demo.createHanLiLife();
-    appState.lives.unshift(hanLi);
-    saveState(true);
-    showToast('Đã khởi tạo chế độ hóa thân Hàn Lập (韩立) với 2 chương mẫu offline!');
-  } else {
-    showToast('Đang mở hành trình Hàn Lập (韩立)...');
-  }
-  enterLife(hanLi.id);
-}
-
 function deleteLife(id) {
   const target = appState.lives.find((l) => l.id === id);
   if (!target) return;
@@ -12070,7 +12047,7 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v27';
+    content = `const CACHE_NAME = 'nshn-pwa-v28';
 const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=6', './custom-story-manager.js?v=2', './assistant-chat.js?v=2', './level-adapter.js?v=4', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
@@ -12250,7 +12227,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=27')
+    navigator.serviceWorker.register('./sw.js?v=28')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
