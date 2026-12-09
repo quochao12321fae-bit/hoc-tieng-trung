@@ -533,6 +533,38 @@
       display: none;
     }
 
+    #app-top-chrome {
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: clip;
+    }
+
+    .horizontal-scroll-bar:not(.hidden) {
+      display: flex;
+      flex-wrap: nowrap;
+      min-width: 0;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      overscroll-behavior-x: contain;
+    }
+
+    .horizontal-scroll-bar > * {
+      flex-shrink: 0;
+    }
+
+    @media (pointer: fine) {
+      .horizontal-scroll-bar {
+        cursor: grab;
+      }
+      .horizontal-scroll-bar.is-dragging {
+        cursor: grabbing;
+        user-select: none;
+      }
+    }
+
     #btn-view-tools .tools-chevron-svg {
       transition: transform 0.2s ease;
     }
@@ -541,10 +573,6 @@
     }
 
     @media (max-width: 768px) {
-      #story-controls-bar,
-      #passive-player-bar {
-        -webkit-overflow-scrolling: touch;
-      }
       .dlg-action-bar {
         gap: 2px !important;
         margin-left: auto;
@@ -1013,8 +1041,8 @@
     </div>
 
     <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-      <button id="btn-quick-settings" onclick="playUiSfx('tap'); openStudioModal('style')" class="hidden btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Cài đặt hiển thị &amp; âm thanh" aria-label="Cài đặt" data-i18n-title="nav.studioMenu" data-i18n-aria="nav.studioMenu">
-        <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+      <button id="btn-quick-settings" onclick="playUiSfx('tap'); openStudioModal('screen')" class="btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Studio Tùy Biến &amp; Cài đặt" aria-label="Cài đặt" data-i18n-title="nav.studioMenu" data-i18n-aria="nav.studioMenu">
+        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
       </button>
       <button id="btn-open-assistant" onclick="openAssistantModal()" class="btn-outline px-2 sm:px-2.5 h-7 sm:h-8 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0" title="AI助手" aria-label="AI助手">
         <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
@@ -1024,13 +1052,6 @@
         <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/><path d="M8 7h6"/><path d="M8 11h4"/></svg>
         <span class="hidden sm:inline" data-i18n="nav.notebook">Sổ Tay</span>
       </button>
-      <button onclick="openStudioModal('screen')" class="btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Menu Tùy Biến &amp; Cài đặt" aria-label="Menu Tùy Biến" data-i18n-title="nav.studioMenu" data-i18n-aria="nav.studioMenu">
-        <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24">
-          <line x1="4" y1="7" x2="20" y2="7"></line>
-          <line x1="4" y1="12" x2="20" y2="12"></line>
-          <line x1="4" y1="17" x2="20" y2="17"></line>
-        </svg>
-      </button>
       <button id="btn-view-tools" onclick="playUiSfx('tap'); toggleViewTools()" class="hidden btn-outline w-7 h-7 sm:w-8 sm:h-8 rounded-lg inline-flex items-center justify-center shrink-0" title="Thu gọn / Mở rộng thanh công cụ" aria-label="Thu gọn / Mở rộng thanh công cụ" data-i18n-title="nav.quickTools" data-i18n-aria="nav.quickTools">
         <svg class="icon-svg tools-chevron-svg" width="15" height="15" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
@@ -1038,7 +1059,7 @@
   </header>
 
   <!-- Row 2: Single-Row Horizontally Scrollable Story Chip Bar (Never Wraps) -->
-  <div id="story-controls-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] max-w-full min-w-0" style="background-color: var(--bg-card); border-color: var(--border);">
+  <div id="story-controls-bar" class="hidden horizontal-scroll-bar border-t pl-2.5 sm:pl-3 pr-4 py-1.5 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] w-full max-w-full min-w-0" style="background-color: var(--bg-card); border-color: var(--border);">
     <span id="ctrl-realm" class="accent-soft px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0" style="color: var(--accent);">
       <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></svg>
       <span data-i18n="story.role">Vai trò</span>
@@ -1087,8 +1108,8 @@
   </div>
 
   <!-- Row 3: Single-Row Horizontally Scrollable Audio Player (Inside Unified Sticky Chrome, Shown Only When Active/Opened, With Close Button) -->
-  <div id="passive-player-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-[11px] max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
-    <div class="flex-1 min-w-0 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
+  <div id="passive-player-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex items-center gap-1.5 text-[11px] w-full max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
+    <div id="passive-player-scroll" class="horizontal-scroll-bar flex-1 min-w-0 flex flex-nowrap items-center gap-1.5 pr-2 overflow-x-auto no-scrollbar">
       <button type="button" onclick="stepPassiveAutoPlay(-1)" class="icon-btn-sm shrink-0" title="Đoạn trước" aria-label="Đoạn trước" data-i18n-title="story.prevSeg" data-i18n-aria="story.prevSeg">
         <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
       </button>
@@ -1122,7 +1143,7 @@
   </div>
 
   <!-- Collapsible Sandbox Tools Bar (Inside Unified Sticky Chrome) -->
-  <div id="sandbox-tools-bar" class="hidden border-t px-2.5 sm:px-3 py-1.5 flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar text-[11px] max-w-full" style="background-color: var(--bg-card); border-color: var(--border);">
+  <div id="sandbox-tools-bar" class="hidden horizontal-scroll-bar border-t pl-2.5 sm:pl-3 pr-4 py-1.5 flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto no-scrollbar text-[11px] w-full max-w-full min-w-0" style="background-color: var(--bg-card); border-color: var(--border);">
     <span id="sb-canon-pill" class="accent-soft px-2 py-1 rounded-lg font-semibold truncate max-w-[180px] shrink-0" style="color: var(--accent);" data-i18n="sb.modeFree">Chế độ: Tự do</span>
     <div class="flex items-center gap-1.5 shrink-0">
       <button onclick="saveSandboxAsLife()" class="btn-outline px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap">
@@ -7045,7 +7066,6 @@ function switchView(view) {
   const headerEl = document.getElementById('main-header');
   const brandLogo = document.getElementById('header-brand-logo');
   const btnBack = document.getElementById('btn-back-home');
-  const btnQuickSettings = document.getElementById('btn-quick-settings');
   const btnTools = document.getElementById('btn-view-tools');
   const btnAsst = document.getElementById('btn-open-assistant');
   const btnNb = document.getElementById('btn-open-notebook');
@@ -7054,7 +7074,6 @@ function switchView(view) {
   headerEl?.classList.toggle('header-compact', isCompactMode);
   brandLogo?.classList.toggle('hidden', isCompactMode);
   btnBack?.classList.toggle('hidden', !isCompactMode);
-  btnQuickSettings?.classList.toggle('hidden', !isCompactMode);
   btnTools?.classList.toggle('hidden', view !== 'story' && view !== 'sandbox');
   btnAsst?.classList.remove('hidden');
   btnNb?.classList.toggle('hidden', view !== 'story' && view !== 'hsk');
@@ -12150,7 +12169,7 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v29';
+    content = `const CACHE_NAME = 'nshn-pwa-v30';
 const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=6', './custom-story-manager.js?v=2', './assistant-chat.js?v=2', './level-adapter.js?v=4', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
@@ -12246,6 +12265,77 @@ function initFeedScrollWatcher() {
   feed.addEventListener('scroll', syncScrollBottomButton);
 }
 
+function initHorizontalScrollBars() {
+  const ids = ['story-controls-bar', 'passive-player-scroll', 'sandbox-tools-bar'];
+  ids.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.hscrollBound === '1') return;
+    el.dataset.hscrollBound = '1';
+
+    // Convert vertical mouse wheel / trackpad scroll into horizontal scroll when bar overflows
+    el.addEventListener('wheel', (e) => {
+      if (e.ctrlKey) return;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // Mouse click-drag horizontal scrolling (leaves touch swipe and native <select> untouched)
+    let isPointerDown = false;
+    let didDrag = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+
+    const onMouseMove = (e) => {
+      if (!isPointerDown) return;
+      const dx = e.clientX - startX;
+      if (!didDrag && Math.abs(dx) > 5) {
+        didDrag = true;
+        el.classList.add('is-dragging');
+      }
+      if (didDrag) {
+        e.preventDefault();
+        el.scrollLeft = startScrollLeft - dx;
+      }
+    };
+
+    const endDrag = () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', endDrag);
+      window.removeEventListener('blur', endDrag);
+      el.classList.remove('is-dragging');
+      if (didDrag) {
+        const suppressClick = (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+        };
+        el.addEventListener('click', suppressClick, { capture: true, once: true });
+        setTimeout(() => {
+          el.removeEventListener('click', suppressClick, { capture: true });
+        }, 80);
+      }
+      didDrag = false;
+    };
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target && e.target.closest('select, option, input, textarea')) return;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      isPointerDown = true;
+      didDrag = false;
+      startX = e.clientX;
+      startScrollLeft = el.scrollLeft;
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', endDrag);
+      window.addEventListener('blur', endDrag);
+    });
+  });
+}
+
 function syncOnlineBanner() {
   const el = document.getElementById('offline-banner');
   if (el) el.classList.toggle('hidden', navigator.onLine !== false);
@@ -12294,6 +12384,7 @@ async function initApp() {
   updateApiHeaderBadge();
   syncOnlineBanner();
   initFeedScrollWatcher();
+  initHorizontalScrollBars();
   loadVoices(false);
   switchView('home');
   checkServerGeminiStatus();
@@ -12330,7 +12421,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=29')
+    navigator.serviceWorker.register('./sw.js?v=30')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
