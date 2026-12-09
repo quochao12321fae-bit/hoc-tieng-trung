@@ -658,11 +658,11 @@
       }
     };
 
-    // Scan exact chapter content in display order (title -> sensory -> innerThought -> blocks -> frames)
+    // Scan exact chapter content in display order (title -> sensory -> narrative & dialogue blocks -> frames; excludes inner monologue)
     scanSegmentText(chapter.title);
     scanSegmentText(chapter.sensory);
-    scanSegmentText(chapter.innerThought);
     for (const b of (chapter.blocks || [])) {
+      if (!b || isInnerMonologueBlock(b)) continue;
       if (b.type === 'dialogue') {
         scanSegmentText(b.zh || b.zhRaw || '');
       } else {
@@ -976,15 +976,23 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     return cleanedRuns.join('，');
   }
 
+  function isInnerMonologueBlock(block) {
+    if (!block || typeof block !== 'object') return false;
+    const rawType = String(block.type || '').trim();
+    if (/thought|monologue|inner|nội\s*tâm|độc\s*thoại/i.test(rawType)) return true;
+    const rawSpeaker = String(block.speaker || '').trim();
+    if (/^(nội\s*tâm|độc\s*thoại|suy\s*nghĩ|inner\s*thought|monologue)/i.test(rawSpeaker)) return true;
+    return false;
+  }
+
   /**
    * Collects ALL spoken Chinese segments of a chapter in exact on-screen display order:
    * 1. Chapter title
    * 2. Scene / atmosphere (sensory)
-   * 3. Protagonist inner thought (innerThought)
-   * 4. All narrative & dialogue blocks (in exact array order)
-   * 5. Practical sentence frames ("Khung câu thực chiến")
+   * 3. All narrative & dialogue blocks (in exact array order, strictly excluding inner monologue/thought blocks)
+   * 4. Practical sentence frames ("Khung câu thực chiến")
    *
-   * Explicitly EXCLUDES: "Từ vựng trọng tâm chương" summary cards, causal summary, user feedback, and Vietnamese/Pinyin.
+   * Explicitly EXCLUDES: innerThought/monologue blocks, "Từ vựng trọng tâm chương" summary cards, causal summary, user feedback, and Vietnamese/Pinyin.
    */
   function extractChapterAudioLines(chapter, opts = {}) {
     if (!chapter || typeof chapter !== 'object') return [];
@@ -1035,23 +1043,9 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       });
     }
 
-    // 3. Nội tâm & tính toán nhân vật (innerThought)
-    if (chapter.innerThought) {
-      pushSeg({
-        segId: 'inner',
-        blockIdx: -3,
-        kind: 'innerThought',
-        speaker: 'Nội tâm nhân vật',
-        speakerRole: 'protagonist',
-        tone: 'trầm lắng, suy tư nội tâm',
-        rawText: chapter.innerThought,
-        vi: ''
-      });
-    }
-
-    // 4. Các khối nội dung trong chương (Dẫn chuyện + Hội thoại theo đúng thứ tự hiển thị)
+    // 3. Các khối nội dung trong chương (Dẫn chuyện + Hội thoại theo đúng thứ tự hiển thị; bỏ hoàn toàn độc thoại nội tâm)
     (Array.isArray(chapter.blocks) ? chapter.blocks : []).forEach((b, blockIdx) => {
-      if (!b) return;
+      if (!b || isInnerMonologueBlock(b)) return;
       if (b.type === 'dialogue') {
         pushSeg({
           segId: `blk-${blockIdx}`,
@@ -1114,7 +1108,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       hash ^= sig.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
     }
-    return `chap_audio_v3|${lifeId || 'life'}|${chId}|${(hash >>> 0).toString(36)}`;
+    return `chap_audio_v4|${lifeId || 'life'}|${chId}|${(hash >>> 0).toString(36)}`;
   }
 
   function parseWavDurationSeconds(arrayBuffer) {
@@ -1147,14 +1141,14 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
 
   /**
    * Computes syllable-weighted [startTime, endTime] timestamps across a single combined chapter audio track.
-   * Accounts for Mandarin syllable count, punctuation pauses, and ~0.45s inter-segment pauses,
+   * Accounts for Mandarin syllable count, punctuation pauses, and standard 0.4s inter-segment pauses,
    * normalized onto actual decoded AudioBuffer.duration and snapped to real detected silence gaps.
    */
   function computeSentenceTimestamps(lines, actualAudioDurationSec, silenceMidpointsSec = []) {
     const actualDuration = Math.max(0.5, Number(actualAudioDurationSec) || 0);
     if (!Array.isArray(lines) || !lines.length) return [];
 
-    const INTER_SEG_PAUSE = 0.45;
+    const INTER_SEG_PAUSE = 0.4;
     const estimatedDurations = lines.map((line, i) => {
       const text = String(line.text || '');
       const hanzi = countHanziChars(text);
@@ -1238,7 +1232,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
               if (silenceStart < 0) silenceStart = t;
             } else if (silenceStart >= 0) {
               const gapDur = t - silenceStart;
-              if (gapDur >= 0.24) {
+              if (gapDur >= 0.22) {
                 silenceMidpoints.push((silenceStart + t) / 2);
               }
               silenceStart = -1;
@@ -1306,7 +1300,8 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         signal = null,
         forceRefresh = false,
         onProgress = null,
-        onSpeakerVoiceMapUpdate = null
+        onSpeakerVoiceMapUpdate = null,
+        onKeyMutate = null
       } = params;
 
       if (String(audioSettings?.voiceMode || 'auto').toLowerCase() === 'device_only') {
@@ -1345,7 +1340,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         onProgress(`Đang tạo trọn bộ Audio chương (${lines.length} đoạn, 1 lượt API duy nhất)...`);
       }
 
-      // Build clean script with clear 0.45s pause delimiters between segments
+      // Build clean script with clear 0.4s pause delimiters between segments
       const cleanLines = lines.map((l) => {
         const clean = l.text.trim();
         return /[。！？!?…]$/.test(clean) ? clean : `${clean}。`;
@@ -1426,13 +1421,15 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         text: ttsScript,
         plainText: plainScript,
         voiceName: firstPersona.voiceName || 'Aoede',
-        styleDesc: `${firstPersona.styleDesc || 'Natural Mainland Mandarin Chinese (zh-CN)'}. Read every paragraph completely in order with a crisp 0.45-second silent pause between paragraphs.`,
+        styleDesc: `${firstPersona.styleDesc || 'Natural Mainland Mandarin Chinese (zh-CN)'}. Read every paragraph completely in order with a crisp 0.4-second silent pause between paragraphs.`,
         multiSpeaker,
         apiConfig,
         legacyApi,
         signal,
         timeoutMs: 68000,
-        maxKeys: 6
+        maxKeys: 14,
+        rotateNextKey: true,
+        onKeyMutate
       });
 
       // Strict Integrity Verification BEFORE saving into IndexedDB

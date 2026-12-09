@@ -257,11 +257,17 @@
     }
   }
 
+  function isInnerMonologueBlock(b) {
+    if (!b || typeof b !== 'object') return false;
+    return /thought|monologue|inner|nội\s*tâm|độc\s*thoại/i.test(String(b.type || ''));
+  }
+
   function snapshotChapterVariant(ch, fallbackHsk, fallbackDensity) {
     if (!ch || typeof ch !== 'object') return null;
     const hsk = normalizeHskLevel(ch.configMeta?.hsk || fallbackHsk);
     const density = normalizeDensity(ch.configMeta?.density ?? fallbackDensity);
     const key = makeVariantKey(hsk, density);
+    const cleanBlocks = Array.isArray(ch.blocks) ? ch.blocks.filter((b) => b && !isInnerMonologueBlock(b)) : [];
     ch.configMeta = { hsk, density };
     ch.variants = ch.variants && typeof ch.variants === 'object' ? ch.variants : {};
     if (!ch.variants[key]) {
@@ -270,9 +276,8 @@
         density,
         title: ch.title || '',
         sensory: ch.sensory || '',
-        innerThought: ch.innerThought || '',
         causalSummary: ch.causalSummary || '',
-        blocks: cloneJsonSafe(Array.isArray(ch.blocks) ? ch.blocks : []),
+        blocks: cloneJsonSafe(cleanBlocks),
         suggestions: cloneJsonSafe(Array.isArray(ch.suggestions) ? ch.suggestions : []),
         adaptedAt: ch.createdAt || Date.now()
       };
@@ -286,12 +291,12 @@
     const density = normalizeDensity(variant.density);
     if (variant.title) ch.title = variant.title;
     if (typeof variant.sensory === 'string') ch.sensory = variant.sensory;
-    if (typeof variant.innerThought === 'string') ch.innerThought = variant.innerThought;
+    ch.innerThought = '';
     if (typeof variant.causalSummary === 'string' && variant.causalSummary) {
       ch.causalSummary = variant.causalSummary;
     }
     if (Array.isArray(variant.blocks) && variant.blocks.length) {
-      ch.blocks = cloneJsonSafe(variant.blocks);
+      ch.blocks = cloneJsonSafe(variant.blocks.filter((b) => b && !isInnerMonologueBlock(b)));
     }
     if (Array.isArray(variant.suggestions) && variant.suggestions.length) {
       ch.suggestions = cloneJsonSafe(variant.suggestions);
@@ -303,7 +308,6 @@
       density,
       title: ch.title || '',
       sensory: ch.sensory || '',
-      innerThought: ch.innerThought || '',
       causalSummary: ch.causalSummary || '',
       blocks: cloneJsonSafe(ch.blocks || []),
       suggestions: cloneJsonSafe(ch.suggestions || []),
@@ -491,25 +495,27 @@
     const densSpec = getDensitySpec(targetDensity);
     const anchor = pickCleanestSourceVariant(ch);
 
-    const compactBlocks = (Array.isArray(anchor.blocks) ? anchor.blocks : (ch.blocks || [])).map((b, idx) => {
-      if (b.type === 'dialogue') {
+    const compactBlocks = (Array.isArray(anchor.blocks) ? anchor.blocks : (ch.blocks || []))
+      .filter((b) => b && !isInnerMonologueBlock(b))
+      .map((b, idx) => {
+        if (b.type === 'dialogue') {
+          return {
+            index: idx,
+            type: 'dialogue',
+            speaker: b.speaker || '',
+            speakerRole: b.speakerRole || '',
+            tone: b.tone || '',
+            zh: b.zhRaw || b.zh || '',
+            vi: b.vi || ''
+          };
+        }
         return {
           index: idx,
-          type: 'dialogue',
-          speaker: b.speaker || '',
-          speakerRole: b.speakerRole || '',
-          tone: b.tone || '',
-          zh: b.zhRaw || b.zh || '',
+          type: 'narrative',
+          text: b.text || '',
           vi: b.vi || ''
         };
-      }
-      return {
-        index: idx,
-        type: 'narrative',
-        text: b.text || '',
-        vi: b.vi || ''
-      };
-    });
+      });
 
     const compactSugs = (Array.isArray(anchor.suggestions) ? anchor.suggestions : (ch.suggestions || [])).map((s, idx) => ({
       index: idx,

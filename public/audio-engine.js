@@ -677,20 +677,37 @@
 
   /* ==================== API TTS SYNTHESIS (SERVER + GITHUB PAGES) ==================== */
 
-  function getStoredGeminiCredentials(apiConfig, legacyApi) {
+  function getStoredGeminiCredentials(apiConfig, legacyApi, opts = {}) {
     const keys = [];
-    const primary = String(apiConfig?.providers?.gemini?.apiKey || '').trim();
-    if (primary) keys.push(primary);
     if (Array.isArray(legacyApi?.geminiKeys)) {
       legacyApi.geminiKeys.forEach((k) => {
         const val = String(k?.key || '').trim();
         if (val && k?.enabled !== false && !keys.includes(val)) keys.push(val);
       });
     }
+    const primary = String(apiConfig?.providers?.gemini?.apiKey || '').trim();
+    if (primary && !keys.includes(primary)) keys.unshift(primary);
+
+    const allKeys = [...keys];
+    let orderedKeys = keys;
+    if (opts && opts.rotateNextKey && keys.length > 1) {
+      let startIdx = 0;
+      const lastKey = String(legacyApi?.lastUsedGeminiKey || '').trim();
+      const lastKeyIdx = lastKey ? keys.indexOf(lastKey) : -1;
+      if (lastKeyIdx >= 0) {
+        startIdx = (lastKeyIdx + 1) % keys.length;
+      } else if (Number.isFinite(Number(legacyApi?.ttsRrIndex))) {
+        startIdx = Math.abs(Math.floor(Number(legacyApi.ttsRrIndex))) % keys.length;
+      } else if (Number.isFinite(Number(legacyApi?.rrIndex))) {
+        startIdx = (Math.abs(Math.floor(Number(legacyApi.rrIndex))) + 1) % keys.length;
+      }
+      orderedKeys = [...keys.slice(startIdx), ...keys.slice(0, startIdx)];
+    }
+
     const endpoint = String(
       apiConfig?.providers?.gemini?.endpoint || 'https://generativelanguage.googleapis.com/v1beta/models'
     ).trim().replace(/\/+$/, '');
-    return { apiKey: keys[0] || '', apiKeys: keys, endpoint };
+    return { apiKey: orderedKeys[0] || '', apiKeys: orderedKeys, allKeys, endpoint };
   }
 
   function readApiClientRuntime() {
@@ -891,7 +908,7 @@
     throw lastErr || new Error('Không thể tổng hợp giọng đọc AI.');
   }
 
-  async function synthesizeAiSpeech({ text, plainText, voiceName, styleDesc, multiSpeaker, apiConfig, legacyApi, signal, timeoutMs, maxKeys }) {
+  async function synthesizeAiSpeech({ text, plainText, voiceName, styleDesc, multiSpeaker, apiConfig, legacyApi, signal, timeoutMs, maxKeys, rotateNextKey = false, onKeyMutate = null }) {
     const apiClient = global.NshnApiClient;
     let info = readApiClientRuntime();
     if (apiClient && !info.serverChecked && typeof apiClient.probeServerBackend === 'function') {
@@ -901,11 +918,24 @@
     const serverBackendAvailable = !!info.serverBackendAvailable;
     const serverReady = !!info.serverGeminiReady;
 
-    const { apiKeys, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
-    const keyCap = Math.max(2, Math.min(14, Number(maxKeys) || 2));
+    const { apiKeys, allKeys, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi, { rotateNextKey });
+    const defaultCap = rotateNextKey ? Math.max(14, apiKeys.length) : 2;
+    const keyCap = Math.max(1, Math.min(Math.max(14, apiKeys.length), Number(maxKeys) || defaultCap));
     const cappedKeys = apiKeys.slice(0, keyCap);
     let lastErr = null;
     let saw429 = false;
+
+    const markUsedKey = (usedKey) => {
+      if (!legacyApi || !usedKey) return;
+      legacyApi.lastUsedGeminiKey = usedKey;
+      const idxInAll = Array.isArray(allKeys) ? allKeys.indexOf(usedKey) : -1;
+      if (idxInAll >= 0 && allKeys.length > 0) {
+        legacyApi.ttsRrIndex = (idxInAll + 1) % allKeys.length;
+      }
+      if (typeof onKeyMutate === 'function') {
+        try { onKeyMutate(); } catch (_) {}
+      }
+    };
 
     if (serverBackendAvailable && (serverReady || cappedKeys.length > 0)) {
       const candidates = cappedKeys.length > 0 ? [...cappedKeys, ...(serverReady ? [''] : [])] : [''];
@@ -922,7 +952,7 @@
         }
         triedAny = true;
         try {
-          return await synthesizeViaServerRoute({
+          const out = await synthesizeViaServerRoute({
             text,
             plainText,
             voiceName,
@@ -932,6 +962,8 @@
             signal,
             timeoutMs
           });
+          markUsedKey(candidateKey);
+          return out;
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
           if (err?.status === 429) {
@@ -966,7 +998,7 @@
         }
         triedAny = true;
         try {
-          return await synthesizeViaDirectGemini({
+          const out = await synthesizeViaDirectGemini({
             text,
             plainText,
             voiceName,
@@ -977,6 +1009,8 @@
             signal,
             timeoutMs
           });
+          markUsedKey(candidateKey);
+          return out;
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
           if (err?.status === 429) saw429 = true;

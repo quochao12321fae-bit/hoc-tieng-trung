@@ -2660,8 +2660,15 @@
             err.code = 'USER_CANCELLED';
             throw err;
           }
+          if (legacyApiState && kObj && kObj.key) {
+            legacyApiState.lastUsedGeminiKey = kObj.key;
+          }
           try {
-            return await callGeminiSingleKey(kObj, gemCfg, systemPrompt, userPrompt, opts);
+            const result = await callGeminiSingleKey(kObj, gemCfg, systemPrompt, userPrompt, opts);
+            if (legacyApiState && kObj && kObj.key) {
+              legacyApiState.lastUsedGeminiKey = kObj.key;
+            }
+            return result;
           } catch (e) {
             if (e && e.code === 'USER_CANCELLED') throw e;
             errors.push(e.message);

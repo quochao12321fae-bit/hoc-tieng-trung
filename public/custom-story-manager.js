@@ -363,14 +363,16 @@
     const summaryText = pickFirstStr(rawCh, ['summary', 'recap'], '') ||
       stripMarkup(firstDialogue?.vi || blocks[0]?.text || `Chương ${chapterNumber}`).slice(0, 140);
 
+    const cleanBlocks = blocks.filter((b) => b && !/thought|monologue|inner|nội\s*tâm|độc\s*thoại/i.test(String(b.type || '')));
+
     return {
       id: rawCh.id ? String(rawCh.id) : `ch_custom_${Date.now()}_${chapterNumber}_${Math.random().toString(36).slice(2, 6)}`,
       number: Number(rawCh.number) || chapterNumber,
       title: pickFirstStr(rawCh, ['title', 'chapterTitle', 'name'], `Chương ${chapterNumber}`),
       timeLocation: pickFirstStr(rawCh, ['timeLocation', 'location', 'setting', 'time'], 'Bối cảnh tự chọn'),
       sensory: pickFirstStr(rawCh, ['sensory', 'atmosphere', 'mood'], ''),
-      innerThought: pickFirstStr(rawCh, ['innerThought', 'thought', 'monologue'], ''),
-      blocks,
+      innerThought: '',
+      blocks: cleanBlocks,
       suggestions: defaultSuggestions,
       summary: summaryText,
       createdAt: Number(rawCh.createdAt) || Date.now()
@@ -635,7 +637,6 @@
           title: 'Chương 1: Chén trà nóng ngày mưa',
           timeLocation: '20:15 · Quán trà Thanh Phong, Thượng Hải',
           sensory: 'Tiếng mưa gõ nhẹ lên mái hiên, hương trà ô long ấm áp lan khắp gian phòng gỗ.',
-          innerThought: 'Đây là cơ hội tốt để mình tập gọi món và bắt chuyện tự nhiên bằng tiếng Trung.',
           summary: 'Lâm An vào quán trà trú mưa, làm quen với chị Tô và gọi ấm trà ô long nóng.',
           blocks: [
             {
@@ -718,7 +719,6 @@
         title: ch.title || `Chương ${idx + 1}`,
         timeLocation: ch.timeLocation || '',
         sensory: ch.sensory || '',
-        innerThought: ch.innerThought || '',
         summary: ch.summary || '',
         blocks: (Array.isArray(ch.blocks) ? ch.blocks : []).map((b) => (
           b.type === 'dialogue'
@@ -776,7 +776,6 @@ CẤU TRÚC JSON CHUẨN:
       "title": "Chương ${nextNum}: Tên chương",
       "timeLocation": "Thời gian · Địa điểm",
       "sensory": "1 câu gợi không khí cảnh vật",
-      "innerThought": "1 câu nội tâm nhân vật chính",
       "summary": "Tóm tắt ngắn 1-2 câu của chương này",
       "blocks": [
         { "type": "narrative", "text": "Đoạn dẫn chuyện có xen {{từ vựng|pinyin|nghĩa}}..." },
