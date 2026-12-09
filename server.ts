@@ -621,8 +621,8 @@ async function startServer() {
     const style = typeof body.style === 'string' ? body.style.trim().slice(0, 260) : '';
     const rawMulti = body.multiSpeaker || null;
 
-    if (!text || text.length > 3600) {
-      res.status(400).json({ error: 'Nội dung phát âm không hợp lệ hoặc vượt quá 3600 ký tự.', code: 'INVALID_INPUT' });
+    if (!text || text.length > 6000) {
+      res.status(400).json({ error: 'Nội dung phát âm không hợp lệ hoặc vượt quá 6000 ký tự.', code: 'INVALID_INPUT' });
       return;
     }
 
@@ -724,7 +724,7 @@ async function startServer() {
       }
     }
 
-    const singleText = plainText.slice(0, 3600);
+    const singleText = plainText.slice(0, 6000);
     for (const model of DEFAULT_TTS_MODELS) {
       const isGemini38 = model.startsWith('gemini-3.8');
       const parts = isGemini38

@@ -910,6 +910,25 @@
     .scene-enter {
       animation: 0.22s cubic-bezier(0.16, 1, 0.3, 1) both fadeSlideUp;
     }
+    .audio-seg-active {
+      outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+      outline-offset: 2px;
+      background-color: color-mix(in srgb, var(--accent) 9%, var(--bg-card)) !important;
+      border-radius: 0.75rem;
+      transition: outline-color 0.2s ease, background-color 0.2s ease;
+    }
+    .sensory-block-box {
+      background-color: color-mix(in srgb, #0284c7 8%, var(--bg-subtle));
+      border: 1px solid color-mix(in srgb, #0284c7 24%, var(--border));
+      border-radius: 0.75rem;
+    }
+    @keyframes bannerDropIn {
+      0% { opacity: 0; transform: translate(-50%, -10px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    #global-error-banner:not(.hidden) {
+      animation: 0.2s cubic-bezier(0.16, 1, 0.3, 1) both bannerDropIn;
+    }
   </style>
 </head>
 <body data-theme="giay-co-dien" data-layout-mode="standard" data-pinyin-mode="always">
@@ -966,6 +985,24 @@
 <!-- OFFLINE NOTICE BAR -->
 <div id="offline-banner" class="hidden bg-amber-600 text-white text-xs font-semibold text-center py-1.5 px-3 shrink-0">
   Bạn đang ngoại tuyến — Dữ liệu đọc truyện &amp; ôn thẻ Offline vẫn khả dụng, gọi AI cần có mạng.
+</div>
+
+<!-- GLOBAL FLOATING ERROR / WARNING BANNER -->
+<div id="global-error-banner" role="alert" aria-live="assertive" class="hidden fixed left-1/2 -translate-x-1/2 z-[70] w-[min(94vw,560px)] rounded-2xl border shadow-2xl px-3.5 py-3 flex items-start gap-2.5 text-xs sm:text-sm" style="top: calc(env(safe-area-inset-top, 0px) + 58px); background-color: #991b1b; border-color: #ef4444; color: #ffffff;">
+  <span id="geb-icon" class="shrink-0 mt-0.5"><svg class="icon-svg" width="17" height="17" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
+  <div class="min-w-0 flex-1 space-y-1">
+    <div id="geb-title" class="font-bold leading-snug">Thông báo lỗi hệ thống</div>
+    <div id="geb-detail" class="text-[11.5px] sm:text-xs opacity-95 leading-relaxed break-words"></div>
+    <div id="geb-actions" class="hidden pt-1 flex flex-wrap items-center gap-1.5">
+      <button type="button" id="geb-api-btn" onclick="dismissGlobalError(); openStudioModal('api')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/15 hover:bg-white/25 text-white border border-white/30 inline-flex items-center gap-1">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        <span>Mở Kho API Key</span>
+      </button>
+    </div>
+  </div>
+  <button type="button" onclick="dismissGlobalError()" class="shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-white/15 transition" title="Đóng thông báo" aria-label="Đóng thông báo">
+    <svg class="icon-svg" width="15" height="15" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+  </button>
 </div>
 
 <!-- ==================== VIEW 1: HOME / LIFE LIBRARY ==================== -->
@@ -1091,14 +1128,18 @@
   <!-- Passive Listening Auto-Play Bar (Media Session API · 0 Extra API) -->
   <div id="passive-player-bar" class="hidden border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px] max-w-full min-w-0" style="background-color: var(--bg-subtle); border-color: var(--border);">
     <div class="flex items-center gap-1.5 min-w-0 flex-1">
-      <button type="button" onclick="stepPassiveAutoPlay(-1)" class="icon-btn-sm shrink-0" title="Câu trước" aria-label="Câu trước">
+      <button type="button" onclick="stepPassiveAutoPlay(-1)" class="icon-btn-sm shrink-0" title="Đoạn trước" aria-label="Đoạn trước">
         <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5"/></svg>
       </button>
       <button type="button" id="btn-passive-playpause" onclick="togglePassiveAutoPlayRun()" class="btn-primary px-2.5 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
         <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
         <span>Phát tự động</span>
       </button>
-      <button type="button" onclick="stepPassiveAutoPlay(1)" class="icon-btn-sm shrink-0" title="Câu tiếp" aria-label="Câu tiếp">
+      <button type="button" id="btn-passive-play-all" onclick="togglePlayAllChapters()" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap" title="Nghe toàn bộ từ Chương 1 đến chương cuối liên tục">
+        <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+        <span>Nghe toàn bộ</span>
+      </button>
+      <button type="button" onclick="stepPassiveAutoPlay(1)" class="icon-btn-sm shrink-0" title="Đoạn tiếp" aria-label="Đoạn tiếp">
         <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19"/></svg>
       </button>
       <button type="button" onclick="stopPassiveAutoPlay()" class="icon-btn-sm icon-btn-danger shrink-0" title="Dừng phát" aria-label="Dừng phát">
@@ -1112,7 +1153,7 @@
         <button type="button" id="passive-rate-10" onclick="setPassiveRate(1.0)" class="px-1.5 py-0.5 rounded font-semibold btn-primary">1.0×</button>
         <button type="button" id="passive-rate-115" onclick="setPassiveRate(1.15)" class="px-1.5 py-0.5 rounded font-semibold">1.15×</button>
       </div>
-      <button type="button" id="passive-opt-pause" onclick="togglePassiveOption('shadowPause')" class="btn-primary px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Nghỉ 1.5 giây sau mỗi câu để nói nhại (Shadowing)">Nghỉ 1.5s</button>
+      <button type="button" id="passive-opt-pause" onclick="togglePassiveOption('shadowPause')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Nghỉ 1.5 giây sau mỗi câu để nói nhại (Shadowing)">Nghỉ 1.5s</button>
       <button type="button" id="passive-opt-repeat" onclick="togglePassiveOption('repeat2x')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Lặp lại mỗi câu tiếng Trung 2 lần">Lặp 2×</button>
       <button type="button" id="passive-opt-vi" onclick="togglePassiveOption('readVi')" class="btn-outline px-2 py-0.5 rounded-lg font-semibold whitespace-nowrap" title="Đọc thêm nghĩa tiếng Việt sau câu tiếng Trung">Đọc nghĩa VI</button>
     </div>
@@ -1122,13 +1163,19 @@
   <div id="story-workspace" class="flex-1 min-h-0 flex overflow-hidden relative max-w-6xl w-full mx-auto min-w-0">
     <!-- Left Column (Standard 3-Column on Tablet/Desktop): Chapter Navigation -->
     <aside id="story-chapter-nav" class="flex-col border-r shrink-0 min-h-0 overflow-hidden" style="background-color: var(--bg-card); border-color: var(--border);">
-      <div class="p-3 border-b flex items-center justify-between gap-1.5" style="border-color: var(--border);">
-        <div class="min-w-0">
-          <div class="font-bold text-xs section-heading" style="color: var(--text-main);">
-            <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
-            <span class="truncate">Mục lục chương</span>
+      <div class="p-3 border-b space-y-2" style="border-color: var(--border);">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="min-w-0">
+            <div class="font-bold text-xs section-heading" style="color: var(--text-main);">
+              <svg class="icon-svg" width="14" height="14" viewBox="0 0 24 24" style="color: var(--accent);"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+              <span class="truncate">Mục lục chương</span>
+            </div>
+            <div id="story-chapter-nav-meta" class="text-[10.5px] opacity-65 mt-0.5 truncate">0 chương</div>
           </div>
-          <div id="story-chapter-nav-meta" class="text-[10.5px] opacity-65 mt-0.5 truncate">0 chương</div>
+          <button type="button" id="btn-toc-play-all" onclick="togglePlayAllChapters()" class="btn-outline px-2 py-1 rounded-lg text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 whitespace-nowrap" title="Nghe toàn bộ từ Chương 1 đến chương cuối liên tục">
+            <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+            <span>Nghe toàn bộ</span>
+          </button>
         </div>
       </div>
       <div id="story-chapter-nav-list" translate="no" class="flex-1 overflow-y-auto p-2 space-y-1.5 text-xs"></div>
@@ -1386,6 +1433,8 @@
         <div id="wi-zh" class="zh-font text-3xl font-bold leading-none" style="color: var(--text-main);">眼睛</div>
         <div class="flex items-center flex-wrap gap-1.5 mt-1">
           <span id="wi-py" class="text-sm font-medium" style="color: var(--accent);">yǎnjīng</span>
+          <span id="wi-hv" class="text-xs font-medium opacity-75"></span>
+          <span id="wi-pos" class="text-xs opacity-65"></span>
           <span id="wi-hsk" class="text-xs font-medium opacity-65"></span>
         </div>
       </div>
@@ -2476,16 +2525,16 @@
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
 <script src="./api-client.js?v=13"></script>
-<script src="./audio-engine.js?v=16"></script>
+<script src="./audio-engine.js?v=17"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
-<script src="./pwa-cache-manager.js?v=4"></script>
+<script src="./pwa-cache-manager.js?v=5"></script>
 <script src="./custom-story-manager.js?v=1"></script>
 <script src="./assistant-chat.js?v=2"></script>
 <script src="./level-adapter.js?v=3"></script>
 <script src="./hanzi-writer-studio.js?v=4"></script>
 <script src="./hanli-demo.js?v=1"></script>
 <script src="./hsk-curriculum-data.js?v=1"></script>
-<script src="./hsk-course-ui.js?v=2"></script>
+<script src="./hsk-course-ui.js?v=3"></script>
 <script>
 /* ============================================================================
  * 1. CONSTANTS, DUAL STORAGE (IndexedDB + localStorage) & DEFAULT DATA
@@ -2789,7 +2838,7 @@ function defaultState() {
         useApiForLongDialogue: true,
         passiveOptions: {
           rate: 1.0,
-          shadowPause: true,
+          shadowPause: false,
           repeat2x: false,
           readVi: false
         }
@@ -3292,6 +3341,104 @@ function showToast(msg, duration = 3200) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), duration);
 }
 
+let globalErrorTimer = null;
+function classifyErrorForBanner(errOrMsg, fallbackTitle = 'Thông báo lỗi') {
+  const rawMsg = typeof errOrMsg === 'string'
+    ? errOrMsg
+    : String(errOrMsg?.message || errOrMsg || 'Đã xảy ra lỗi không xác định.');
+  const code = String(errOrMsg?.code || '').toUpperCase();
+  const status = Number(errOrMsg?.status || 0);
+  const low = rawMsg.toLowerCase();
+
+  if (navigator.onLine === false || code === 'OFFLINE' || low.includes('failed to fetch') || low.includes('networkerror')) {
+    return {
+      title: fallbackTitle,
+      detail: 'Mất kết nối mạng hoặc không gọi được máy chủ API. Dữ liệu đã lưu cục bộ vẫn dùng bình thường; hãy kiểm tra Wi-Fi/4G rồi thử lại.',
+      severity: 'warn',
+      showApiBtn: false
+    };
+  }
+  if (code === 'INCOMPLETE_AUDIO') {
+    return {
+      title: fallbackTitle,
+      detail: rawMsg || 'Không thể tạo đủ âm thanh cho chương này do giới hạn API hoặc mạng yếu. Hệ thống chưa lưu bản lỗi và sẽ dùng giọng máy dự phòng. Vui lòng thử lại sau!',
+      severity: 'warn',
+      showApiBtn: false
+    };
+  }
+  if (code === 'NO_API_KEY' || low.includes('chưa cấu hình api key') || low.includes('chưa có gemini api key') || low.includes('api key')) {
+    return {
+      title: fallbackTitle,
+      detail: `${rawMsg} Hãy mở Kho API Key để nạp hoặc bật nguồn AI dự phòng.`,
+      severity: 'error',
+      showApiBtn: true
+    };
+  }
+  if (status === 429 || code === 'ALL_KEYS_429' || low.includes('429') || low.includes('quota') || low.includes('resource_exhausted') || low.includes('hết hạn mức')) {
+    return {
+      title: fallbackTitle,
+      detail: 'API Key đang quá tải hoặc hết hạn mức (HTTP 429). Hãy chờ 30–60 giây, thêm API Key xoay vòng hoặc bật OpenRouter/Groq trong Kho API Key.',
+      severity: 'error',
+      showApiBtn: true
+    };
+  }
+  if (low.includes('timeout') || low.includes('quá thời gian') || low.includes('aborted')) {
+    return {
+      title: fallbackTitle,
+      detail: 'Yêu cầu phản hồi quá lâu do mạng yếu hoặc AI đang bận. Bạn có thể bấm thử lại ngay.',
+      severity: 'warn',
+      showApiBtn: false
+    };
+  }
+  if (low.includes('json') || low.includes('cú pháp') || low.includes('định dạng')) {
+    return {
+      title: fallbackTitle,
+      detail: `${rawMsg} Hãy thử gọi lại một lần nữa để AI trả dữ liệu đầy đủ.`,
+      severity: 'warn',
+      showApiBtn: false
+    };
+  }
+  return {
+    title: fallbackTitle,
+    detail: rawMsg,
+    severity: 'error',
+    showApiBtn: status === 401 || status === 403 || low.includes('unauthorized') || low.includes('invalid')
+  };
+}
+
+function showGlobalError(title, errOrDetail, opts = {}) {
+  const el = document.getElementById('global-error-banner');
+  const titleEl = document.getElementById('geb-title');
+  const detailEl = document.getElementById('geb-detail');
+  const actionsEl = document.getElementById('geb-actions');
+  if (!el || !titleEl || !detailEl) {
+    showToast(`${title}: ${typeof errOrDetail === 'string' ? errOrDetail : (errOrDetail?.message || '')}`, 5200);
+    return;
+  }
+  const info = classifyErrorForBanner(errOrDetail, title || 'Cảnh báo hệ thống');
+  const severity = opts.severity || info.severity || 'error';
+  const showApiBtn = typeof opts.showApiBtn === 'boolean' ? opts.showApiBtn : info.showApiBtn;
+
+  el.style.backgroundColor = severity === 'warn' ? '#b45309' : '#991b1b';
+  el.style.borderColor = severity === 'warn' ? '#f59e0b' : '#ef4444';
+  titleEl.textContent = info.title;
+  detailEl.textContent = info.detail;
+  if (actionsEl) actionsEl.classList.toggle('hidden', !showApiBtn);
+
+  el.classList.remove('hidden');
+  clearTimeout(globalErrorTimer);
+  const autoHideMs = Number(opts.duration) || 9000;
+  globalErrorTimer = setTimeout(() => {
+    el.classList.add('hidden');
+  }, autoHideMs);
+}
+
+function dismissGlobalError() {
+  const el = document.getElementById('global-error-banner');
+  if (el) el.classList.add('hidden');
+  clearTimeout(globalErrorTimer);
+}
+
 function openModal(id) {
   const el = document.getElementById(id);
   if (el) el.classList.remove('hidden');
@@ -3346,7 +3493,7 @@ function acquireBusy(scope, forceIfStuck = true, maxWaitMs = BUSY_WATCHDOG_MS) {
   b.watchdogTimer = setTimeout(() => {
     if (b.active && b.controller === controller) {
       cancelScopeRun(scope, true);
-      showToast('Yêu cầu mất quá lâu nên đã tự động đặt lại trạng thái. Bạn có thể bấm gửi lại ngay.', 4500);
+      showGlobalError('Yêu cầu phản hồi quá lâu', 'Hệ thống đã tự động đặt lại trạng thái chờ để tránh bị treo. Bạn có thể bấm gửi lại ngay.', { severity: 'warn' });
     }
   }, Math.max(20000, Number(maxWaitMs) || BUSY_WATCHDOG_MS));
   return controller;
@@ -6013,6 +6160,8 @@ function lookupUniformPinyin(zh) {
     const py = window.NshnPinyin.toPinyin(clean);
     if (py) return py;
   }
+  const analyzedHit = window.NshnPwaCache?.getAnalyzedWordEntry?.(clean) || null;
+  if (analyzedHit?.py) return analyzedHit.py;
   const dictHit = offlineHskDictMap.get(clean) || storyTagDictMap.get(clean);
   if (dictHit?.py) return dictHit.py;
   const cached = appState.wordCache[clean] || WORD_CONTEXT_CACHE[clean];
@@ -6020,7 +6169,7 @@ function lookupUniformPinyin(zh) {
   if (typeof NAME_CHAR_MAP !== 'undefined') {
     const chars = Array.from(clean);
     const parts = chars.map((ch) => {
-      const hit = offlineHskDictMap.get(ch) || appState.wordCache[ch] || WORD_CONTEXT_CACHE[ch] || NAME_CHAR_MAP[ch];
+      const hit = window.NshnPwaCache?.getAnalyzedWordEntry?.(ch) || offlineHskDictMap.get(ch) || appState.wordCache[ch] || WORD_CONTEXT_CACHE[ch] || NAME_CHAR_MAP[ch];
       return hit?.py || '';
     });
     if (parts.every(Boolean)) return parts.join(' ');
@@ -6030,22 +6179,26 @@ function lookupUniformPinyin(zh) {
 
 function lookupOfflineDictEntry(zh, hintPy = '', hintVi = '', effHsk = null) {
   const clean = stripRichMarkup(zh || '').trim();
-  if (!clean) return { zh: '', py: '', vi: '', hsk: null, source: 'none' };
+  if (!clean) return { zh: '', py: '', hv: '', vi: '', pos: '', hsk: null, nuance: '', source: 'none' };
   const activeHsk = effHsk || normalizeHskLevel(getActiveLife()?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
   const hskKey = `${clean}|${activeHsk}`;
+  const analyzedHit = window.NshnPwaCache?.getAnalyzedWordEntry?.(clean) || null;
   const wordCached = appState.wordCache?.[hskKey] || appState.wordCache?.[clean] || WORD_CONTEXT_CACHE?.[clean] || null;
   const dictHit = offlineHskDictMap.get(clean) || null;
   const storyHit = storyTagDictMap.get(clean) || null;
   const savedHit = getUnifiedVocabEntries().find((u) => stripRichMarkup(u.v.zh || '') === clean)?.v || null;
 
-  let resolvedPy = String(hintPy || wordCached?.py || dictHit?.py || storyHit?.py || savedHit?.py || lookupUniformPinyin(clean) || '').trim();
-  let resolvedVi = String(hintVi || wordCached?.vi || dictHit?.vi || storyHit?.vi || savedHit?.vi || '').trim();
-  const resolvedHsk = dictHit?.hsk ? Number(dictHit.hsk) : null;
+  let resolvedPy = String(hintPy || analyzedHit?.py || wordCached?.py || dictHit?.py || storyHit?.py || savedHit?.py || lookupUniformPinyin(clean) || '').trim();
+  let resolvedVi = String(hintVi || analyzedHit?.vi || wordCached?.vi || dictHit?.vi || storyHit?.vi || savedHit?.vi || '').trim();
+  const resolvedHv = String(analyzedHit?.hv || wordCached?.hv || '').trim();
+  const resolvedPos = String(analyzedHit?.pos || wordCached?.pos || '').trim();
+  const resolvedNuance = String(analyzedHit?.nuance || wordCached?.nuance || '').trim();
+  const resolvedHsk = (analyzedHit?.hsk ? Number(analyzedHit.hsk) : null) || (dictHit?.hsk ? Number(dictHit.hsk) : null);
 
   // Fallback character-by-character compound gloss if full word not in mini dict yet (0 API)
   if (!resolvedVi && clean.length >= 2 && clean.length <= 4) {
     const charGlosses = Array.from(clean).map((ch) => {
-      const hit = offlineHskDictMap.get(ch) || storyTagDictMap.get(ch);
+      const hit = window.NshnPwaCache?.getAnalyzedWordEntry?.(ch) || offlineHskDictMap.get(ch) || storyTagDictMap.get(ch);
       return hit?.vi ? String(hit.vi).split(/[;,/]/)[0].trim() : '';
     });
     if (charGlosses.every(Boolean)) {
@@ -6054,12 +6207,13 @@ function lookupOfflineDictEntry(zh, hintPy = '', hintVi = '', effHsk = null) {
   }
 
   let source = 'pinyin';
-  if (dictHit?.vi) source = 'offline_dict';
+  if (analyzedHit?.vi) source = 'analyzed_cache';
+  else if (dictHit?.vi) source = 'offline_dict';
   else if (hintVi || storyHit?.vi) source = 'story_tag';
   else if (wordCached?.vi) source = 'cache';
   else if (savedHit?.vi) source = 'notebook';
 
-  return { zh: clean, py: resolvedPy, vi: resolvedVi, hsk: resolvedHsk, source };
+  return { zh: clean, py: resolvedPy, hv: resolvedHv, vi: resolvedVi, pos: resolvedPos, hsk: resolvedHsk, nuance: resolvedNuance, source };
 }
 
 function sanitizeRichMarkupForRender(input) {
@@ -6157,10 +6311,11 @@ function renderPlainWithHanziClick(chunk) {
     }
     for (const tk of tokens) {
       const zh = tk.zh;
+      const analyzedHit = window.NshnPwaCache?.getAnalyzedWordEntry?.(zh) || null;
       const dictHit = offlineHskDictMap.get(zh) || storyTagDictMap.get(zh);
       const cached = appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh];
-      const py = String(tk.py || dictHit?.py || cached?.py || lookupUniformPinyin(zh) || '').trim();
-      const vi = String(dictHit?.vi || cached?.vi || '').trim();
+      const py = String(tk.py || analyzedHit?.py || dictHit?.py || cached?.py || lookupUniformPinyin(zh) || '').trim();
+      const vi = String(analyzedHit?.vi || dictHit?.vi || cached?.vi || '').trim();
       out += `<ruby class="zh-token" data-zh="${esc(zh)}" data-py="${esc(py)}" data-vi="${esc(vi)}" onclick="inspectWord(this.dataset.zh, this.dataset.py, this.dataset.vi)">${esc(zh)}${py ? `<rt>${esc(py)}</rt>` : ''}</ruby>`;
     }
     last = hanziRe.lastIndex;
@@ -6533,12 +6688,15 @@ async function inspectWord(zh, py, vi, opts = {}) {
     ? (appState.wordCache[hskCacheKey] || appState.wordCache[zh] || WORD_CONTEXT_CACHE[zh])
     : null;
 
-  // Resolve instant offline lookup FIRST (0ms, 0 API)
+  // Resolve instant offline lookup FIRST (0ms, 0 API: analyzed_words_cache + hsk-dict.json + Sổ Tay)
   const offlineInfo = lookupOfflineDictEntry(zh, py, vi, effHsk);
+  const analyzedCached = !opts.forceRefresh ? (window.NshnPwaCache?.getAnalyzedWordEntry?.(zh) || null) : null;
   currentInspectWord = {
     zh: offlineInfo.zh || zh,
     py: offlineInfo.py || memCached?.py || '',
+    hv: offlineInfo.hv || memCached?.hv || '',
     vi: offlineInfo.vi || memCached?.vi || '',
+    pos: offlineInfo.pos || memCached?.pos || '',
     hsk: offlineInfo.hsk || null
   };
 
@@ -6548,6 +6706,10 @@ async function inspectWord(zh, py, vi, opts = {}) {
 
   document.getElementById('wi-zh').textContent = currentInspectWord.zh;
   document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
+  const wiHvEl = document.getElementById('wi-hv');
+  if (wiHvEl) wiHvEl.textContent = currentInspectWord.hv ? `· Hán Việt: ${currentInspectWord.hv}` : '';
+  const wiPosEl = document.getElementById('wi-pos');
+  if (wiPosEl) wiPosEl.textContent = currentInspectWord.pos ? `· ${currentInspectWord.pos}` : '';
   const wiHskEl = document.getElementById('wi-hsk');
   if (wiHskEl) {
     wiHskEl.textContent = currentInspectWord.hsk ? `· HSK ${currentInspectWord.hsk}` : '';
@@ -6564,16 +6726,24 @@ async function inspectWord(zh, py, vi, opts = {}) {
     renderWordContexts(memCached.contexts, { allowRefresh: true });
     return;
   }
+  if (analyzedCached && Array.isArray(analyzedCached.contexts) && analyzedCached.contexts.length) {
+    renderWordContexts(analyzedCached.contexts, { allowRefresh: true });
+    return;
+  }
 
-  // Check Batch Vocab IndexedDB cache (1-call chapter analysis, LRU 1000) -> 0 API calls
+  // Check Batch Vocab IndexedDB cache (1-call chapter analysis, LRU 1500) -> 0 API calls
   if (!opts.forceRefresh && window.NshnPwaCache?.getCachedVocabBatchEntry) {
     try {
       const batchCached = await window.NshnPwaCache.getCachedVocabBatchEntry(zh, effHsk);
       if (batchCached && Array.isArray(batchCached.contexts) && batchCached.contexts.length && currentInspectWord.zh === zh) {
         appState.wordCache[hskCacheKey] = batchCached;
         currentInspectWord.py = batchCached.py || currentInspectWord.py;
+        currentInspectWord.hv = batchCached.hv || currentInspectWord.hv;
+        currentInspectWord.pos = batchCached.pos || currentInspectWord.pos;
         currentInspectWord.vi = batchCached.vi || currentInspectWord.vi;
         document.getElementById('wi-py').textContent = currentInspectWord.py || '—';
+        if (wiHvEl && currentInspectWord.hv) wiHvEl.textContent = `· Hán Việt: ${currentInspectWord.hv}`;
+        if (wiPosEl && currentInspectWord.pos) wiPosEl.textContent = `· ${currentInspectWord.pos}`;
         document.getElementById('wi-vi').textContent = currentInspectWord.vi || '—';
         renderWordContexts(batchCached.contexts, { allowRefresh: true });
         return;
@@ -6660,13 +6830,19 @@ Trả về JSON đúng cấu trúc:
     });
     const parsed = extractCleanJSON(res.text);
     const entry = {
-      hsk: effHsk,
+      zh,
+      hsk: parsed.hsk || effHsk,
       py: parsed.py || currentInspectWord.py || '',
+      hv: parsed.hv || currentInspectWord.hv || '',
       vi: parsed.vi || currentInspectWord.vi || '',
+      pos: parsed.pos || currentInspectWord.pos || '',
       contexts: Array.isArray(parsed.contexts) ? parsed.contexts : []
     };
     appState.wordCache[hskCacheKey] = entry;
     appState.wordCache[zh] = entry;
+    if (window.NshnPwaCache?.saveAnalyzedWordsCache) {
+      window.NshnPwaCache.saveAnalyzedWordsCache([entry]);
+    }
     if (adapter?.putCachedWordContext) {
       adapter.putCachedWordContext(zh, effHsk, entry).catch(() => {});
     }
@@ -6680,11 +6856,14 @@ Trả về JSON đúng cấu trúc:
       renderWordContexts(entry.contexts, { allowRefresh: true });
     }
   } catch (e) {
-    if (e?.code !== 'USER_CANCELLED' && currentInspectWord.zh === zh) {
-      list.innerHTML = `<div class="subtle p-3 text-xs text-rose-600 space-y-2">
-        <div class="inline-flex items-center gap-1.5">${ico('alert', 14)}<span>Không tải được 4 ví dụ: ${esc(e.message)}</span></div>
-        <button type="button" onclick="loadWordAiContexts(true)" class="btn-outline px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5">${ico('refresh', 13)}<span>Thử lại</span></button>
-      </div>`;
+    if (e?.code !== 'USER_CANCELLED') {
+      showGlobalError('Lỗi tra 4 ví dụ hoàn cảnh', e);
+      if (currentInspectWord.zh === zh) {
+        list.innerHTML = `<div class="subtle p-3 text-xs text-rose-600 space-y-2">
+          <div class="inline-flex items-center gap-1.5">${ico('alert', 14)}<span>Không tải được 4 ví dụ: ${esc(e.message)}</span></div>
+          <button type="button" onclick="loadWordAiContexts(true)" class="btn-outline px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1.5">${ico('refresh', 13)}<span>Thử lại</span></button>
+        </div>`;
+      }
     }
   } finally {
     if (busyState.word.controller === wordCtrl) releaseBusy('word', false);
@@ -6725,6 +6904,7 @@ function getHskCourseDeps() {
     getAppState: () => appState,
     saveState: (immediate) => saveState(Boolean(immediate)),
     showToast: (msg) => showToast(msg),
+    showGlobalError: (title, err, opts) => showGlobalError(title, err, opts),
     playUiSfx: (name) => playUiSfx(name),
     speakZh: (text, rate, roleHint, opts) => speakZh(text, rate, roleHint, opts),
     openHanziPractice: (zh, py, vi, ctx) => openHanziPractice(zh, py, vi, ctx),
@@ -6899,6 +7079,11 @@ function enterLife(id) {
     try { window.NshnPwaCache?.stopChapterSegmentPlayback?.(); } catch (_) {}
     try { window.NshnAudioEngine?.stopAll?.(); } catch (_) {}
     try { window.NshnPronunciationCoach?.stopClipPlayback?.(); } catch (_) {}
+  }
+  if (appState.activeLifeId !== id) {
+    activeNavChapterIdx = -1;
+    activeChapterId = '';
+    clearActiveAudioHighlight();
   }
   appState.activeLifeId = id;
   saveState();
@@ -7099,7 +7284,7 @@ async function adaptActiveStoryToConfig(opts = {}) {
       }
     } catch (e) {
       if (e.code !== 'USER_CANCELLED') {
-        showToast(`Chưa chuyển được màn mở đầu: ${e.message || 'Lỗi kết nối AI'}`);
+        showGlobalError('Chưa chuyển đổi được màn mở đầu', e);
       }
     } finally {
       activeAdaptMeta = null;
@@ -7257,7 +7442,7 @@ async function adaptActiveStoryToConfig(opts = {}) {
     showToast(`Đã áp dụng ngay ${targetHsk} · Hán ${targetDensity}% cho Chương ${ch.number || (chapterIdx + 1)}.`);
   } catch (e) {
     if (e.code !== 'USER_CANCELLED') {
-      showToast(`Chuyển đổi chương chưa thành công (${e.message || 'Lỗi AI'}). Bạn có thể bấm nút Áp dụng trên đầu chương để thử lại.`);
+      showGlobalError('Chuyển đổi cấp độ chương thất bại', e);
     }
   } finally {
     activeAdaptMeta = null;
@@ -7314,14 +7499,15 @@ function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
     if (!cleanZh || cleanZh.length > 6 || savedSet.has(cleanZh)) return;
     if (cleanZh.length === 1 && TRIVIAL_STOP_HANZI.has(cleanZh) && weightBonus < 5) return;
 
+    const analyzedHit = window.NshnPwaCache?.getAnalyzedWordEntry?.(cleanZh) || null;
     const dictHit = offlineHskDictMap.get(cleanZh);
     const storyHit = storyTagDictMap.get(cleanZh);
     const cacheHit = appState.wordCache?.[`${cleanZh}|${effHskStr}`] || appState.wordCache?.[cleanZh] || WORD_CONTEXT_CACHE?.[cleanZh];
-    const resolvedVi = String(vi || dictHit?.vi || storyHit?.vi || cacheHit?.vi || '').split('|')[0].trim();
+    const resolvedVi = String(vi || analyzedHit?.vi || dictHit?.vi || storyHit?.vi || cacheHit?.vi || '').split('|')[0].trim();
     if (!resolvedVi) return;
 
-    const resolvedPy = String(py || dictHit?.py || storyHit?.py || cacheHit?.py || lookupUniformPinyin(cleanZh) || '').trim();
-    const resolvedHsk = dictHit?.hsk ? Number(dictHit.hsk) : null;
+    const resolvedPy = String(py || analyzedHit?.py || dictHit?.py || storyHit?.py || cacheHit?.py || lookupUniformPinyin(cleanZh) || '').trim();
+    const resolvedHsk = (analyzedHit?.hsk ? Number(analyzedHit.hsk) : null) || (dictHit?.hsk ? Number(dictHit.hsk) : null);
 
     let score = weightBonus;
     if (cleanZh.length >= 2) score += 36;
@@ -7333,8 +7519,8 @@ function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
       else if (diff === 1) score += 38;
       else if (resolvedHsk > targetHskNum) score += 22;
       else score += 12;
-    } else if (storyHit || vi) {
-      score += 32;
+    } else if (analyzedHit || storyHit || vi) {
+      score += 34;
     }
 
     const prev = candidateMap.get(cleanZh);
@@ -7386,7 +7572,7 @@ function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
         const maxLen = Math.min(4, run.length - i);
         for (let len = maxLen; len >= 2; len--) {
           const sub = run.slice(i, i + len);
-          if (offlineHskDictMap.has(sub) || WORD_CONTEXT_CACHE?.[sub] || storyTagDictMap.has(sub)) {
+          if (offlineHskDictMap.has(sub) || window.NshnPwaCache?.getAnalyzedWordEntry?.(sub) || WORD_CONTEXT_CACHE?.[sub] || storyTagDictMap.has(sub)) {
             matched = sub;
             break;
           }
@@ -7396,7 +7582,7 @@ function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
           i += matched.length;
         } else {
           const single = run[i];
-          if (offlineHskDictMap.has(single)) {
+          if (offlineHskDictMap.has(single) || window.NshnPwaCache?.getAnalyzedWordEntry?.(single)) {
             recordCandidate(single, '', '', plainLine, 2);
           }
           i += 1;
@@ -7405,7 +7591,7 @@ function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
       if (window.NshnPinyin?.segmentHanziWithPinyin) {
         const segs = window.NshnPinyin.segmentHanziWithPinyin(run) || [];
         for (const tk of segs) {
-          if (tk?.zh && (offlineHskDictMap.has(tk.zh) || storyTagDictMap.has(tk.zh))) {
+          if (tk?.zh && (offlineHskDictMap.has(tk.zh) || window.NshnPwaCache?.getAnalyzedWordEntry?.(tk.zh) || storyTagDictMap.has(tk.zh))) {
             recordCandidate(tk.zh, tk.py || '', '', plainLine, 8);
           }
         }
@@ -7413,6 +7599,7 @@ function extractChapterCoreNewVocab(life, ch, maxCount = 8) {
     }
   };
 
+  if (ch.title) scanText(ch.title);
   (ch.blocks || []).forEach((b) => {
     if (b.type === 'dialogue') {
       scanText(b.zh || b.zhRaw || '');
@@ -7433,7 +7620,8 @@ function getChapterSummaryWords(life, ch, idx) {
   if (!life || !ch) return [];
   const effHsk = normalizeHskLevel(ch.configMeta?.hsk || life?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
   const dictStamp = offlineHskDictMap.size;
-  const cacheKey = `${life.id}:${ch.id || idx}:${effHsk}:${ch.adaptedAt || 0}:${(ch.blocks || []).length}:${dictStamp}`;
+  const analyzedStamp = window.NshnPwaCache?.getAnalyzedWordsCount?.() || 0;
+  const cacheKey = `${life.id}:${ch.id || idx}:${effHsk}:${ch.adaptedAt || 0}:${(ch.blocks || []).length}:${dictStamp}:${analyzedStamp}`;
   let list = CHAPTER_SUMMARY_WORDS_CACHE.get(cacheKey);
   if (!list) {
     list = extractChapterCoreNewVocab(life, ch, 8);
@@ -7514,6 +7702,7 @@ function saveAllChapterSummaryWords(chapterIdx) {
 }
 
 let activeNavChapterIdx = -1;
+let activeChapterId = '';
 
 function isProtagonistSpeaker(speakerName, life) {
   const sp = stripRichMarkup(speakerName || '').trim().toLowerCase();
@@ -7552,38 +7741,74 @@ function renderChapterNavigator(selectedIdx = -1) {
   const life = getActiveLife();
   const listEl = document.getElementById('story-chapter-nav-list');
   const metaEl = document.getElementById('story-chapter-nav-meta');
-  if (!listEl) return;
   const chapters = Array.isArray(life?.chapters) ? life.chapters : [];
   if (metaEl) {
     metaEl.textContent = chapters.length ? `${chapters.length} chương · ${life?.title || ''}` : 'Chưa có chương';
   }
   if (!chapters.length) {
-    listEl.innerHTML = `<div class="p-2.5 rounded-lg subtle text-[11px] opacity-70 leading-relaxed">Khởi tạo Chương 1 để mục lục chương xuất hiện tại đây.</div>`;
+    activeNavChapterIdx = -1;
+    activeChapterId = '';
+    if (listEl) {
+      listEl.innerHTML = `<div class="p-2.5 rounded-lg subtle text-[11px] opacity-70 leading-relaxed">Khởi tạo Chương 1 để mục lục chương xuất hiện tại đây.</div>`;
+    }
+    syncAudioPlayerToActiveChapter();
     return;
   }
   const activeIdx = selectedIdx >= 0 && selectedIdx < chapters.length
     ? selectedIdx
     : (activeNavChapterIdx >= 0 && activeNavChapterIdx < chapters.length ? activeNavChapterIdx : chapters.length - 1);
   activeNavChapterIdx = activeIdx;
-  listEl.innerHTML = chapters.map((ch, idx) => {
-    const isAct = idx === activeIdx;
-    const chNum = ch.number || (idx + 1);
-    const cleanTitle = stripRichMarkup(ch.title || `Chương ${chNum}`);
-    const chHsk = ch.configMeta?.hsk ? normalizeHskLevel(ch.configMeta.hsk) : '';
-    return `
-      <button type="button" data-nav-chapter-idx="${idx}" onclick="jumpToStoryChapter(${idx})" class="w-full text-left px-2.5 py-2 rounded-xl border transition ${isAct ? 'accent-soft font-semibold' : 'border-transparent hover:border-[var(--border)] opacity-85 hover:opacity-100'}" style="${isAct ? 'border-color: var(--accent);' : ''}">
-        <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold uppercase tracking-wide" style="color: ${isAct ? 'var(--accent)' : 'var(--text-muted)'};">
-          <span>Chương ${chNum}</span>
-          ${chHsk ? `<span class="font-medium opacity-75">${esc(chHsk)}</span>` : ''}
-        </div>
-        <div class="text-[11.5px] leading-snug line-clamp-2 mt-0.5">${esc(cleanTitle)}</div>
-      </button>`;
-  }).join('');
+  activeChapterId = String(chapters[activeIdx]?.id || `ch_${activeIdx}`);
+
+  if (listEl) {
+    listEl.innerHTML = chapters.map((ch, idx) => {
+      const isAct = idx === activeIdx;
+      const chNum = ch.number || (idx + 1);
+      const cleanTitle = stripRichMarkup(ch.title || `Chương ${chNum}`);
+      const chHsk = ch.configMeta?.hsk ? normalizeHskLevel(ch.configMeta.hsk) : '';
+      return `
+        <button type="button" data-nav-chapter-idx="${idx}" onclick="jumpToStoryChapter(${idx})" class="w-full text-left px-2.5 py-2 rounded-xl border transition ${isAct ? 'accent-soft font-semibold' : 'border-transparent hover:border-[var(--border)] opacity-85 hover:opacity-100'}" style="${isAct ? 'border-color: var(--accent);' : ''}">
+          <div class="flex items-center justify-between gap-1 text-[10.5px] font-bold uppercase tracking-wide" style="color: ${isAct ? 'var(--accent)' : 'var(--text-muted)'};">
+            <span class="inline-flex items-center gap-1">
+              <span>Chương ${chNum}</span>
+              <span data-nav-audio-badge="${idx}" class="hidden opacity-85" title="Đã lưu Audio chương ngoại tuyến">${ico('headphones', 11)}</span>
+            </span>
+            ${chHsk ? `<span class="font-medium opacity-75">${esc(chHsk)}</span>` : ''}
+          </div>
+          <div class="text-[11.5px] leading-snug line-clamp-2 mt-0.5">${esc(cleanTitle)}</div>
+        </button>`;
+    }).join('');
+    refreshChapterNavigatorAudioBadges(life);
+  }
+  syncAudioPlayerToActiveChapter();
+}
+
+function refreshChapterNavigatorAudioBadges(life) {
+  const cache = window.NshnPwaCache;
+  if (!life || !Array.isArray(life.chapters) || !cache?.getCachedChapterAudioKeySet || !cache?.makeChapterAudioKey) return;
+  const effDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
+  cache.getCachedChapterAudioKeySet().then((keySet) => {
+    if (!keySet || getActiveLife()?.id !== life.id) return;
+    life.chapters.forEach((ch, idx) => {
+      const key = cache.makeChapterAudioKey(life.id, ch, idx, {
+        density: effDensity,
+        audioSettings: appState.settings.audio
+      });
+      const badge = document.querySelector(`[data-nav-audio-badge="${idx}"]`);
+      if (badge) badge.classList.toggle('hidden', !keySet.has(key));
+    });
+  }).catch(() => {});
 }
 
 function highlightChapterNavigatorItem(idx) {
-  if (idx === activeNavChapterIdx || idx < 0) return;
+  const life = getActiveLife();
+  const chapters = Array.isArray(life?.chapters) ? life.chapters : [];
+  if (idx < 0 || idx >= chapters.length) return;
+  const nextId = String(chapters[idx]?.id || `ch_${idx}`);
+  const changed = idx !== activeNavChapterIdx || nextId !== activeChapterId;
   activeNavChapterIdx = idx;
+  activeChapterId = nextId;
+  if (!changed) return;
   document.querySelectorAll('#story-chapter-nav-list [data-nav-chapter-idx]').forEach((btn) => {
     const isAct = Number(btn.dataset.navChapterIdx) === idx;
     btn.classList.toggle('accent-soft', isAct);
@@ -7594,13 +7819,30 @@ function highlightChapterNavigatorItem(idx) {
     const headRow = btn.firstElementChild;
     if (headRow) headRow.style.color = isAct ? 'var(--accent)' : 'var(--text-muted)';
   });
+  syncAudioPlayerToActiveChapter();
 }
 
 function jumpToStoryChapter(chapterIdx) {
   playUiSfx('page');
   activeNavChapterIdx = chapterIdx;
+  const life = getActiveLife();
+  const ch = life?.chapters?.[chapterIdx];
+  activeChapterId = String(ch?.id || `ch_${chapterIdx}`);
   renderChapterNavigator(chapterIdx);
   scrollToChapterStart(chapterIdx, true);
+}
+
+function renderBlockAudioToolbar(chapterIdx, segId, safePlainZh, safeRole = '', safeTone = '', contextKind = 'narrative', extraHtml = '', compact = true) {
+  const mainBtnCls = compact ? 'icon-btn-sm icon-btn-accent' : 'icon-btn icon-btn-accent';
+  const mainIcoSize = compact ? 13 : 15;
+  const slowIcoSize = compact ? 12 : 13;
+  return `
+    <div class="flex flex-wrap items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+      <button type="button" onclick="playChapterSegment(${chapterIdx}, '${esc(segId)}', appState.settings.audio.slowRate || 0.7, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}', '${esc(contextKind)}')" class="icon-btn-pill" title="Đọc chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', slowIcoSize)}<span>0.7×</span></button>
+      <button type="button" onclick="playChapterSegment(${chapterIdx}, '${esc(segId)}', appState.settings.audio.rate || 1.0, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}', '${esc(contextKind)}')" class="${mainBtnCls}" title="Nghe chuẩn 1.0×" aria-label="Nghe chuẩn 1.0x">${ico('volume', mainIcoSize)}</button>
+      <button type="button" onclick="playChapterSegment(${chapterIdx}, '${esc(segId)}', 1.15, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}', '${esc(contextKind)}')" class="icon-btn-pill" title="Nghe tốc độ nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe nhanh 1.15x"><span>1.15×</span></button>
+      ${extraHtml || ''}
+    </div>`;
 }
 
 function renderStoryFeed(scrollOptions = {}) {
@@ -7723,15 +7965,11 @@ function renderStoryFeed(scrollOptions = {}) {
         const safeVi = stripRichMarkup(b.vi || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeRole = [b.speaker, b.speakerRole].filter(Boolean).join(' · ').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         const safeTone = String(b.tone || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        const actionBtns = `
-          <div class="flex flex-wrap items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-            <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Đọc chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Đọc chậm 0.7x">${ico('volumeSlow', 13)}<span>0.7×</span></button>
-            <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn icon-btn-accent" title="Nghe chuẩn 1.0×" aria-label="Nghe phát âm 1.0x">${ico('volume', 15)}</button>
-            <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainZh)}', '${esc(safeRole)}', '${esc(safeTone)}')" class="icon-btn-pill" title="Nghe tốc độ nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe nhanh 1.15x"><span>1.15×</span></button>
-            <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this, { vi: '${esc(safeVi)}', contextHint: '${esc(safeRole)}' })" class="icon-btn" title="Luyện nói zh-CN & Soi lỗi phát âm" aria-label="Bật mic luyện nói zh-CN">${ico('mic', 15)}</button>
-            <button type="button" onclick="saveDialogueToFrames(${idx}, ${bIdx})" class="icon-btn-sm" title="Lưu câu thoại vào Sổ Tay -> Khung" aria-label="Lưu câu thoại">${ico('star', 14)}</button>
-            <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>
-          </div>`;
+        const extraDlgBtns = `
+          <button type="button" onclick="runPronunciationTest('${esc(safePlainZh)}', 'dlg-mic-${idx}-${bIdx}', this, { vi: '${esc(safeVi)}', contextHint: '${esc(safeRole)}' })" class="icon-btn" title="Luyện nói zh-CN & Soi lỗi phát âm" aria-label="Bật mic luyện nói zh-CN">${ico('mic', 15)}</button>
+          <button type="button" onclick="saveDialogueToFrames(${idx}, ${bIdx})" class="icon-btn-sm" title="Lưu câu thoại vào Sổ Tay -> Khung" aria-label="Lưu câu thoại">${ico('star', 14)}</button>
+          <button type="button" onclick="copyZhText('${esc(safePlainZh)}')" class="icon-btn-sm" title="Sao chép câu thoại" aria-label="Sao chép">${ico('copy', 14)}</button>`;
+        const actionBtns = renderBlockAudioToolbar(idx, `blk-${bIdx}`, safePlainZh, safeRole, safeTone, 'dialogue', extraDlgBtns, false);
 
         if (isScriptMode) {
           const spKey = stripRichMarkup(b.speaker || '').trim().toLowerCase();
@@ -7739,7 +7977,7 @@ function renderStoryFeed(scrollOptions = {}) {
           const isRightSide = isProtag || scriptRightSpeakers.has(spKey);
           const avatar = getSpeakerAvatarMeta(b.speaker || (isProtag ? life.protagonist.nameVi : 'Nhân vật'), isProtag);
           return `
-            <div class="flex items-end gap-2 sm:gap-2.5 max-w-full min-w-0 ${isRightSide ? 'justify-end' : 'justify-start'}">
+            <div data-audio-seg="${idx}:blk-${bIdx}" class="flex items-end gap-2 sm:gap-2.5 max-w-full min-w-0 ${isRightSide ? 'justify-end' : 'justify-start'}">
               ${!isRightSide ? `<div class="script-avatar zh-font" style="${avatar.style}" title="${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}">${esc(avatar.label)}</div>` : ''}
               <div class="${isRightSide ? 'script-bubble-right' : 'script-bubble-left'} max-w-[88%] sm:max-w-[82%] p-3 sm:p-3.5 space-y-2 min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
                 <div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
@@ -7764,7 +8002,7 @@ function renderStoryFeed(scrollOptions = {}) {
         }
 
         return `
-          <div class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
+          <div data-audio-seg="${idx}:blk-${bIdx}" class="subtle p-3 sm:p-3.5 space-y-2 max-w-full min-w-0 ${blindCls}" onclick="if(!hasActiveTextSelection() && this.classList.contains('blind-active')) this.classList.toggle('dlg-revealed')">
             <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 min-w-0">
               <div class="min-w-0 flex-1 space-y-0.5">
                 <div class="text-xs font-bold section-heading min-w-0" style="color:var(--accent);">${ico('message', 14)}<span class="truncate">${esc(stripRichMarkup(b.speaker || 'Nhân vật'))}${b.tone ? ` <span class="font-normal opacity-75">(${esc(stripRichMarkup(b.tone))})</span>` : ''}</span></div>
@@ -7782,16 +8020,16 @@ function renderStoryFeed(scrollOptions = {}) {
         `;
       }
       const cleanNarVi = stripRichMarkup(b.vi || '');
-      const effNarDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
-      const isPlayableZhNar = Boolean(window.NshnPwaCache?.isPureOrDenseChineseNarrative?.(b.text || '', effNarDensity));
-      const safePlainNar = stripRichMarkup(b.text || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const narSpeechZh = window.NshnPwaCache?.extractChineseOnlyForTts
+        ? window.NshnPwaCache.extractChineseOnlyForTts(b.text || '')
+        : stripRichMarkup(b.text || '');
+      const hasNarHanzi = /[\u4e00-\u9fff]/.test(narSpeechZh);
+      const safePlainNar = narSpeechZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
       return `
-        <div class="space-y-1 max-w-full min-w-0 ${isScriptMode ? 'script-narration' : ''}">
-          ${isPlayableZhNar ? `
+        <div data-audio-seg="${idx}:blk-${bIdx}" class="space-y-1 max-w-full min-w-0 ${isScriptMode ? 'script-narration' : ''}">
+          ${hasNarHanzi ? `
             <div class="flex items-center justify-end gap-1 pb-0.5">
-              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.slowRate || 0.7, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể chậm 0.7× (ưu tiên audio chương đã lưu)" aria-label="Nghe đoạn kể chậm 0.7x">${ico('volumeSlow', 12)}<span>0.7×</span></button>
-              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, appState.settings.audio.rate || 1.0, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-sm icon-btn-accent" title="Nghe đoạn kể chuẩn 1.0×" aria-label="Nghe đoạn kể 1.0x">${ico('volume', 13)}</button>
-              <button type="button" onclick="playChapterDialogueLine(${idx}, ${bIdx}, 1.15, '${esc(safePlainNar)}', 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative')" class="icon-btn-pill" title="Nghe đoạn kể nhanh 1.15× (0 tốn thêm API)" aria-label="Nghe đoạn kể nhanh 1.15x"><span>1.15×</span></button>
+              ${renderBlockAudioToolbar(idx, `blk-${bIdx}`, safePlainNar, 'Dẫn chuyện · narrator', 'kể chuyện tự nhiên', 'narrative', '', true)}
             </div>` : ''}
           <p class="story-para ${cleanNarVi ? 'mb-1' : ''}">${renderRichText(b.text || '')}</p>
           ${cleanNarVi ? `
@@ -7802,16 +8040,32 @@ function renderStoryFeed(scrollOptions = {}) {
         </div>`;
     }).join('');
 
+    const sensorySpeechZh = window.NshnPwaCache?.extractChineseOnlyForTts
+      ? window.NshnPwaCache.extractChineseOnlyForTts(ch.sensory || '')
+      : stripRichMarkup(ch.sensory || '');
+    const hasSensoryHanzi = /[\u4e00-\u9fff]/.test(sensorySpeechZh);
+    const safeSensoryZh = sensorySpeechZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const sensoryBox = (dp.sensory && ch.sensory) ? `
-      <div class="subtle px-3 py-2 text-xs italic opacity-85 flex items-start gap-2 min-w-0">
-        <span class="mt-0.5 shrink-0" style="color:var(--accent);">${ico('wind', 14)}</span>
-        <span class="min-w-0 break-words rich-text leading-relaxed">${/[\u4e00-\u9fff]/.test(ch.sensory) ? renderRichText(ch.sensory) : esc(stripRichMarkup(ch.sensory))}</span>
+      <div data-audio-seg="${idx}:sensory" class="sensory-block-box px-3 py-2.5 text-xs space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+          <div class="font-bold section-heading min-w-0" style="color: #0369a1;">${ico('wind', 14)}<span class="truncate">Không gian &amp; bối cảnh</span></div>
+          ${hasSensoryHanzi ? renderBlockAudioToolbar(idx, 'sensory', safeSensoryZh, 'Bối cảnh · narrator', 'trầm lắng, gợi không gian', 'narrative', '', true) : ''}
+        </div>
+        <div class="italic opacity-90 min-w-0 break-words rich-text leading-relaxed">${/[\u4e00-\u9fff]/.test(ch.sensory) ? renderRichText(ch.sensory) : esc(stripRichMarkup(ch.sensory))}</div>
       </div>
     ` : '';
 
+    const innerSpeechZh = window.NshnPwaCache?.extractChineseOnlyForTts
+      ? window.NshnPwaCache.extractChineseOnlyForTts(ch.innerThought || '')
+      : stripRichMarkup(ch.innerThought || '');
+    const hasInnerHanzi = /[\u4e00-\u9fff]/.test(innerSpeechZh);
+    const safeInnerZh = innerSpeechZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const innerThoughtBox = ch.innerThought ? `
-      <div class="accent-soft px-3 py-2.5 text-xs space-y-1 min-w-0">
-        <div class="font-bold section-heading" style="color:var(--accent);">${ico('quote', 13)}<span>Nội tâm &amp; tính toán của ${esc(life.protagonist.nameVi)}</span></div>
+      <div data-audio-seg="${idx}:inner" class="accent-soft px-3 py-2.5 text-xs space-y-1.5 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
+          <div class="font-bold section-heading min-w-0" style="color:var(--accent);">${ico('quote', 13)}<span class="truncate">Nội tâm &amp; tính toán của ${esc(life.protagonist.nameVi)}</span></div>
+          ${hasInnerHanzi ? renderBlockAudioToolbar(idx, 'inner', safeInnerZh, 'Nội tâm · narrator', 'suy tư, kín đáo', 'narrative', '', true) : ''}
+        </div>
         <div class="opacity-90 leading-relaxed break-words rich-text">${/[\u4e00-\u9fff]/.test(ch.innerThought) ? renderRichText(ch.innerThought) : esc(stripRichMarkup(ch.innerThought))}</div>
       </div>
     ` : '';
@@ -7826,25 +8080,29 @@ function renderStoryFeed(scrollOptions = {}) {
     const framesBox = (dp.frames && Array.isArray(ch.frames) && ch.frames.length) ? `
       <div class="subtle p-3 text-xs space-y-2 min-w-0">
         <div class="font-bold section-heading" style="color:var(--accent);">${ico('layers', 16)}<span>Khung câu thực chiến rút ra từ chương này</span></div>
-        ${ch.frames.map((f) => {
+        ${ch.frames.map((f, fIdx) => {
           const cleanPattern = stripRichMarkup(f.pattern || '');
           const cleanExample = stripRichMarkup(f.example || '');
           const cleanVi = stripRichMarkup(f.vi || '');
-          const safeFrameEx = (cleanExample || cleanPattern).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const frameSpeechRaw = cleanExample || cleanPattern;
+          const frameSpeechZh = window.NshnPwaCache?.extractChineseOnlyForTts
+            ? window.NshnPwaCache.extractChineseOnlyForTts(frameSpeechRaw)
+            : frameSpeechRaw;
+          const safeFrameEx = (frameSpeechZh || frameSpeechRaw).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+          const copyBtn = `<button type="button" onclick="copyZhText('${esc(safeFrameEx)}')" class="icon-btn-sm" title="Sao chép mẫu câu" aria-label="Sao chép">${ico('copy', 13)}</button>`;
           return `
-          <div class="card p-2.5 space-y-1 min-w-0">
-            <div class="flex items-start justify-between gap-2 min-w-0">
+          <div data-audio-seg="${idx}:frame-${fIdx}" class="card p-2.5 space-y-1 min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-2 min-w-0">
               <div class="min-w-0 flex-1">
                 <div class="zh-font text-sm font-semibold" style="color:var(--zh-color);">${esc(cleanPattern)}</div>
                 <div class="text-[11px] opacity-75 break-words">${esc(f.py || '')}</div>
               </div>
-              <div class="flex items-center gap-0.5 shrink-0">
-                <button onclick="speakZh('${esc(safeFrameEx)}', appState.settings.audio.rate)" class="icon-btn-sm" title="Nghe mẫu câu" aria-label="Nghe mẫu câu">${ico('volume', 14)}</button>
-                <button onclick="copyZhText('${esc(safeFrameEx)}')" class="icon-btn-sm" title="Sao chép mẫu câu" aria-label="Sao chép">${ico('copy', 13)}</button>
-              </div>
+              ${/[\u4e00-\u9fff]/.test(frameSpeechZh || frameSpeechRaw)
+                ? renderBlockAudioToolbar(idx, `frame-${fIdx}`, safeFrameEx, 'Khung câu thực chiến', 'rõ ràng, chuẩn mẫu câu', 'dialogue', copyBtn, true)
+                : `<div class="flex items-center gap-0.5 shrink-0">${copyBtn}</div>`}
             </div>
             <div class="opacity-90 break-words">${esc(cleanVi)}</div>
-            ${cleanExample ? `<div class="text-[11px] opacity-80 pt-1 border-t break-words" style="border-color:var(--border);">VD: <span class="zh-font">${esc(cleanExample)}</span></div>` : ''}
+            ${cleanExample ? `<div class="text-[11px] opacity-80 pt-1 border-t break-words" style="border-color:var(--border);">VD: <span class="zh-font">${renderRichText(f.example || cleanExample)}</span></div>` : ''}
           </div>`;
         }).join('')}
       </div>
@@ -7904,16 +8162,23 @@ function renderStoryFeed(scrollOptions = {}) {
       </div>
     ` : '';
 
+    const titleSpeechZh = window.NshnPwaCache?.extractChineseOnlyForTts
+      ? window.NshnPwaCache.extractChineseOnlyForTts(ch.title || '')
+      : stripRichMarkup(ch.title || '');
+    const hasTitleHanzi = /[\u4e00-\u9fff]/.test(titleSpeechZh);
+    const safeTitleZh = titleSpeechZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
     return `
       <article id="story-chapter-${idx}" data-chapter-id="${esc(chapterAnchorId)}" data-chapter-index="${idx}" class="space-y-3 scene-enter scroll-mt-3 max-w-full min-w-0">
         ${userBubble}
         <div id="story-chapter-head-${idx}" class="card p-3.5 sm:p-5 space-y-3.5 shadow-xs scroll-mt-3 max-w-full min-w-0">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 min-w-0" style="border-color:var(--border);">
+          <div data-audio-seg="${idx}:title" class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 min-w-0" style="border-color:var(--border);">
             <div class="min-w-0 flex-1">
               <div class="text-[11px] font-bold uppercase tracking-wider break-words" style="color:var(--accent);">Chương ${ch.number || (idx + 1)}${ch.timeLocation ? ` · ${esc(stripRichMarkup(ch.timeLocation))}` : ''}${chLevelBadge ? ` · ${esc(chLevelBadge)}` : ''}</div>
               <h3 class="font-bold text-base sm:text-lg leading-snug break-words">${titleHtml}</h3>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              ${hasTitleHanzi ? renderBlockAudioToolbar(idx, 'title', safeTitleZh, 'Tiêu đề chương', 'rõ ràng, trang trọng', 'narrative', '', true) : ''}
               ${needsSyncBtn && !isAdaptingThis ? `
                 <button type="button" onclick="adaptActiveStoryToConfig({ chapterIdx: ${idx}, forceAi: true })" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap" style="color:var(--accent); border-color:var(--accent);" title="Chuyển đổi chương này sang mức HSK & % Hán đang chọn">${ico('refresh', 12)}<span>Áp dụng ${esc(effHsk)} · Hán ${effDensity}%</span></button>` : ''}
               ${ch.metaModel ? `<span class="text-[10px] opacity-55 font-mono break-all">${esc(ch.metaModel)}</span>` : ''}
@@ -8700,6 +8965,7 @@ async function generateChapter(userAction = '', isFirst = false) {
       if (inp && !inp.value) { inp.value = userAction; autoGrowTextarea(inp); }
     }
     showStoryErrorCard(e.message || 'Lỗi không xác định khi gọi AI.', userAction, isFirst);
+    showGlobalError('Lỗi tạo chương truyện mới', e);
   } finally {
     releaseBusy('story');
     setSendButtonState('btn-story-send', false, 'Gửi', 14);
@@ -9416,52 +9682,192 @@ function nextWeaknessDrill(mastered) {
   renderWeaknessDrillCard();
 }
 
-/* ==================== PASSIVE LISTENING, CHAPTER AUDIO & BATCH VOCAB ==================== */
+/* ==================== PASSIVE LISTENING, CHAPTER AUDIO & SMART DELTA VOCAB ==================== */
 let chapterBatchBusy = false;
 let chapterAudioBusy = false;
+let activeAudioHighlightEl = null;
 
-function getLatestActiveChapterPair() {
+function getActiveViewingChapterPair() {
   const life = getActiveLife();
   if (!life || !Array.isArray(life.chapters) || !life.chapters.length) return null;
-  const idx = life.chapters.length - 1;
+  let idx = -1;
+  if (activeChapterId) {
+    idx = life.chapters.findIndex((c, i) => String(c.id || `ch_${i}`) === activeChapterId);
+  }
+  if (idx < 0 && activeNavChapterIdx >= 0 && activeNavChapterIdx < life.chapters.length) {
+    idx = activeNavChapterIdx;
+  }
+  if (idx < 0) idx = life.chapters.length - 1;
+  activeNavChapterIdx = idx;
+  activeChapterId = String(life.chapters[idx]?.id || `ch_${idx}`);
   return { life, chapter: life.chapters[idx], idx };
 }
 
-async function playChapterDialogueLine(chapterIdx, blockIdx, rate, plainZh, roleHint, toneHint, contextKind = 'dialogue') {
+function getLatestActiveChapterPair() {
+  return getActiveViewingChapterPair();
+}
+
+function clearActiveAudioHighlight() {
+  if (activeAudioHighlightEl) {
+    activeAudioHighlightEl.classList.remove('audio-seg-active');
+    activeAudioHighlightEl = null;
+  }
+  document.querySelectorAll('.audio-seg-active').forEach((el) => el.classList.remove('audio-seg-active'));
+}
+
+function highlightActiveAudioSegment(chapterIdx, segId, opts = {}) {
+  clearActiveAudioHighlight();
+  if (chapterIdx == null || chapterIdx < 0 || !segId) return;
+  const el = document.querySelector(`[data-audio-seg="${chapterIdx}:${segId}"]`);
+  if (!el) return;
+  el.classList.add('audio-seg-active');
+  activeAudioHighlightEl = el;
+  if (opts.scroll) {
+    try {
+      el.scrollIntoView({ behavior: opts.smooth !== false ? 'smooth' : 'auto', block: 'center', inline: 'nearest' });
+    } catch (_) {}
+  }
+}
+
+function syncAudioPlayerToActiveChapter() {
+  const pair = getActiveViewingChapterPair();
+  const audioBtn = document.getElementById('ctrl-chapter-audio-btn');
+  const cache = window.NshnPwaCache;
+  const snap = cache?.getAutoPlaySnapshot ? cache.getAutoPlaySnapshot() : null;
+
+  if (!pair) {
+    if (audioBtn && !chapterAudioBusy) {
+      audioBtn.innerHTML = `${ico('volume', 13)}<span>Audio chương (1 API)</span>`;
+      audioBtn.style.borderColor = '';
+      audioBtn.style.color = '';
+    }
+    syncPassivePlayerUi(snap);
+    return;
+  }
+
+  const chNum = pair.chapter?.number || (pair.idx + 1);
+  if (audioBtn && !chapterAudioBusy && cache?.hasCachedChapterAudio && cache?.makeChapterAudioKey) {
+    const effDensity = normalizeDensity(pair.life.config?.density ?? appState.settings.hanDensity ?? 30);
+    const key = cache.makeChapterAudioKey(pair.life.id, pair.chapter, pair.idx, {
+      density: effDensity,
+      audioSettings: appState.settings.audio
+    });
+    const targetLifeId = pair.life.id;
+    const targetIdx = pair.idx;
+    cache.hasCachedChapterAudio(key).then((isCached) => {
+      if (chapterAudioBusy) return;
+      const nowPair = getActiveViewingChapterPair();
+      if (!nowPair || nowPair.life.id !== targetLifeId || nowPair.idx !== targetIdx) return;
+      if (isCached) {
+        audioBtn.innerHTML = `${ico('check', 13)}<span>Audio C.${chNum} (Offline)</span>`;
+        audioBtn.style.borderColor = 'var(--accent)';
+        audioBtn.style.color = 'var(--accent)';
+        audioBtn.title = `Chương ${chNum} đã có bản Audio AI ngoại tuyến trọn vẹn (0 tốn thêm API)`;
+      } else {
+        audioBtn.innerHTML = `${ico('volume', 13)}<span>Audio C.${chNum} (1 API)</span>`;
+        audioBtn.style.borderColor = '';
+        audioBtn.style.color = '';
+        audioBtn.title = `Tạo trọn bộ 1 file Audio AI cho Chương ${chNum} từ tiêu đề đến khung câu thực chiến (chỉ 1 lượt API, lưu offline)`;
+      }
+    }).catch(() => {});
+  }
+  syncPassivePlayerUi(snap);
+}
+
+async function playChapterSegment(chapterIdx, segId, rate, plainZh, roleHint = '', toneHint = '', contextKind = 'dialogue') {
   const life = getActiveLife();
   const ch = life?.chapters?.[chapterIdx];
   const cache = window.NshnPwaCache;
   const effDensity = normalizeDensity(life?.config?.density ?? appState.settings.hanDensity ?? 30);
+  const safeRate = Number(rate) || 1.0;
+
+  if (cache?.getAutoPlaySnapshot?.()?.active) {
+    cache.stopAutoPlay();
+  }
+  highlightChapterNavigatorItem(chapterIdx);
+  highlightActiveAudioSegment(chapterIdx, segId, { scroll: false });
+
   if (life && ch && cache?.makeChapterAudioKey && cache?.playCachedChapterSentence) {
     const chapterKey = cache.makeChapterAudioKey(life.id, ch, chapterIdx, {
       density: effDensity,
       audioSettings: appState.settings.audio
     });
+    const numericBlockIdx = typeof segId === 'string' && segId.startsWith('blk-')
+      ? Number(segId.slice(4))
+      : (typeof segId === 'number' ? segId : -1);
     const res = await cache.playCachedChapterSentence({
       chapterKey,
-      blockIdx,
-      rate: Number(rate) || 1.0
+      segId: String(segId || ''),
+      blockIdx: Number.isFinite(numericBlockIdx) ? numericBlockIdx : -1,
+      rate: safeRate,
+      onEnd: () => clearActiveAudioHighlight()
     });
     if (res && res.hit && !res.error) {
       return;
     }
   }
-  speakZh(plainZh, Number(rate) || 1.0, roleHint || '', {
+
+  // Fallback when chapter has no cached AI audio: cancel any ongoing device TTS & read ONLY this segment locally (0 API)
+  const spokenZh = cache?.extractChineseOnlyForTts
+    ? cache.extractChineseOnlyForTts(plainZh || '')
+    : stripRichMarkup(plainZh || '');
+  if (!spokenZh) {
+    clearActiveAudioHighlight();
+    return;
+  }
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+  speakZh(spokenZh, safeRate, roleHint || '', {
     context: contextKind || 'dialogue',
-    tone: toneHint || ''
+    tone: toneHint || '',
+    forceDeviceOnly: true,
+    onNativeEnd: () => clearActiveAudioHighlight()
   });
+}
+
+async function playChapterDialogueLine(chapterIdx, blockIdx, rate, plainZh, roleHint, toneHint, contextKind = 'dialogue') {
+  return playChapterSegment(chapterIdx, `blk-${blockIdx}`, rate, plainZh, roleHint, toneHint, contextKind);
+}
+
+function enrichChapterWithVocabEntries(chapter, entriesMap) {
+  if (!chapter || !entriesMap || typeof entriesMap !== 'object') return 0;
+  let updatedCount = 0;
+  const fillTags = (raw) => {
+    if (!raw || typeof raw !== 'string' || !raw.includes('{{')) return raw;
+    return raw.replace(/\{\{([^|{}]+)\|([^|{}]*)(?:\|([^{}]*))?\}\}/g, (full, zhPart, pyPart, viPart) => {
+      const cleanZh = String(zhPart || '').replace(/[^\u4e00-\u9fff]/g, '').trim();
+      const hit = cleanZh ? entriesMap[cleanZh] : null;
+      if (!hit) return full;
+      const curPy = String(pyPart || '').trim();
+      const curVi = String(viPart || '').split('|')[0].trim();
+      const nextPy = curPy || hit.py || '';
+      const nextVi = curVi || hit.vi || '';
+      if (nextPy !== curPy || nextVi !== curVi) {
+        updatedCount++;
+        return `{{${zhPart}|${nextPy}|${nextVi}}}`;
+      }
+      return full;
+    });
+  };
+  if (chapter.title) chapter.title = fillTags(chapter.title);
+  if (chapter.sensory) chapter.sensory = fillTags(chapter.sensory);
+  if (chapter.innerThought) chapter.innerThought = fillTags(chapter.innerThought);
+  if (Array.isArray(chapter.blocks)) {
+    chapter.blocks.forEach((b) => {
+      if (b.type === 'dialogue' && b.zh) b.zh = fillTags(b.zh);
+      else if (b.text) b.text = fillTags(b.text);
+    });
+  }
+  return updatedCount;
 }
 
 async function runActiveChapterVocabBatch(opts = {}) {
   const silent = Boolean(opts.silent);
-  const pair = getLatestActiveChapterPair();
+  const pair = getActiveViewingChapterPair();
   const cache = window.NshnPwaCache;
   if (!pair || !cache?.analyzeChapterVocabBatch) {
     if (!silent) showToast('Chưa có chương truyện để phân tích từ vựng.');
-    return;
-  }
-  if (!hasAnyConfiguredApi()) {
-    if (!silent) showToast('Cần nạp ít nhất 1 API Key để phân tích trọn gói từ vựng của chương.');
     return;
   }
   if (chapterBatchBusy) {
@@ -9469,40 +9875,81 @@ async function runActiveChapterVocabBatch(opts = {}) {
     return;
   }
 
+  // Ensure offline hsk-dict.json is loaded before filtering so we never waste API tokens on known HSK words
+  await loadOfflineHskDict().catch(() => {});
+
   const btn = document.getElementById('ctrl-vocab-batch-btn');
   chapterBatchBusy = true;
   if (btn && !silent) {
     btn.disabled = true;
-    btn.innerHTML = `${ico('sparkles', 13)}<span>Đang phân tích...</span>`;
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Đang quét từ...</span>`;
   }
 
   try {
-    const effHsk = normalizeHskLevel(pair.life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
+    const effHsk = normalizeHskLevel(pair.chapter?.configMeta?.hsk || pair.life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
     const apiCfg = ensureProviderConfig();
+
+    // Build savedVocabMap from Sổ Tay (active life + shared HSK vocab)
+    const savedVocabMap = new Map();
+    for (const u of getUnifiedVocabEntries()) {
+      const cleanZh = stripRichMarkup(u.v?.zh || '').replace(/[^\u4e00-\u9fff]/g, '');
+      if (cleanZh && !savedVocabMap.has(cleanZh)) {
+        savedVocabMap.set(cleanZh, {
+          zh: cleanZh,
+          py: String(u.v?.py || '').trim(),
+          vi: String(u.v?.vi || '').trim()
+        });
+      }
+    }
+
     const out = await cache.analyzeChapterVocabBatch({
       chapter: pair.chapter,
       hsk: effHsk,
       apiConfig: apiCfg,
       legacyApi: appState.settings.api,
+      offlineDictMap: offlineHskDictMap,
+      savedVocabMap,
+      appWordCache: appState.wordCache,
+      hasApi: hasAnyConfiguredApi(),
+      onUnknownFound: (unknownCount) => {
+        if (!silent) {
+          if (btn) btn.innerHTML = `${ico('sparkles', 13)}<span>Đang phân tích ${unknownCount} từ mới...</span>`;
+          showToast(`Đang phân tích ${unknownCount} từ mới...`, 2800);
+        }
+      },
       onKeyMutate: () => { saveState(); renderApiHub(); }
     });
+
     if (out && out.entries) {
       for (const [zh, entry] of Object.entries(out.entries)) {
         const key = `${zh}|${effHsk}`;
         appState.wordCache[key] = entry;
+        if (!appState.wordCache[zh]) appState.wordCache[zh] = entry;
+        if (entry.vi) registerStoryTagDictEntry(zh, entry.py || '', entry.vi);
       }
+      enrichChapterWithVocabEntries(pair.chapter, out.entries);
+      CHAPTER_SUMMARY_WORDS_CACHE.clear();
       saveState();
+      if (currentView === 'story') {
+        renderStoryFeed({ mode: 'preserve' });
+      }
     }
     refreshPwaStorageStats();
     if (!silent) {
-      if (out.analyzed > 0) {
-        showToast(`Đã phân tích trọn gói ${out.analyzed} từ mới (${out.fromCache} từ có sẵn) trong 1 lượt API! Chạm từ bất kỳ để tra tức thì.`);
+      if (out.unknownCount === 0 || out.analyzed === 0) {
+        showToast('Toàn bộ từ trong chương đã có sẵn dữ liệu (0 tốn API)!', 3800);
       } else {
-        showToast(`Toàn bộ ${out.total} từ của chương đã có sẵn trong bộ nhớ offline (0 tốn API)!`);
+        const reusedNote = out.fromCache > 0 ? ` (tái sử dụng ${out.fromCache} từ cục bộ)` : '';
+        const remainNote = out.remainingUnknown > 0 ? ` · còn ${out.remainingUnknown} từ có thể bấm lần nữa` : '';
+        showToast(`Đã phân tích ${out.analyzed} từ mới${reusedNote} và lưu vào kho dùng chung!${remainNote}`, 4500);
       }
     }
   } catch (err) {
-    if (!silent) showToast(`Lỗi phân tích từ vựng chương: ${err?.message || 'Thử lại sau'}`, 4500);
+    if (!silent) {
+      showGlobalError('Lỗi phân tích từ vựng chương', err, {
+        showApiBtn: err?.code === 'NO_API_KEY' || err?.status === 429 || err?.code === 'ALL_KEYS_429'
+      });
+    }
   } finally {
     chapterBatchBusy = false;
     if (btn) {
@@ -9514,14 +9961,14 @@ async function runActiveChapterVocabBatch(opts = {}) {
 
 async function buildActiveChapterAudioTrack(opts = {}) {
   const silent = Boolean(opts?.silent);
-  const pair = getLatestActiveChapterPair();
+  const pair = getActiveViewingChapterPair();
   const cache = window.NshnPwaCache;
   if (!pair || !cache?.buildChapterAudioTrack) {
     if (!silent) showToast('Chưa có chương truyện để tạo audio.');
     return;
   }
   if (appState.settings.audio?.voiceMode === 'device_only') {
-    if (!silent) showToast('Đang chọn chế độ chỉ dùng giọng thiết bị zh-CN (0 API). Bấm trực tiếp từng câu hoặc Auto-Play để nghe.');
+    if (!silent) showToast('Đang chọn chế độ chỉ dùng giọng thiết bị zh-CN (0 API). Bấm trực tiếp từng đoạn hoặc Phát tự động để nghe.');
     return;
   }
   if (chapterAudioBusy) {
@@ -9529,11 +9976,12 @@ async function buildActiveChapterAudioTrack(opts = {}) {
     return;
   }
 
+  const chNum = pair.chapter?.number || (pair.idx + 1);
   const btn = document.getElementById('ctrl-chapter-audio-btn');
   chapterAudioBusy = true;
   if (btn && !silent) {
     btn.disabled = true;
-    btn.innerHTML = `${ico('volume', 13)}<span>Đang tạo audio...</span>`;
+    btn.innerHTML = `${ico('volume', 13)}<span>Đang tạo C.${chNum}...</span>`;
   }
 
   try {
@@ -9560,24 +10008,24 @@ async function buildActiveChapterAudioTrack(opts = {}) {
       }
     });
     refreshPwaStorageStats();
+    refreshChapterNavigatorAudioBadges(pair.life);
     if (!silent) {
       const count = res?.record?.timestamps?.length || 0;
+      const durSec = res?.record?.duration ? `${Math.round(res.record.duration)}s` : '';
       const sizeText = cache.formatBytes ? cache.formatBytes(res?.record?.size || 0) : '';
       const voiceTag = res?.record?.voiceName ? ` · ${res.record.voiceName}` : '';
       showToast(res.cached
-        ? `Audio chương đã có sẵn offline (${count} đoạn${voiceTag} · ${sizeText}). Chạm từng đoạn để phát 0.7×/1.0×/1.15×!`
-        : `Đã tạo & lưu 1 file audio cả chương (${count} đoạn${voiceTag} · ${sizeText}, chỉ 1 lượt API)!`, 4200);
+        ? `Audio Chương ${chNum} đã có sẵn offline (${count} đoạn${durSec ? ` · ${durSec}` : ''}${voiceTag} · ${sizeText})!`
+        : `Đã tạo & lưu trọn bộ Audio Chương ${chNum} (${count} đoạn${durSec ? ` · ${durSec}` : ''}${voiceTag} · ${sizeText}, chỉ 1 lượt API)!`, 4500);
     }
   } catch (err) {
     if (!silent) {
-      showToast(`Không tạo được audio AI (${err?.message || 'HTTP 429/Chưa có Gemini Key'}) — hệ thống vẫn phát mượt bằng giọng zh-CN trên thiết bị!`, 4800);
+      showGlobalError(`Không thể tạo đủ Audio Chương ${chNum}`, err);
     }
   } finally {
     chapterAudioBusy = false;
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `${ico('volume', 13)}<span>Audio chương (1 API)</span>`;
-    }
+    if (btn) btn.disabled = false;
+    syncAudioPlayerToActiveChapter();
   }
 }
 
@@ -9592,17 +10040,18 @@ function togglePassivePlayerBar(forceShow = null) {
     btn.style.borderColor = show ? 'var(--accent)' : '';
     btn.style.color = show ? 'var(--accent)' : '';
   }
-  syncPassivePlayerUi();
+  syncAudioPlayerToActiveChapter();
 }
 
 function syncPassivePlayerUi(snap = null) {
   const cache = window.NshnPwaCache;
   const s = snap || (cache?.getAutoPlaySnapshot ? cache.getAutoPlaySnapshot() : null);
-  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: true, repeat2x: false, readVi: false };
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: false, repeat2x: false, readVi: false };
   const activeRate = s && s.active ? s.rate : (opts.rate || 1.0);
   const shadowPause = s && s.active ? s.shadowPause : Boolean(opts.shadowPause);
   const repeat2x = s && s.active ? s.repeat2x : Boolean(opts.repeat2x);
   const readVi = s && s.active ? s.readVi : Boolean(opts.readVi);
+  const isPlaylistRunning = Boolean(s && s.active && s.mode === 'playlist');
 
   const playBtn = document.getElementById('btn-passive-playpause');
   if (playBtn) {
@@ -9615,12 +10064,45 @@ function syncPassivePlayerUi(snap = null) {
     }
   }
 
+  const updatePlayAllBtn = (el, compactLabel = false) => {
+    if (!el) return;
+    if (isPlaylistRunning && !s.paused) {
+      el.classList.remove('btn-outline');
+      el.classList.add('btn-primary');
+      el.innerHTML = `${ico('pause', 12)}<span>${compactLabel ? 'Dừng phát' : 'Tạm dừng'}</span>`;
+    } else if (isPlaylistRunning && s.paused) {
+      el.classList.remove('btn-outline');
+      el.classList.add('btn-primary');
+      el.innerHTML = `${ico('play', 12)}<span>Tiếp tục</span>`;
+    } else {
+      el.classList.remove('btn-primary');
+      el.classList.add('btn-outline');
+      el.innerHTML = `${ico('play', 12)}<span>Nghe toàn bộ</span>`;
+    }
+  };
+  updatePlayAllBtn(document.getElementById('btn-toc-play-all'), false);
+  updatePlayAllBtn(document.getElementById('btn-passive-play-all'), false);
+
   const statusEl = document.getElementById('passive-player-status');
   if (statusEl) {
     if (s && s.active && s.currentLine) {
-      statusEl.textContent = `Đoạn ${s.currentIdx + 1}/${s.total} · ${s.currentLine.speaker}: ${s.currentLine.text}`;
+      const chTag = s.totalChapters > 1 ? `C.${s.chapterNumber || (s.chapterIdx + 1)}/${s.totalChapters} · ` : `C.${s.chapterNumber || (s.chapterIdx + 1)} · `;
+      const srcTag = s.usingCachedAudio ? 'Offline' : 'Giọng máy';
+      statusEl.textContent = `${chTag}Đoạn ${s.currentIdx + 1}/${s.total} (${srcTag}) · ${s.currentLine.speaker}: ${s.currentLine.text}`;
     } else {
-      statusEl.textContent = 'Sẵn sàng nghe thụ động cả chương (hỗ trợ màn hình khóa · 0 tốn API)';
+      const pair = getActiveViewingChapterPair();
+      const chNum = pair ? (pair.chapter?.number || (pair.idx + 1)) : 1;
+      statusEl.textContent = pair
+        ? `Sẵn sàng phát liền mạch Chương ${chNum} (từ tiêu đề đến khung câu thực chiến · 0 tốn API)`
+        : 'Sẵn sàng nghe thụ động cả chương (hỗ trợ màn hình khóa · 0 tốn API)';
+    }
+  }
+
+  if (s && s.active && s.currentLine && s.currentLine.segId) {
+    highlightActiveAudioSegment(s.chapterIdx, s.currentLine.segId, { scroll: !s.paused });
+  } else if (!s || !s.active) {
+    if (!cache?.isPlayingChapterAudioElement?.()) {
+      clearActiveAudioHighlight();
     }
   }
 
@@ -9660,15 +10142,16 @@ function togglePassiveAutoPlayRun() {
     cache.resumeAutoPlay();
     return;
   }
-  const pair = getLatestActiveChapterPair();
+  const pair = getActiveViewingChapterPair();
   if (!pair) {
     showToast('Chưa có chương truyện để nghe thụ động.');
     return;
   }
   if (!availableZhVoices.length) loadVoices(false);
-  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: true, repeat2x: false, readVi: false };
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: false, repeat2x: false, readVi: false };
   const effDensity = normalizeDensity(pair.life.config?.density ?? appState.settings.hanDensity ?? 30);
   const res = cache.startAutoPlay({
+    mode: 'single',
     lifeId: pair.life.id,
     chapter: pair.chapter,
     chapterIdx: pair.idx,
@@ -9684,12 +10167,68 @@ function togglePassiveAutoPlayRun() {
   if (!res.ok) showToast(res.error || 'Không thể phát tự động chương này.');
 }
 
+function togglePlayAllChapters() {
+  playUiSfx('tap');
+  const cache = window.NshnPwaCache;
+  const life = getActiveLife();
+  if (!cache?.startAutoPlay || !life || !Array.isArray(life.chapters) || !life.chapters.length) {
+    showToast('Chưa có chương truyện để phát toàn bộ.');
+    return;
+  }
+  const snap = cache.getAutoPlaySnapshot();
+  if (snap.active && snap.mode === 'playlist') {
+    if (!snap.paused) {
+      cache.pauseAutoPlay();
+      showToast('Đã tạm dừng phát toàn bộ truyện.');
+    } else {
+      cache.resumeAutoPlay();
+      showToast('Tiếp tục phát toàn bộ truyện.');
+    }
+    return;
+  }
+
+  togglePassivePlayerBar(true);
+  if (!availableZhVoices.length) loadVoices(false);
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: false, repeat2x: false, readVi: false };
+  const effDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
+
+  highlightChapterNavigatorItem(0);
+  scrollToChapterStart(0, true);
+
+  const res = cache.startAutoPlay({
+    mode: 'playlist',
+    lifeId: life.id,
+    chapters: life.chapters,
+    chapter: life.chapters[0],
+    chapterIdx: 0,
+    density: effDensity,
+    rate: opts.rate || 1.0,
+    shadowPause: Boolean(opts.shadowPause),
+    repeat2x: Boolean(opts.repeat2x),
+    readVi: Boolean(opts.readVi),
+    audioSettings: appState.settings.audio,
+    availableVoices: availableZhVoices || [],
+    onChapterChange: (nextChapterIdx, nextCh) => {
+      highlightChapterNavigatorItem(nextChapterIdx);
+      scrollToChapterStart(nextChapterIdx, true);
+      showToast(`Đang chuyển sang Chương ${nextCh?.number || (nextChapterIdx + 1)}...`, 2200);
+    },
+    onStateChange: (nextSnap) => syncPassivePlayerUi(nextSnap)
+  });
+  if (!res.ok) {
+    showToast(res.error || 'Không thể phát toàn bộ truyện.');
+  } else {
+    showToast(`Bắt đầu nghe toàn bộ ${life.chapters.length} chương từ Chương 1!`, 2800);
+  }
+}
+
 function stepPassiveAutoPlay(delta) {
   window.NshnPwaCache?.stepAutoPlay(delta);
 }
 
 function stopPassiveAutoPlay() {
   window.NshnPwaCache?.stopAutoPlay();
+  clearActiveAudioHighlight();
   syncPassivePlayerUi();
 }
 
@@ -9704,7 +10243,7 @@ function setPassiveRate(rate) {
 }
 
 function togglePassiveOption(key) {
-  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: true, repeat2x: false, readVi: false };
+  const opts = appState.settings.audio.passiveOptions || { rate: 1.0, shadowPause: false, repeat2x: false, readVi: false };
   opts[key] = !opts[key];
   appState.settings.audio.passiveOptions = opts;
   saveState();
@@ -10112,6 +10651,7 @@ async function submitAssistantMsg(overrideText = null, skipAppendUser = false) {
     renderAssistantFeed();
   } catch (e) {
     if (e.code !== 'USER_CANCELLED') {
+      showGlobalError('Lỗi kết nối AI助手', e);
       store.appendMessage(appState, sessionId, {
         role: 'assistant',
         text: `Không thể nhận phản hồi từ AI助手: ${e.message || 'Lỗi kết nối API.'}`,
@@ -10264,6 +10804,7 @@ async function submitSandboxTurn() {
     renderSandboxFeed();
   } catch (e) {
     if (e.code !== 'USER_CANCELLED') {
+      showGlobalError('Lỗi phòng Mô Phỏng Tùy Ý', e);
       appState.sandbox.messages.push({ role: 'assistant', text: `Lỗi API: ${e.message}` });
       renderSandboxFeed();
     }
@@ -10408,7 +10949,9 @@ async function aiQuickForge() {
     updateForgeNamePreview();
     showToast('AI đã điền sẵn hồ sơ cuộc đời!');
   } catch (e) {
-    showToast('Lỗi kiến tạo: ' + e.message, 4500);
+    if (e?.code !== 'USER_CANCELLED') {
+      showGlobalError('Lỗi kiến tạo cuộc đời bằng AI', e);
+    }
   } finally {
     releaseBusy('forge');
     if (btn) { btn.disabled = false; btn.textContent = 'Kiến tạo'; }
@@ -11326,8 +11869,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v23';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=16', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=4', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=2', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v24';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=13', './audio-engine.js?v=17', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=5', './custom-story-manager.js?v=1', './assistant-chat.js?v=2', './level-adapter.js?v=3', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -11401,20 +11944,18 @@ function syncScrollBottomButton() {
   const distFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
   btn.classList.toggle('hidden', distFromBottom < 180);
 
-  // Sync left chapter navigator highlight in Standard 3-column mode as user scrolls
-  if (normalizeLayoutMode(appState?.settings?.layoutMode) === 'standard') {
-    const articles = feed.querySelectorAll('article[data-chapter-index]');
-    if (articles.length > 1) {
-      const feedTop = feed.getBoundingClientRect().top;
-      let currentIdx = 0;
-      articles.forEach((art) => {
-        const rect = art.getBoundingClientRect();
-        if (rect.top - feedTop <= 110) {
-          currentIdx = Number(art.dataset.chapterIndex) || 0;
-        }
-      });
-      highlightChapterNavigatorItem(currentIdx);
-    }
+  // Sync currently viewed chapter & audio player across ALL layout modes (standard, zen, script)
+  const articles = feed.querySelectorAll('article[data-chapter-index]');
+  if (articles.length > 0) {
+    const feedTop = feed.getBoundingClientRect().top;
+    let currentIdx = 0;
+    articles.forEach((art) => {
+      const rect = art.getBoundingClientRect();
+      if (rect.top - feedTop <= 130) {
+        currentIdx = Number(art.dataset.chapterIndex) || 0;
+      }
+    });
+    highlightChapterNavigatorItem(currentIdx);
   }
 }
 
@@ -11429,8 +11970,8 @@ function syncOnlineBanner() {
   if (el) el.classList.toggle('hidden', navigator.onLine !== false);
 }
 
-window.addEventListener('online', () => { syncOnlineBanner(); showToast('Đã khôi phục kết nối mạng.'); });
-window.addEventListener('offline', () => { syncOnlineBanner(); showToast('Bạn đang ngoại tuyến.'); });
+window.addEventListener('online', () => { syncOnlineBanner(); dismissGlobalError(); showToast('Đã khôi phục kết nối mạng.'); });
+window.addEventListener('offline', () => { syncOnlineBanner(); showGlobalError('Mất kết nối mạng', { code: 'OFFLINE', message: 'Thiết bị đang ngoại tuyến.' }, { severity: 'warn', duration: 6000 }); });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -11503,7 +12044,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=23')
+    navigator.serviceWorker.register('./sw.js?v=24')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

@@ -721,7 +721,8 @@
     }
   }
 
-  async function synthesizeViaServerRoute({ text, plainText, voiceName, styleDesc, multiSpeaker, apiKey, signal }) {
+  async function synthesizeViaServerRoute({ text, plainText, voiceName, styleDesc, multiSpeaker, apiKey, signal, timeoutMs }) {
+    const effTimeout = Math.max(20000, Number(timeoutMs) || (String(text || '').length > 260 ? 65000 : 28000));
     const res = await fetchWithTimeout(
       './api/gemini/tts',
       {
@@ -736,7 +737,7 @@
           apiKey: apiKey || ''
         })
       },
-      26000,
+      effTimeout,
       signal
     );
     const data = await res.json().catch(() => ({}));
@@ -755,9 +756,10 @@
     };
   }
 
-  async function synthesizeViaDirectGemini({ text, plainText, voiceName, styleDesc, multiSpeaker, apiKey, endpoint, signal }) {
+  async function synthesizeViaDirectGemini({ text, plainText, voiceName, styleDesc, multiSpeaker, apiKey, endpoint, signal, timeoutMs }) {
     if (!apiKey) throw new Error('NO_GEMINI_KEY');
     const apiClient = global.NshnApiClient;
+    const effTimeout = Math.max(20000, Number(timeoutMs) || (String(text || '').length > 260 ? 65000 : 28000));
     let lastErr = null;
 
     // 1. Optional 1-call dual-speaker attempt on gemini-3.8-flash-tts (exact 2 speakers)
@@ -791,7 +793,7 @@
                 }
               })
             },
-            26000,
+            effTimeout,
             signal
           );
           const data = await res.json().catch(() => ({}));
@@ -851,7 +853,7 @@
             }
           })
         },
-        26000,
+        effTimeout,
         signal
       );
 
@@ -889,7 +891,7 @@
     throw lastErr || new Error('Không thể tổng hợp giọng đọc AI.');
   }
 
-  async function synthesizeAiSpeech({ text, plainText, voiceName, styleDesc, multiSpeaker, apiConfig, legacyApi, signal }) {
+  async function synthesizeAiSpeech({ text, plainText, voiceName, styleDesc, multiSpeaker, apiConfig, legacyApi, signal, timeoutMs, maxKeys }) {
     const apiClient = global.NshnApiClient;
     let info = readApiClientRuntime();
     if (apiClient && !info.serverChecked && typeof apiClient.probeServerBackend === 'function') {
@@ -900,12 +902,14 @@
     const serverReady = !!info.serverGeminiReady;
 
     const { apiKeys, endpoint } = getStoredGeminiCredentials(apiConfig, legacyApi);
-    // Cap TTS retries to at most 2 keys so 429 never cascades across all user keys before speechSynthesis fallback
-    const cappedKeys = apiKeys.slice(0, 2);
+    const keyCap = Math.max(2, Math.min(14, Number(maxKeys) || 2));
+    const cappedKeys = apiKeys.slice(0, keyCap);
     let lastErr = null;
+    let saw429 = false;
 
     if (serverBackendAvailable && (serverReady || cappedKeys.length > 0)) {
       const candidates = cappedKeys.length > 0 ? [...cappedKeys, ...(serverReady ? [''] : [])] : [''];
+      let triedAny = false;
       for (const candidateKey of candidates) {
         if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
         if (
@@ -913,8 +917,10 @@
           typeof apiClient.isKeyModelCoolingDown === 'function' &&
           GEMINI_TTS_MODELS.every((m) => apiClient.isKeyModelCoolingDown(candidateKey, m))
         ) {
+          saw429 = true;
           continue;
         }
+        triedAny = true;
         try {
           return await synthesizeViaServerRoute({
             text,
@@ -923,22 +929,42 @@
             styleDesc,
             multiSpeaker,
             apiKey: candidateKey,
-            signal
+            signal,
+            timeoutMs
           });
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
-          if (err?.status === 429 && apiClient && typeof apiClient.markKeyModelCooldown === 'function') {
-            apiClient.markKeyModelCooldown(candidateKey, GEMINI_TTS_MODELS[0], 60000, 'TTS HTTP 429');
+          if (err?.status === 429) {
+            saw429 = true;
+            if (apiClient && typeof apiClient.markKeyModelCooldown === 'function') {
+              apiClient.markKeyModelCooldown(candidateKey, GEMINI_TTS_MODELS[0], 60000, 'TTS HTTP 429');
+            }
           }
           lastErr = err;
         }
+      }
+      if (!triedAny && saw429) {
+        const err = new Error('Toàn bộ API Key Gemini đều đang chạm hạn mức TTS (429). Vui lòng thử lại sau 60 giây hoặc thêm Key mới.');
+        err.status = 429;
+        err.code = 'ALL_KEYS_429';
+        throw err;
       }
       if (lastErr) throw lastErr;
     }
 
     if (cappedKeys.length > 0) {
+      let triedAny = false;
       for (const candidateKey of cappedKeys) {
         if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (
+          apiClient &&
+          typeof apiClient.isKeyModelCoolingDown === 'function' &&
+          GEMINI_TTS_MODELS.every((m) => apiClient.isKeyModelCoolingDown(candidateKey, m))
+        ) {
+          saw429 = true;
+          continue;
+        }
+        triedAny = true;
         try {
           return await synthesizeViaDirectGemini({
             text,
@@ -948,17 +974,27 @@
             multiSpeaker,
             apiKey: candidateKey,
             endpoint,
-            signal
+            signal,
+            timeoutMs
           });
         } catch (err) {
           if (err?.name === 'AbortError') throw err;
+          if (err?.status === 429) saw429 = true;
           lastErr = err;
         }
+      }
+      if (!triedAny && saw429) {
+        const err = new Error('Toàn bộ API Key Gemini đều đang chạm hạn mức TTS (429). Vui lòng thử lại sau 60 giây hoặc thêm Key mới.');
+        err.status = 429;
+        err.code = 'ALL_KEYS_429';
+        throw err;
       }
       if (lastErr) throw lastErr;
     }
 
-    throw new Error('NO_API_KEY');
+    const noKeyErr = new Error('NO_API_KEY');
+    noKeyErr.code = 'NO_API_KEY';
+    throw noKeyErr;
   }
 
   /* ==================== AUDIO PLAYBACK (BLOB + NATIVE FALLBACK) ==================== */
@@ -1177,21 +1213,26 @@
     const availableVoices = params.availableVoices || [];
     const onNativeEnd = typeof params.onNativeEnd === 'function' ? params.onNativeEnd : null;
 
-    const decision = shouldUseApiTts(cleanText, { context }, audioSettings);
+    const forceDeviceOnly = Boolean(params.forceDeviceOnly);
+    const decision = forceDeviceOnly
+      ? { useApi: false, reason: 'force_device_single_segment' }
+      : shouldUseApiTts(cleanText, { context }, audioSettings);
 
-    // PATH 1: Short word / phrase (<= 4 Hanzi) or Vocab/Inspect/Reflex/Weakness/device_only -> Instant zh-CN (0 API calls)
+    // PATH 1: Short word / phrase (<= 4 Hanzi) or Vocab/Inspect/Reflex/Weakness/device_only/forceDeviceOnly -> Instant zh-CN (0 API calls)
     if (!decision.useApi) {
       emitStatus({
         state: 'playing',
-        route: 'short_instant',
-        label: isSlowDrill
-          ? `Luyện sửa phát âm rõ nét (${rate.toFixed(1)}× · zh-CN)`
-          : (context === 'reflex'
-            ? 'Phát âm luyện phản xạ (zh-CN · 0 tốn quota AI)'
-            : 'Phát âm từ vựng tức thì (zh-CN · không tốn API)')
+        route: forceDeviceOnly ? 'device_segment_instant' : 'short_instant',
+        label: forceDeviceOnly
+          ? `Đọc đoạn tiếng Trung bằng giọng thiết bị (${rate.toFixed(1)}× · 0 API)`
+          : (isSlowDrill
+            ? `Luyện sửa phát âm rõ nét (${rate.toFixed(1)}× · zh-CN)`
+            : (context === 'reflex'
+              ? 'Phát âm luyện phản xạ (zh-CN · 0 tốn quota AI)'
+              : 'Phát âm từ vựng tức thì (zh-CN · không tốn API)'))
       });
       const res = speakNativeDevice(cleanText, rate, roleHint, audioSettings, availableVoices, token, cleanText.length > 140, onNativeEnd);
-      return { route: 'short_instant', ok: res.ok, error: res.error, profile: res.profile };
+      return { route: forceDeviceOnly ? 'device_segment_instant' : 'short_instant', ok: res.ok, error: res.error, profile: res.profile };
     }
 
     // PATH 2: Long dialogue / Assistant (> 4 Hanzi) -> IndexedDB Cache -> AI TTS -> Fallback

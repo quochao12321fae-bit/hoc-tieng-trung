@@ -545,7 +545,11 @@ YÊU CẦU CẤU TRÚC JSON BẮT BUỘC:
       uiState.aiGen.abortCtrl = null;
       uiState.aiGen.error = err?.message || 'Không thể tạo bài học từ AI. Vui lòng thử lại.';
       renderActiveContainer();
-      depsRef.showToast(uiState.aiGen.error);
+      if (typeof depsRef.showGlobalError === 'function') {
+        depsRef.showGlobalError('Lỗi tạo bài học HSK 5–6', err);
+      } else {
+        depsRef.showToast(uiState.aiGen.error);
+      }
     }
   }
 

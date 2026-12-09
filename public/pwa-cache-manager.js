@@ -15,9 +15,13 @@
 
   const DEFAULT_CHAPTER_AUDIO_LIMIT = 50;
   const VALID_AUDIO_LIMITS = [25, 50, 100];
-  const VOCAB_BATCH_LRU_LIMIT = 1000;
-  const MAX_BATCH_WORDS_PER_CALL = 28;
-  const MAX_CHAPTER_TTS_CHARS = 3400;
+  const VOCAB_BATCH_LRU_LIMIT = 1500;
+  const MAX_BATCH_WORDS_PER_CALL = 32;
+  const MAX_CHAPTER_TTS_CHARS = 5600;
+  const ANALYZED_WORDS_LS_KEY = 'analyzed_words_cache';
+  const ANALYZED_WORDS_MAX_ENTRIES = 2500;
+
+  let analyzedWordsMemoryCache = null;
 
   let cacheDbPromise = null;
   let chapterAudioLimit = DEFAULT_CHAPTER_AUDIO_LIMIT;
@@ -27,12 +31,20 @@
   let activeVocabBatchPromise = null;
   let activeChapterAudioPromise = null;
 
-  // Shared chapter audio playback state (single ObjectURL cleanly revoked on swap/stop)
+  // Reusable chapter audio playback state (single ObjectURL reused for the active chapter & revoked on swap/stop)
   let segmentAudioEl = null;
   let segmentObjectUrl = null;
   let segmentChapterKey = '';
-  let segmentMonitorTimer = null;
+  let segmentRafId = null;
+  let segmentFadeTimer = null;
   let segmentPlayToken = 0;
+
+  // Continuous playback & 80% next-chapter preload state
+  let continuousAudioEl = null;
+  let continuousObjectUrl = null;
+  let continuousChapterKey = '';
+  let continuousSyncTimer = null;
+  let preloadedNextTrack = null; // { chapterKey, url, audio, record }
 
   /* ==================== HELPERS ==================== */
 
@@ -311,10 +323,180 @@
   }
 
   async function clearVocabBatchCache() {
+    clearAnalyzedWordsCache();
     return idbClearStore(STORE_VOCAB_BATCH);
   }
 
-  /* ==================== 1-CALL BATCH CHAPTER VOCABULARY ANALYSIS ==================== */
+  /* ==================== PERSISTENT GLOBAL ANALYZED WORDS CACHE ==================== */
+
+  function normalizeAnalyzedWordEntry(raw, fallbackZh = '') {
+    if (!raw || typeof raw !== 'object') return null;
+    const zh = stripMarkup(raw.zh || fallbackZh || '').replace(/[^\u4e00-\u9fff]/g, '');
+    if (!zh || zh.length > 8) return null;
+    const hskRaw = raw.hsk;
+    let hskNum = null;
+    if (typeof hskRaw === 'number' && Number.isFinite(hskRaw) && hskRaw >= 1 && hskRaw <= 6) {
+      hskNum = Math.round(hskRaw);
+    } else if (typeof hskRaw === 'string') {
+      const m = hskRaw.match(/([1-6])/);
+      if (m) hskNum = Number(m[1]);
+    }
+    const contexts = Array.isArray(raw.contexts)
+      ? raw.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4)
+      : [];
+    return {
+      zh,
+      py: String(raw.py || '').trim(),
+      hv: String(raw.hv || raw.hanViet || '').trim(),
+      vi: String(raw.vi || '').trim(),
+      pos: String(raw.pos || raw.partOfSpeech || '').trim(),
+      hsk: hskNum,
+      nuance: String(raw.nuance || '').trim(),
+      contexts,
+      updatedAt: Number(raw.updatedAt || raw.createdAt) || Date.now()
+    };
+  }
+
+  function loadAnalyzedWordsCache() {
+    if (analyzedWordsMemoryCache && typeof analyzedWordsMemoryCache === 'object') {
+      return analyzedWordsMemoryCache;
+    }
+    const store = {};
+    try {
+      const raw = global.localStorage ? global.localStorage.getItem(ANALYZED_WORDS_LS_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          for (const [k, v] of Object.entries(parsed)) {
+            const norm = normalizeAnalyzedWordEntry(v, k);
+            if (norm && (norm.py || norm.vi)) {
+              store[norm.zh] = norm;
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    analyzedWordsMemoryCache = store;
+    return analyzedWordsMemoryCache;
+  }
+
+  function persistAnalyzedWordsCacheToLocalStorage(cacheObj) {
+    if (!global.localStorage) return false;
+    try {
+      const keys = Object.keys(cacheObj);
+      if (keys.length > ANALYZED_WORDS_MAX_ENTRIES) {
+        keys.sort((a, b) => (cacheObj[a]?.updatedAt || 0) - (cacheObj[b]?.updatedAt || 0));
+        const excess = keys.length - ANALYZED_WORDS_MAX_ENTRIES;
+        for (let i = 0; i < excess; i++) {
+          delete cacheObj[keys[i]];
+        }
+      }
+      global.localStorage.setItem(ANALYZED_WORDS_LS_KEY, JSON.stringify(cacheObj));
+      return true;
+    } catch (_) {
+      // If localStorage quota is tight, trim oldest 20% and retry once without heavy contexts
+      try {
+        const keys = Object.keys(cacheObj).sort(
+          (a, b) => (cacheObj[a]?.updatedAt || 0) - (cacheObj[b]?.updatedAt || 0)
+        );
+        const dropCount = Math.max(10, Math.floor(keys.length * 0.2));
+        for (let i = 0; i < dropCount; i++) delete cacheObj[keys[i]];
+        const compact = {};
+        for (const [k, v] of Object.entries(cacheObj)) {
+          compact[k] = {
+            zh: v.zh,
+            py: v.py,
+            hv: v.hv || '',
+            vi: v.vi,
+            pos: v.pos || '',
+            hsk: v.hsk || null,
+            nuance: v.nuance || '',
+            updatedAt: v.updatedAt || Date.now()
+          };
+        }
+        global.localStorage.setItem(ANALYZED_WORDS_LS_KEY, JSON.stringify(compact));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+  }
+
+  function saveAnalyzedWordsCache(entries) {
+    const cacheObj = loadAnalyzedWordsCache();
+    const list = Array.isArray(entries)
+      ? entries
+      : (entries && typeof entries === 'object' ? Object.values(entries) : []);
+    let savedCount = 0;
+    const now = Date.now();
+    for (const item of list) {
+      const norm = normalizeAnalyzedWordEntry(item);
+      if (!norm || (!norm.py && !norm.vi)) continue;
+      const prev = cacheObj[norm.zh];
+      cacheObj[norm.zh] = {
+        zh: norm.zh,
+        py: norm.py || prev?.py || '',
+        hv: norm.hv || prev?.hv || '',
+        vi: norm.vi || prev?.vi || '',
+        pos: norm.pos || prev?.pos || '',
+        hsk: norm.hsk || prev?.hsk || null,
+        nuance: norm.nuance || prev?.nuance || '',
+        contexts: norm.contexts.length ? norm.contexts : (prev?.contexts || []),
+        updatedAt: now
+      };
+      savedCount++;
+    }
+    if (savedCount > 0) {
+      persistAnalyzedWordsCacheToLocalStorage(cacheObj);
+    }
+    return savedCount;
+  }
+
+  function getAnalyzedWordEntry(zh) {
+    const cleanZh = stripMarkup(zh || '').replace(/[^\u4e00-\u9fff]/g, '');
+    if (!cleanZh) return null;
+    const cacheObj = loadAnalyzedWordsCache();
+    return cacheObj[cleanZh] || null;
+  }
+
+  function getAnalyzedWordsCount() {
+    return Object.keys(loadAnalyzedWordsCache()).length;
+  }
+
+  function clearAnalyzedWordsCache() {
+    analyzedWordsMemoryCache = {};
+    try {
+      global.localStorage?.removeItem(ANALYZED_WORDS_LS_KEY);
+    } catch (_) {}
+  }
+
+  /* ==================== 1-CALL SMART DELTA CHAPTER VOCABULARY ANALYSIS ==================== */
+
+  const DELTA_TRIVIAL_SINGLE_HANZI = new Set([
+    '我', '你', '您', '他', '她', '它', '们', '的', '得', '地', '了', '着', '过',
+    '吗', '呢', '吧', '啊', '呀', '哦', '嗯', '哈', '嘛', '啦', '呗', '哇',
+    '是', '在', '有', '没', '不', '也', '都', '很', '太', '就', '才', '还', '又', '再',
+    '和', '与', '而', '但', '却', '这', '那', '哪', '个', '些', '几',
+    '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万', '两', '零',
+    '把', '被', '让', '给', '向', '往', '从', '到', '对', '于', '为', '以', '之', '其',
+    '去', '来', '上', '下', '里', '外', '中', '前', '后', '左', '右', '内', '间',
+    '说', '道', '看', '听', '想', '要', '会', '能', '可', '请', '问', '好', '大', '小', '多', '少', '人', '事', '时'
+  ]);
+
+  let zhWordSegmenter = null;
+  function getZhWordSegmenter() {
+    if (zhWordSegmenter !== null) return zhWordSegmenter;
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+        zhWordSegmenter = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+      } else {
+        zhWordSegmenter = false;
+      }
+    } catch (_) {
+      zhWordSegmenter = false;
+    }
+    return zhWordSegmenter;
+  }
 
   function makeVocabBatchKey(zh, hsk) {
     const cleanZh = stripMarkup(zh);
@@ -322,54 +504,178 @@
     return `${cleanZh}|${cleanHsk}`;
   }
 
-  function extractChapterUniqueWords(chapter) {
+  function lookupKnownInMap(mapOrObj, zh) {
+    if (!mapOrObj || !zh) return null;
+    if (typeof mapOrObj.get === 'function') return mapOrObj.get(zh) || null;
+    return mapOrObj[zh] || null;
+  }
+
+  function hasCompleteMeaning(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    const py = String(entry.py || '').trim();
+    const vi = String(entry.vi || '').trim();
+    return Boolean(py && vi);
+  }
+
+  /**
+   * Scans ALL Chinese text of a chapter (title -> sensory -> innerThought -> narrative & dialogue blocks -> frames)
+   * and returns unique Chinese words/phrases (stripping punctuation, digits, and Latin characters like USB),
+   * paired with the exact source sentence for accurate contextual translation.
+   */
+  function extractChapterUniqueWords(chapter, opts = {}) {
     if (!chapter || typeof chapter !== 'object') return [];
+    const offlineDictMap = opts.offlineDictMap || null;
+    const savedVocabMap = opts.savedVocabMap || null;
+    const analyzedCache = loadAnalyzedWordsCache();
+    const segmenter = getZhWordSegmenter();
+
     const seen = new Map();
-    const addWord = (zh, py = '', vi = '') => {
-      const clean = stripMarkup(zh).replace(/[^\u4e00-\u9fff]/g, '');
-      if (!clean || clean.length > 8) return;
-      if (!seen.has(clean)) {
-        seen.set(clean, { zh: clean, py: String(py || '').trim(), vi: String(vi || '').trim() });
+    const recordWord = (rawZh, py = '', vi = '', sentence = '', priority = 0, missingInChapter = false) => {
+      const clean = stripMarkup(rawZh).replace(/[^\u4e00-\u9fff]/g, '');
+      if (!clean || clean.length > 6) return;
+      if (clean.length === 1 && DELTA_TRIVIAL_SINGLE_HANZI.has(clean) && !missingInChapter) return;
+      const cleanSentence = String(sentence || '').trim().slice(0, 140);
+      const prev = seen.get(clean);
+      if (!prev) {
+        seen.set(clean, {
+          zh: clean,
+          py: String(py || '').trim(),
+          vi: String(vi || '').trim(),
+          sentence: cleanSentence,
+          priority: priority + (clean.length >= 2 ? 10 : 0) + (missingInChapter ? 12 : 0),
+          missingInChapter: Boolean(missingInChapter)
+        });
+      } else {
+        if (!prev.py && py) prev.py = String(py).trim();
+        if (!prev.vi && vi) prev.vi = String(vi).trim();
+        if (!prev.sentence && cleanSentence) prev.sentence = cleanSentence;
+        if (missingInChapter) prev.missingInChapter = true;
+        prev.priority = Math.max(prev.priority, priority + (clean.length >= 2 ? 10 : 0));
       }
     };
 
-    const scanMarkup = (raw) => {
-      const str = String(raw || '');
-      const re = /\{\{([^|{}]+)\|([^|{}]*)\|([^|{}]*)\}\}/g;
+    const isKnownInLocalSources = (w) => {
+      if (!w) return false;
+      if (hasCompleteMeaning(lookupKnownInMap(offlineDictMap, w))) return true;
+      if (hasCompleteMeaning(analyzedCache[w])) return true;
+      if (hasCompleteMeaning(lookupKnownInMap(savedVocabMap, w))) return true;
+      return false;
+    };
+
+    const scanSegmentText = (rawText) => {
+      const str = String(rawText || '');
+      if (!str || !/[\u4e00-\u9fff]/.test(str)) return;
+      const plainSentence = stripMarkup(str);
+
+      // 1. Scan explicit {{zh|py|vi}} tags first (preserving chapter-level word boundaries)
+      const tagRe = /\{\{([^|{}]+)\|([^|{}]*)(?:\|([^{}]*))?\}\}/g;
       let m;
-      while ((m = re.exec(str)) !== null) {
-        addWord(m[1], m[2], m[3]);
+      while ((m = tagRe.exec(str)) !== null) {
+        const tZh = String(m[1] || '').trim();
+        const tPy = String(m[2] || '').trim();
+        const tVi = String(m[3] || '').split('|')[0].trim();
+        const pureZh = tZh.replace(/[^\u4e00-\u9fff]/g, '');
+        if (!pureZh) continue;
+        if (pureZh.length <= 6) {
+          const lacksData = !tPy || !tVi;
+          recordWord(pureZh, tPy, tVi, plainSentence, 18, lacksData);
+        }
+      }
+
+      // 2. Scan plain Hanzi runs (outside or inside untagged/long text), removing punctuation/digits/Latin (e.g. USB)
+      const plainOnly = stripMarkup(str);
+      const hanziRuns = plainOnly.match(/[\u4e00-\u9fff]+/g) || [];
+      for (const run of hanziRuns) {
+        if (!run) continue;
+
+        // First try browser native Intl.Segmenter('zh-CN') for accurate Chinese word boundaries
+        if (segmenter) {
+          let segmented = [];
+          try {
+            for (const seg of segmenter.segment(run)) {
+              if (seg && seg.segment && /[\u4e00-\u9fff]/.test(seg.segment)) {
+                segmented.push(seg.segment);
+              }
+            }
+          } catch (_) {
+            segmented = [];
+          }
+          if (segmented.length) {
+            for (const tok of segmented) {
+              const cleanTok = tok.replace(/[^\u4e00-\u9fff]/g, '');
+              if (!cleanTok) continue;
+              if (cleanTok.length <= 4) {
+                recordWord(cleanTok, '', '', plainSentence, cleanTok.length >= 2 ? 12 : 4, false);
+              } else {
+                // Split overly long run using longest known match then 2-char chunks
+                for (let i = 0; i < cleanTok.length; ) {
+                  let matched = '';
+                  for (let len = Math.min(4, cleanTok.length - i); len >= 2; len--) {
+                    const sub = cleanTok.slice(i, i + len);
+                    if (isKnownInLocalSources(sub)) { matched = sub; break; }
+                  }
+                  if (matched) {
+                    recordWord(matched, '', '', plainSentence, 12, false);
+                    i += matched.length;
+                  } else {
+                    const piece = cleanTok.slice(i, Math.min(cleanTok.length, i + 2));
+                    recordWord(piece, '', '', plainSentence, 8, false);
+                    i += piece.length;
+                  }
+                }
+              }
+            }
+            continue;
+          }
+        }
+
+        // Fallback when Intl.Segmenter is unavailable: dictionary longest-match + NshnPinyin segmentation
+        if (global.NshnPinyin && typeof global.NshnPinyin.segmentHanziWithPinyin === 'function') {
+          const pySegs = global.NshnPinyin.segmentHanziWithPinyin(run) || [];
+          if (pySegs.length) {
+            for (const tk of pySegs) {
+              if (tk?.zh) recordWord(tk.zh, tk.py || '', '', plainSentence, tk.zh.length >= 2 ? 10 : 3, false);
+            }
+            continue;
+          }
+        }
+
+        for (let i = 0; i < run.length; ) {
+          let matched = '';
+          for (let len = Math.min(4, run.length - i); len >= 2; len--) {
+            const sub = run.slice(i, i + len);
+            if (isKnownInLocalSources(sub)) { matched = sub; break; }
+          }
+          if (matched) {
+            recordWord(matched, '', '', plainSentence, 10, false);
+            i += matched.length;
+          } else {
+            const step = Math.min(2, run.length - i);
+            recordWord(run.slice(i, i + step), '', '', plainSentence, 6, false);
+            i += step;
+          }
+        }
       }
     };
 
-    scanMarkup(chapter.title);
-    scanMarkup(chapter.sensory);
-    scanMarkup(chapter.innerThought);
+    // Scan exact chapter content in display order (title -> sensory -> innerThought -> blocks -> frames)
+    scanSegmentText(chapter.title);
+    scanSegmentText(chapter.sensory);
+    scanSegmentText(chapter.innerThought);
     for (const b of (chapter.blocks || [])) {
       if (b.type === 'dialogue') {
-        scanMarkup(b.zh);
+        scanSegmentText(b.zh || b.zhRaw || '');
       } else {
-        scanMarkup(b.text);
+        scanSegmentText(b.text || '');
       }
     }
-    for (const s of (chapter.suggestions || [])) {
-      scanMarkup(s.zh);
-    }
-
-    if (seen.size < 4) {
-      const rawPool = [];
-      for (const b of (chapter.blocks || [])) {
-        if (b.type === 'dialogue') rawPool.push(stripMarkup(b.zhRaw || b.zh || ''));
-        else rawPool.push(stripMarkup(b.text || ''));
-      }
-      const runs = rawPool.join(' ').match(/[\u4e00-\u9fff]{2,4}/g) || [];
-      for (const r of runs) {
-        addWord(r, '', '');
-        if (seen.size >= MAX_BATCH_WORDS_PER_CALL) break;
-      }
+    for (const f of (chapter.frames || [])) {
+      scanSegmentText(f.pattern || '');
+      scanSegmentText(f.example || '');
     }
 
-    return Array.from(seen.values()).slice(0, MAX_BATCH_WORDS_PER_CALL);
+    return Array.from(seen.values())
+      .sort((a, b) => b.priority - a.priority || b.zh.length - a.zh.length);
   }
 
   async function getCachedVocabBatchEntry(zh, hsk) {
@@ -377,10 +683,12 @@
     if (!cleanZh) return null;
     const key = makeVocabBatchKey(cleanZh, hsk);
     const exact = await idbGetOne(STORE_VOCAB_BATCH, key);
-    if (exact && Array.isArray(exact.contexts) && exact.contexts.length) {
+    if (exact && (exact.py || exact.vi)) {
       touchRecordAccess(STORE_VOCAB_BATCH, exact);
       return exact;
     }
+    const localHit = getAnalyzedWordEntry(cleanZh);
+    if (localHit) return localHit;
     return null;
   }
 
@@ -398,9 +706,11 @@
       records.push({
         key: makeVocabBatchKey(zh, cleanHsk),
         zh,
-        hsk: cleanHsk,
+        hsk: item.hsk || cleanHsk,
         py: String(item.py || '').trim(),
+        hv: String(item.hv || '').trim(),
         vi: String(item.vi || '').trim(),
+        pos: String(item.pos || '').trim(),
         nuance: String(item.nuance || '').trim(),
         contexts,
         createdAt: now,
@@ -408,11 +718,18 @@
       });
     }
     if (!records.length) return 0;
+    saveAnalyzedWordsCache(records);
     await idbPutMany(STORE_VOCAB_BATCH, records);
     await enforceLruEviction(STORE_VOCAB_BATCH, VOCAB_BATCH_LRU_LIMIT);
     return records.length;
   }
 
+  /**
+   * Smart Delta Chapter Vocabulary Analysis:
+   * Step 1: Scan all Chinese text in active chapter -> unique Chinese words + source sentences.
+   * Step 2: Cross-check against offlineDictMap (hsk-dict.json), analyzed_words_cache (localStorage/IDB), and savedVocabMap (Sổ Tay).
+   * Step 3: If unknownWords.length === 0 -> 0 API calls! Otherwise send ONLY unknownWords + source sentences in 1 API call and persist results.
+   */
   async function analyzeChapterVocabBatch(params = {}) {
     if (activeVocabBatchPromise) {
       return activeVocabBatchPromise;
@@ -424,37 +741,83 @@
         hsk = 'HSK 2',
         apiConfig,
         legacyApi,
+        offlineDictMap = null,
+        savedVocabMap = null,
+        appWordCache = null,
+        hasApi = true,
         signal = null,
+        onUnknownFound = null,
         onProgress = null,
         onKeyMutate = null
       } = params;
 
-      const words = extractChapterUniqueWords(chapter);
+      const words = extractChapterUniqueWords(chapter, { offlineDictMap, savedVocabMap });
       if (!words.length) {
-        return { total: 0, fromCache: 0, analyzed: 0, entries: {}, skipped: true };
+        return { total: 0, fromCache: 0, unknownCount: 0, analyzed: 0, entries: {}, newEntries: [], apiCalled: false, skipped: true };
       }
 
       const cleanHsk = String(hsk || 'HSK 2').trim().toUpperCase();
+      const analyzedCache = loadAnalyzedWordsCache();
       const entriesMap = {};
-      const missing = [];
+      const unknownWords = [];
 
       for (const w of words) {
-        const cached = await getCachedVocabBatchEntry(w.zh, cleanHsk);
-        if (cached && Array.isArray(cached.contexts) && cached.contexts.length) {
-          entriesMap[w.zh] = cached;
+        // Check 3 local sources: (1) hsk-dict.json, (2) analyzed_words_cache (+ IDB), (3) Sổ Tay
+        const dictHit = lookupKnownInMap(offlineDictMap, w.zh);
+        const globalHit = analyzedCache[w.zh] || null;
+        const savedHit = lookupKnownInMap(savedVocabMap, w.zh);
+        const appCacheHit = appWordCache ? (appWordCache[`${w.zh}|${cleanHsk}`] || appWordCache[w.zh] || null) : null;
+        let idbHit = null;
+        if (!hasCompleteMeaning(dictHit) && !hasCompleteMeaning(globalHit) && !hasCompleteMeaning(savedHit) && !hasCompleteMeaning(appCacheHit)) {
+          idbHit = await idbGetOne(STORE_VOCAB_BATCH, makeVocabBatchKey(w.zh, cleanHsk));
+        }
+
+        const bestLocal = [globalHit, dictHit, savedHit, appCacheHit, idbHit].find((e) => hasCompleteMeaning(e)) || null;
+        if (bestLocal) {
+          entriesMap[w.zh] = {
+            zh: w.zh,
+            py: String(bestLocal.py || w.py || '').trim(),
+            hv: String(bestLocal.hv || '').trim(),
+            vi: String(bestLocal.vi || w.vi || '').trim(),
+            pos: String(bestLocal.pos || '').trim(),
+            hsk: bestLocal.hsk || null,
+            nuance: String(bestLocal.nuance || '').trim(),
+            contexts: Array.isArray(bestLocal.contexts) ? bestLocal.contexts : []
+          };
+          // Keep global analyzed_words_cache synced with IDB/appWordCache hits for instant reuse across chapters
+          if (!globalHit && (idbHit || appCacheHit)) {
+            saveAnalyzedWordsCache([entriesMap[w.zh]]);
+          }
         } else {
-          missing.push(w);
+          unknownWords.push(w);
         }
       }
 
-      if (!missing.length) {
+      // Cap delta payload to MAX_BATCH_WORDS_PER_CALL highest-priority unknown words
+      const batchUnknown = unknownWords.slice(0, MAX_BATCH_WORDS_PER_CALL);
+
+      if (!batchUnknown.length) {
         return {
           total: words.length,
           fromCache: words.length,
+          unknownCount: 0,
           analyzed: 0,
           entries: entriesMap,
+          newEntries: [],
+          apiCalled: false,
           skipped: false
         };
+      }
+
+      if (!hasApi) {
+        const noKeyErr = new Error(`Còn ${batchUnknown.length} từ mới chưa có dữ liệu cục bộ, nhưng bạn chưa cấu hình API Key.`);
+        noKeyErr.code = 'NO_API_KEY';
+        noKeyErr.unknownCount = batchUnknown.length;
+        throw noKeyErr;
+      }
+
+      if (typeof onUnknownFound === 'function') {
+        onUnknownFound(batchUnknown.length, words.length - batchUnknown.length, batchUnknown);
       }
 
       const apiClient = global.NshnApiClient;
@@ -463,15 +826,21 @@
       }
 
       if (typeof onProgress === 'function') {
-        onProgress(`Đang phân tích trọn gói ${missing.length} từ vựng của chương trong 1 lượt gọi API...`);
+        onProgress(`Đang phân tích ${batchUnknown.length} từ mới...`);
       }
 
-      const wordListLines = missing
-        .map((w, i) => `${i + 1}. ${w.zh}${w.py ? ` (${w.py})` : ''}${w.vi ? ` - ${w.vi}` : ''}`)
+      const wordListLines = batchUnknown
+        .map((w, i) => {
+          const hints = [];
+          if (w.py) hints.push(`py: ${w.py}`);
+          if (w.vi) hints.push(`nghĩa gợi ý: ${w.vi}`);
+          const ctx = w.sentence ? ` | Ngữ cảnh: "${w.sentence}"` : '';
+          return `${i + 1}. ${w.zh}${hints.length ? ` (${hints.join(', ')})` : ''}${ctx}`;
+        })
         .join('\n');
 
-      const sys = `Bạn là từ điển ngữ dụng học tiếng Trung bản xứ. Hãy phân tích TRỌN GÓI toàn bộ danh sách từ/cụm từ trong 1 JSON duy nhất, ví dụ ngắn gọn tự nhiên đúng trình độ ${cleanHsk}. Không trả markdown hay lời giải thích ngoài JSON.`;
-      const usr = `Phân tích danh sách ${missing.length} từ/cụm từ tiếng Trung sau cho người học Việt Nam ở trình độ ${cleanHsk}:
+      const sys = `Bạn là từ điển tiếng Trung – Việt chuyên sâu. Chỉ phân tích đúng danh sách từ mới được gửi lên, dịch nghĩa sát ngữ cảnh câu gốc đi kèm cho người học Việt Nam ở trình độ ${cleanHsk}. Trả về DUY NHẤT JSON hợp lệ, không markdown hay giải thích ngoài JSON.`;
+      const usr = `Phân tích chính xác ${batchUnknown.length} từ/cụm từ tiếng Trung mới sau dựa theo câu ngữ cảnh đi kèm (trình độ mục tiêu ${cleanHsk}):
 ${wordListLines}
 
 Trả về DUY NHẤT JSON đúng cấu trúc:
@@ -480,11 +849,14 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     {
       "zh": "chữ Hán đúng như danh sách",
       "py": "pinyin chuẩn có dấu thanh",
-      "vi": "nghĩa tiếng Việt ngắn gọn, chính xác",
-      "nuance": "sắc thái / lưu ý dùng trong ngữ cảnh (1 câu ngắn)",
+      "hv": "âm Hán Việt (ngắn gọn, chữ hoa đầu mỗi tiếng, vd: Tình Báo)",
+      "vi": "nghĩa tiếng Việt ngắn gọn, sát ngữ cảnh câu gốc",
+      "pos": "loại từ (Danh từ / Động từ / Tính từ / Phó từ / Thành ngữ / Cụm từ)",
+      "hsk": 3,
+      "nuance": "ghi chú sắc thái hoặc cách dùng 1 câu ngắn",
       "contexts": [
-        { "tag": "Đời thường", "tone": "Tự nhiên", "zh": "câu ví dụ ngắn đúng trình độ ${cleanHsk}", "py": "pinyin", "vi": "dịch Việt" },
-        { "tag": "Giao tiếp", "tone": "Lịch sự", "zh": "câu ví dụ thứ 2 đúng trình độ ${cleanHsk}", "py": "pinyin", "vi": "dịch Việt" }
+        { "tag": "Đời thường", "tone": "Tự nhiên", "zh": "câu ví dụ ngắn sát trình độ ${cleanHsk}", "py": "pinyin", "vi": "dịch Việt" },
+        { "tag": "Giao tiếp", "tone": "Thực tế", "zh": "câu ví dụ thứ 2", "py": "pinyin", "vi": "dịch Việt" }
       ]
     }
   ]
@@ -493,8 +865,8 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       const res = await apiClient.generate(apiConfig, legacyApi, sys, usr, {
         taskType: 'vocab_batch',
         expectJson: true,
-        maxTokens: 3600,
-        timeoutMs: 45000,
+        maxTokens: 4096,
+        timeoutMs: 48000,
         signal,
         onProgress,
         onKeyMutate
@@ -508,14 +880,23 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         if (!item || !item.zh) continue;
         const zh = stripMarkup(item.zh).replace(/[^\u4e00-\u9fff]/g, '');
         if (!zh) continue;
-        const orig = missing.find((m) => m.zh === zh);
+        const orig = batchUnknown.find((m) => m.zh === zh);
+        let hskNum = null;
+        if (typeof item.hsk === 'number' && item.hsk >= 1 && item.hsk <= 6) hskNum = Math.round(item.hsk);
+        else if (typeof item.hsk === 'string') {
+          const hm = item.hsk.match(/([1-6])/);
+          if (hm) hskNum = Number(hm[1]);
+        }
         const entry = {
           zh,
-          hsk: cleanHsk,
           py: String(item.py || orig?.py || '').trim(),
+          hv: String(item.hv || item.hanViet || '').trim(),
           vi: String(item.vi || orig?.vi || '').trim(),
+          pos: String(item.pos || item.partOfSpeech || '').trim(),
+          hsk: hskNum,
           nuance: String(item.nuance || '').trim(),
-          contexts: Array.isArray(item.contexts) ? item.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4) : []
+          contexts: Array.isArray(item.contexts) ? item.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4) : [],
+          updatedAt: Date.now()
         };
         if (entry.nuance && entry.contexts.length && !entry.contexts[0].note) {
           entry.contexts[0].tone = entry.contexts[0].tone || entry.nuance;
@@ -524,13 +905,21 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         entriesMap[zh] = entry;
       }
 
+      if (!normalizedList.length) {
+        throw new Error('AI trả về danh sách phân tích rỗng hoặc sai định dạng JSON. Vui lòng thử lại.');
+      }
+
       await putVocabBatchEntries(normalizedList, cleanHsk);
 
       return {
         total: words.length,
-        fromCache: words.length - missing.length,
+        fromCache: words.length - batchUnknown.length,
+        unknownCount: batchUnknown.length,
+        remainingUnknown: Math.max(0, unknownWords.length - batchUnknown.length),
         analyzed: normalizedList.length,
         entries: entriesMap,
+        newEntries: normalizedList,
+        apiCalled: true,
         model: res.model || '',
         provider: res.provider || ''
       };
@@ -546,42 +935,166 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
 
   /* ==================== SINGLE CHAPTER AUDIO TRACK & TIMESTAMP SEEKER ==================== */
 
+  function countHanziChars(str) {
+    const m = String(str || '').match(/[\u4e00-\u9fff]/g);
+    return m ? m.length : 0;
+  }
+
+  /**
+   * Extracts pure spoken Mandarin Chinese text from any block (title, sensory, innerThought, narrative, dialogue, frame).
+   * - Removes {{zh|py|vi}} annotations while keeping Chinese characters.
+   * - Never leaves Vietnamese translations or Pinyin letters for zh-CN TTS to stumble over.
+   * - Preserves full Chinese sentences (including Chinese punctuation & numbers) when the block is Chinese-dominant;
+   *   extracts Chinese clauses cleanly when a block mixes Vietnamese and Chinese (e.g., Hán 10%-50% modes).
+   */
+  function extractChineseOnlyForTts(rawText) {
+    const stripped = stripMarkup(rawText);
+    if (!stripped) return '';
+    const hanziCount = countHanziChars(stripped);
+    if (hanziCount === 0) return '';
+
+    // Remove parenthetical Latin/Vietnamese glosses that contain no Hanzi
+    const noLatinParens = stripped.replace(/[（(][^（）()\u4e00-\u9fff]+[）)]/g, ' ').replace(/\s+/g, ' ').trim();
+    const latinCount = (noLatinParens.match(/[A-Za-zÀ-ỹ]/g) || []).length;
+
+    // Chinese-dominant or pure Chinese text: keep the complete Chinese text intact
+    if (latinCount === 0 || hanziCount >= latinCount) {
+      return noLatinParens
+        .replace(/[A-Za-zÀ-ỹ]+/g, ' ')
+        .replace(/([\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])\s+(?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef])/g, '$1')
+        .replace(/\s+/g, ' ')
+        .replace(/^[\s，,、；;：:—\-–]+|[\s—\-–]+$/g, '')
+        .trim();
+    }
+
+    // Mixed Vietnamese + Chinese (e.g. Hán 10%-30%): extract Chinese runs cleanly without Vietnamese
+    const runs = noLatinParens.match(/[\u4e00-\u9fff][\u4e00-\u9fff0-9\u3000-\u303f\uff00-\uffef·]*/g) || [];
+    const cleanedRuns = runs
+      .map((r) => r.replace(/^[，,、；;：:。！？!?…·]+|[，,、；;：:·]+$/g, '').trim())
+      .filter((r) => countHanziChars(r) > 0);
+    if (!cleanedRuns.length) return '';
+    return cleanedRuns.join('，');
+  }
+
+  /**
+   * Collects ALL spoken Chinese segments of a chapter in exact on-screen display order:
+   * 1. Chapter title
+   * 2. Scene / atmosphere (sensory)
+   * 3. Protagonist inner thought (innerThought)
+   * 4. All narrative & dialogue blocks (in exact array order)
+   * 5. Practical sentence frames ("Khung câu thực chiến")
+   *
+   * Explicitly EXCLUDES: "Từ vựng trọng tâm chương" summary cards, causal summary, user feedback, and Vietnamese/Pinyin.
+   */
   function extractChapterAudioLines(chapter, opts = {}) {
-    if (!chapter || !Array.isArray(chapter.blocks)) return [];
-    const density = Number(opts.density || 0);
-    const includeNarrative = opts.includeNarrative !== false;
+    if (!chapter || typeof chapter !== 'object') return [];
     const lines = [];
 
-    chapter.blocks.forEach((b, blockIdx) => {
+    const pushSeg = (seg) => {
+      const text = extractChineseOnlyForTts(seg.rawText);
+      if (!text || countHanziChars(text) === 0) return;
+      lines.push({
+        idx: lines.length,
+        segId: seg.segId,
+        blockIdx: seg.blockIdx,
+        frameIdx: seg.frameIdx != null ? seg.frameIdx : -1,
+        kind: seg.kind,
+        speaker: seg.speaker || 'Dẫn chuyện',
+        speakerRole: seg.speakerRole || '',
+        tone: seg.tone || '',
+        text,
+        vi: stripMarkup(seg.vi || '')
+      });
+    };
+
+    // 1. Tiêu đề chương
+    if (chapter.title) {
+      pushSeg({
+        segId: 'title',
+        blockIdx: -1,
+        kind: 'title',
+        speaker: 'Tiêu đề chương',
+        speakerRole: 'narrator',
+        tone: 'rõ ràng, trang trọng',
+        rawText: chapter.title,
+        vi: ''
+      });
+    }
+
+    // 2. Không gian / bối cảnh xung quanh (sensory)
+    if (chapter.sensory) {
+      pushSeg({
+        segId: 'sensory',
+        blockIdx: -2,
+        kind: 'sensory',
+        speaker: 'Bối cảnh',
+        speakerRole: 'narrator',
+        tone: 'miêu tả không gian nhẹ nhàng',
+        rawText: chapter.sensory,
+        vi: ''
+      });
+    }
+
+    // 3. Nội tâm & tính toán nhân vật (innerThought)
+    if (chapter.innerThought) {
+      pushSeg({
+        segId: 'inner',
+        blockIdx: -3,
+        kind: 'innerThought',
+        speaker: 'Nội tâm nhân vật',
+        speakerRole: 'protagonist',
+        tone: 'trầm lắng, suy tư nội tâm',
+        rawText: chapter.innerThought,
+        vi: ''
+      });
+    }
+
+    // 4. Các khối nội dung trong chương (Dẫn chuyện + Hội thoại theo đúng thứ tự hiển thị)
+    (Array.isArray(chapter.blocks) ? chapter.blocks : []).forEach((b, blockIdx) => {
       if (!b) return;
       if (b.type === 'dialogue') {
-        const text = stripMarkup(b.zhRaw || b.zh || '');
-        if (!text || !/[\u4e00-\u9fff]/.test(text)) return;
-        lines.push({
-          idx: lines.length,
+        pushSeg({
+          segId: `blk-${blockIdx}`,
           blockIdx,
           kind: 'dialogue',
           speaker: stripMarkup(b.speaker || 'Nhân vật'),
           speakerRole: stripMarkup(b.speakerRole || ''),
           tone: stripMarkup(b.tone || ''),
-          text,
-          vi: stripMarkup(b.vi || '')
+          rawText: b.zhRaw || b.zh || '',
+          vi: b.vi || ''
         });
-      } else if (includeNarrative && b.type === 'narrative') {
-        const text = stripMarkup(b.text || '');
-        if (!text || !isPureOrDenseChineseNarrative(text, density)) return;
-        lines.push({
-          idx: lines.length,
+      } else if (b.type === 'narrative') {
+        pushSeg({
+          segId: `blk-${blockIdx}`,
           blockIdx,
           kind: 'narrative',
           speaker: 'Dẫn chuyện',
           speakerRole: 'narrator',
           tone: 'kể chuyện tự nhiên',
-          text,
-          vi: ''
+          rawText: b.text || '',
+          vi: b.vi || ''
         });
       }
     });
+
+    // 5. Câu ví dụ tiếng Trung trong "Khung câu thực chiến rút ra từ chương này"
+    (Array.isArray(chapter.frames) ? chapter.frames : []).forEach((f, frameIdx) => {
+      if (!f) return;
+      const candidate = extractChineseOnlyForTts(f.example || '') || extractChineseOnlyForTts(f.pattern || '');
+      if (!candidate) return;
+      pushSeg({
+        segId: `frame-${frameIdx}`,
+        blockIdx: 1000 + frameIdx,
+        frameIdx,
+        kind: 'frame',
+        speaker: 'Khung câu thực chiến',
+        speakerRole: 'narrator',
+        tone: 'đọc mẫu câu rõ chữ',
+        rawText: candidate,
+        vi: f.vi || ''
+      });
+    });
+
     return lines;
   }
 
@@ -595,13 +1108,13 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     const lines = extractChapterAudioLines(chapter, opts);
     const voiceMode = String(opts?.audioSettings?.voiceMode || 'auto').toLowerCase();
     const manualVoice = voiceMode === 'manual' ? String(opts?.audioSettings?.manualVoice || 'Aoede') : 'auto';
-    const sig = `${voiceMode}|${manualVoice}|` + lines.map((l) => `${l.kind}:${l.speaker}:${l.text}`).join('|');
+    const sig = `${voiceMode}|${manualVoice}|` + lines.map((l) => `${l.segId}:${l.speaker}:${l.text}`).join('|');
     let hash = 2166136261;
     for (let i = 0; i < sig.length; i++) {
       hash ^= sig.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
     }
-    return `chap_audio_v2|${lifeId || 'life'}|${chId}|${(hash >>> 0).toString(36)}`;
+    return `chap_audio_v3|${lifeId || 'life'}|${chId}|${(hash >>> 0).toString(36)}`;
   }
 
   function parseWavDurationSeconds(arrayBuffer) {
@@ -633,21 +1146,23 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
   }
 
   /**
-   * Computes sentence-level startTime/endTime timestamps across a single combined audio track.
-   * Explicitly normalizes estimated durations via `scale = actualAudioDuration / estimatedTotalDuration`,
-   * then snaps interior boundaries to detected silence gaps when available.
+   * Computes syllable-weighted [startTime, endTime] timestamps across a single combined chapter audio track.
+   * Accounts for Mandarin syllable count, punctuation pauses, and ~0.45s inter-segment pauses,
+   * normalized onto actual decoded AudioBuffer.duration and snapped to real detected silence gaps.
    */
   function computeSentenceTimestamps(lines, actualAudioDurationSec, silenceMidpointsSec = []) {
     const actualDuration = Math.max(0.5, Number(actualAudioDurationSec) || 0);
     if (!Array.isArray(lines) || !lines.length) return [];
 
-    // Estimate each line duration in seconds (~0.24s/Hanzi + punctuation pauses + breathing margin)
-    const estimatedDurations = lines.map((line) => {
+    const INTER_SEG_PAUSE = 0.45;
+    const estimatedDurations = lines.map((line, i) => {
       const text = String(line.text || '');
-      const hanzi = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+      const hanzi = countHanziChars(text);
+      const digits = (text.match(/\d/g) || []).length;
       const commas = (text.match(/[，,、；;：:]/g) || []).length;
       const ends = (text.match(/[。！？!?…]/g) || []).length;
-      return Math.max(0.6, hanzi * 0.24 + commas * 0.22 + ends * 0.36 + 0.42);
+      const pauseTail = i < lines.length - 1 ? INTER_SEG_PAUSE : 0.15;
+      return Math.max(0.55, (hanzi + digits * 0.8) * 0.235 + commas * 0.2 + ends * 0.34 + pauseTail);
     });
     const estimatedTotalDuration = estimatedDurations.reduce((s, d) => s + d, 0) || 1;
     const scale = actualDuration / estimatedTotalDuration;
@@ -659,10 +1174,11 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       const expected = accEst * scale;
       let chosen = expected;
       if (Array.isArray(silenceMidpointsSec) && silenceMidpointsSec.length) {
-        let bestDist = 1.35;
+        const searchWindow = Math.min(1.6, Math.max(0.85, estimatedDurations[i] * scale * 0.35));
+        let bestDist = searchWindow;
         for (const sp of silenceMidpointsSec) {
           const d = Math.abs(sp - expected);
-          if (d < bestDist && sp > boundaries[boundaries.length - 1] + 0.32 && sp < actualDuration - 0.32) {
+          if (d < bestDist && sp > boundaries[boundaries.length - 1] + 0.28 && sp < actualDuration - 0.25) {
             bestDist = d;
             chosen = sp;
           }
@@ -674,7 +1190,9 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
 
     return lines.map((line, i) => ({
       idx: i,
+      segId: line.segId || `blk-${line.blockIdx}`,
       blockIdx: line.blockIdx,
+      frameIdx: line.frameIdx != null ? line.frameIdx : -1,
       kind: line.kind || 'dialogue',
       speaker: line.speaker,
       speakerRole: line.speakerRole,
@@ -688,6 +1206,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
   async function detectAudioDurationAndSilences(blob) {
     let duration = 0;
     let silenceMidpoints = [];
+    let decodedOk = false;
 
     try {
       const arrayBuf = await blob.arrayBuffer();
@@ -698,12 +1217,15 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         const ctx = new AudioCtx();
         try {
           const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
-          duration = decoded.duration || duration;
+          if (decoded && Number.isFinite(decoded.duration) && decoded.duration > 0) {
+            duration = decoded.duration;
+            decodedOk = true;
+          }
           const data = decoded.getChannelData(0);
           const sr = decoded.sampleRate || 24000;
-          const winSamples = Math.max(256, Math.floor(sr * 0.04)); // 40ms frames
+          const winSamples = Math.max(256, Math.floor(sr * 0.03)); // 30ms frames
           let silenceStart = -1;
-          const threshold = 0.012;
+          const threshold = 0.011;
           for (let i = 0; i < data.length; i += winSamples) {
             let sum = 0;
             const end = Math.min(data.length, i + winSamples);
@@ -716,7 +1238,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
               if (silenceStart < 0) silenceStart = t;
             } else if (silenceStart >= 0) {
               const gapDur = t - silenceStart;
-              if (gapDur >= 0.22) {
+              if (gapDur >= 0.24) {
                 silenceMidpoints.push((silenceStart + t) / 2);
               }
               silenceStart = -1;
@@ -725,28 +1247,47 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         } finally {
           try { await ctx.close(); } catch (_) {}
         }
+      } else if (duration > 0.4) {
+        decodedOk = true;
       }
     } catch (_) {
-      // Fall back to proportional timestamps if AudioContext unavailable
+      if (duration > 0.4) decodedOk = true;
     }
 
-    return { duration, silenceMidpoints };
+    return { duration, silenceMidpoints, decodedOk };
   }
 
   async function getCachedChapterAudio(chapterKey) {
     if (!chapterKey) return null;
     const rec = await idbGetOne(STORE_CHAPTER_AUDIO, chapterKey);
-    if (rec && rec.blob instanceof Blob && rec.blob.size > 1000) {
+    if (rec && rec.blob instanceof Blob && rec.blob.size >= 2400 && Number(rec.duration) > 0.4) {
       touchRecordAccess(STORE_CHAPTER_AUDIO, rec);
       return rec;
     }
     return null;
   }
 
+  async function hasCachedChapterAudio(chapterKey) {
+    if (!chapterKey) return false;
+    const rec = await idbGetOne(STORE_CHAPTER_AUDIO, chapterKey);
+    return Boolean(rec && rec.blob instanceof Blob && rec.blob.size >= 2400 && Number(rec.duration) > 0.4);
+  }
+
+  async function getCachedChapterAudioKeySet() {
+    const all = await idbGetAll(STORE_CHAPTER_AUDIO);
+    const set = new Set();
+    for (const r of all) {
+      if (r && r.key && r.blob instanceof Blob && r.blob.size >= 2400 && Number(r.duration) > 0.4) {
+        set.add(r.key);
+      }
+    }
+    return set;
+  }
+
   /**
-   * Generates ONE single AI audio track for all Chinese dialogues (+ pure-Chinese narratives at Hán 100%),
-   * attempts dual-speaker `gemini-3.8-flash-tts` when 2 distinct speakers appear in `auto` mode,
-   * normalizes timestamps via `actualDuration / estimatedTotalDuration`, and stores in `chapter_audio_cache` LRU.
+   * Generates ONE single full-chapter AI audio track (Title -> Sensory -> InnerThought -> Blocks -> Frames),
+   * validates audio integrity & expected minimum duration before saving to IndexedDB (never persists broken/truncated audio),
+   * and computes normalized [startTime, endTime] timestamps snapped to real silence gaps.
    */
   async function buildChapterAudioTrack(params = {}) {
     if (activeChapterAudioPromise) {
@@ -769,12 +1310,16 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       } = params;
 
       if (String(audioSettings?.voiceMode || 'auto').toLowerCase() === 'device_only') {
-        throw new Error('Đang chọn chế độ chỉ dùng giọng thiết bị zh-CN (không gọi AI TTS).');
+        const err = new Error('Đang chọn chế độ chỉ dùng giọng thiết bị zh-CN (không gọi AI TTS).');
+        err.code = 'DEVICE_ONLY';
+        throw err;
       }
 
       const lines = extractChapterAudioLines(chapter, { density });
       if (!lines.length) {
-        throw new Error('Chương hiện tại chưa có câu tiếng Trung để tạo âm thanh.');
+        const err = new Error('Chương hiện tại chưa có nội dung tiếng Trung để tạo âm thanh.');
+        err.code = 'NO_CHINESE_CONTENT';
+        throw err;
       }
 
       const chapterKey = makeChapterAudioKey(lifeId, chapter, chapterIdx, { density, audioSettings });
@@ -785,26 +1330,34 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         }
       }
 
+      if (global.navigator && global.navigator.onLine === false) {
+        const netErr = new Error('Bạn đang ngoại tuyến — không thể gọi API tạo Audio chương.');
+        netErr.code = 'OFFLINE';
+        throw netErr;
+      }
+
       const audioEngine = global.NshnAudioEngine;
       if (!audioEngine || typeof audioEngine.synthesizeAiSpeech !== 'function') {
         throw new Error('Chưa tải được bộ tổng hợp giọng nói (audio-engine.js).');
       }
 
       if (typeof onProgress === 'function') {
-        onProgress(`Đang ghép ${lines.length} đoạn tiếng Trung thành 1 bản audio chương (chỉ 1 lượt gọi API)...`);
+        onProgress(`Đang tạo trọn bộ Audio chương (${lines.length} đoạn, 1 lượt API duy nhất)...`);
       }
 
-      // Build clean single-speaker text (never includes speaker labels)
+      // Build clean script with clear 0.45s pause delimiters between segments
       const cleanLines = lines.map((l) => {
         const clean = l.text.trim();
         return /[。！？!?…]$/.test(clean) ? clean : `${clean}。`;
       });
-      let plainScript = cleanLines.join('\n');
+      let plainScript = cleanLines.join('\n\n');
       if (plainScript.length > MAX_CHAPTER_TTS_CHARS) {
         plainScript = plainScript.slice(0, MAX_CHAPTER_TTS_CHARS);
       }
 
-      // Resolve voice persona per speaker & check if 2 distinct speakers qualify for 1-call dual-speaker TTS
+      const totalHanzi = countHanziChars(plainScript);
+
+      // Resolve voice persona per speaker
       const voiceMode = String(audioSettings?.voiceMode || 'auto').toLowerCase();
       const speakerVoiceMap = audioSettings?.speakerVoiceMap && typeof audioSettings.speakerVoiceMap === 'object'
         ? { ...audioSettings.speakerVoiceMap }
@@ -820,7 +1373,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
           ? audioEngine.resolveVoicePersona(
               line.speakerRole || line.speaker,
               line.tone,
-              line.kind === 'narrative' ? 'narrative' : 'dialogue',
+              line.kind === 'dialogue' ? 'dialogue' : 'narrative',
               line.text,
               { ...audioSettings, speakerName: line.speaker, speakerVoiceMap }
             )
@@ -851,7 +1404,6 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       if (voiceMode === 'auto' && distinctSpeakers.length === 2) {
         const s1 = distinctSpeakers[0];
         const s2 = distinctSpeakers[1];
-        // Guarantee distinct voices for the 2 speakers
         let v2 = s2.voiceName;
         if (v2 === s1.voiceName) {
           v2 = s1.voiceName === 'Charon' ? 'Aoede' : 'Charon';
@@ -866,7 +1418,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
             const alias = speakerLabelByKey.get(key) || s1.alias;
             return `${alias}: ${cleanLines[i]}`;
           })
-          .join('\n');
+          .join('\n\n');
         ttsScript = dialogScript.length <= MAX_CHAPTER_TTS_CHARS ? dialogScript : dialogScript.slice(0, MAX_CHAPTER_TTS_CHARS);
       }
 
@@ -874,21 +1426,33 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         text: ttsScript,
         plainText: plainScript,
         voiceName: firstPersona.voiceName || 'Aoede',
-        styleDesc: `${firstPersona.styleDesc || 'Natural Mainland Mandarin Chinese (zh-CN)'}. Pause briefly between each line.`,
+        styleDesc: `${firstPersona.styleDesc || 'Natural Mainland Mandarin Chinese (zh-CN)'}. Read every paragraph completely in order with a crisp 0.45-second silent pause between paragraphs.`,
         multiSpeaker,
         apiConfig,
         legacyApi,
-        signal
+        signal,
+        timeoutMs: 68000,
+        maxKeys: 6
       });
 
-      if (!synth || !(synth.blob instanceof Blob)) {
-        throw new Error('Không nhận được dữ liệu âm thanh cho chương.');
+      // Strict Integrity Verification BEFORE saving into IndexedDB
+      if (!synth || !(synth.blob instanceof Blob) || synth.blob.size < 2400) {
+        const err = new Error('Không thể tạo đủ âm thanh cho chương này do giới hạn API hoặc mạng yếu. Vui lòng thử lại!');
+        err.code = 'INCOMPLETE_AUDIO';
+        throw err;
       }
 
-      const { duration, silenceMidpoints } = await detectAudioDurationAndSilences(synth.blob);
-      const fallbackDur = Math.max(lines.length * 2.2, plainScript.length * 0.17);
-      const finalDuration = duration > 0.5 ? duration : fallbackDur;
-      const timestamps = computeSentenceTimestamps(lines, finalDuration, silenceMidpoints);
+      const { duration, silenceMidpoints, decodedOk } = await detectAudioDurationAndSilences(synth.blob);
+      const minExpectedSec = Math.max(1.0, totalHanzi * 0.082 + Math.max(0, lines.length - 1) * 0.1);
+      if (!decodedOk || !Number.isFinite(duration) || duration < 0.5 || (totalHanzi >= 20 && duration < minExpectedSec)) {
+        const err = new Error(
+          `Không thể tạo đủ âm thanh cho chương này do giới hạn API hoặc mạng yếu (thời lượng thực tế ${duration ? duration.toFixed(1) : '0'}s quá ngắn so với ${totalHanzi} chữ Hán). Vui lòng thử lại!`
+        );
+        err.code = 'INCOMPLETE_AUDIO';
+        throw err;
+      }
+
+      const timestamps = computeSentenceTimestamps(lines, duration, silenceMidpoints);
 
       const now = Date.now();
       const voiceLabel = synth.multiSpeaker && multiSpeaker
@@ -903,7 +1467,9 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         blob: synth.blob,
         mimeType: synth.blob.type || 'audio/wav',
         size: synth.blob.size,
-        duration: finalDuration,
+        duration,
+        totalHanzi,
+        validated: true,
         timestamps,
         voiceName: voiceLabel,
         multiSpeaker: Boolean(synth.multiSpeaker),
@@ -926,7 +1492,9 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
   }
 
   function isPlayingChapterAudioElement() {
-    return Boolean(segmentAudioEl && !segmentAudioEl.paused && !segmentAudioEl.ended);
+    if (segmentAudioEl && !segmentAudioEl.paused && !segmentAudioEl.ended) return true;
+    if (continuousAudioEl && !continuousAudioEl.paused && !continuousAudioEl.ended) return true;
+    return false;
   }
 
   function isPlayingChapterAudio() {
@@ -935,48 +1503,96 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     return false;
   }
 
-  function revokeSegmentResources(expectedAudio = null, expectedUrl = null) {
-    if (segmentMonitorTimer) {
-      clearInterval(segmentMonitorTimer);
-      segmentMonitorTimer = null;
+  function clearSegmentMonitor() {
+    if (segmentRafId !== null) {
+      try { cancelAnimationFrame(segmentRafId); } catch (_) {}
+      segmentRafId = null;
     }
-    const targetAudio = expectedAudio || segmentAudioEl;
-    if (targetAudio) {
+    if (segmentFadeTimer !== null) {
+      clearTimeout(segmentFadeTimer);
+      segmentFadeTimer = null;
+    }
+  }
+
+  function revokeSegmentResources(keepForSameChapter = false) {
+    clearSegmentMonitor();
+    if (segmentAudioEl) {
       try {
-        targetAudio.onended = null;
-        targetAudio.onerror = null;
-        targetAudio.onloadedmetadata = null;
-        targetAudio.pause();
-        targetAudio.src = '';
+        segmentAudioEl.onended = null;
+        segmentAudioEl.onerror = null;
+        segmentAudioEl.onloadedmetadata = null;
+        segmentAudioEl.pause();
+        segmentAudioEl.volume = 1;
+        if (!keepForSameChapter) segmentAudioEl.src = '';
       } catch (_) {}
-      if (!expectedAudio || segmentAudioEl === expectedAudio) segmentAudioEl = null;
+      if (!keepForSameChapter) segmentAudioEl = null;
     }
-    const targetUrl = expectedUrl || segmentObjectUrl;
-    if (targetUrl) {
-      try { URL.revokeObjectURL(targetUrl); } catch (_) {}
-      if (!expectedUrl || segmentObjectUrl === expectedUrl) segmentObjectUrl = null;
+    if (!keepForSameChapter) {
+      if (segmentObjectUrl) {
+        try { URL.revokeObjectURL(segmentObjectUrl); } catch (_) {}
+        segmentObjectUrl = null;
+      }
+      segmentChapterKey = '';
     }
-    if (!expectedAudio && !expectedUrl) segmentChapterKey = '';
   }
 
   function stopChapterSegmentPlayback() {
     segmentPlayToken++;
-    revokeSegmentResources();
-    segmentChapterKey = '';
+    revokeSegmentResources(false);
+  }
+
+  function disposePreloadedNextTrack() {
+    if (!preloadedNextTrack) return;
+    try {
+      if (preloadedNextTrack.audio) {
+        preloadedNextTrack.audio.pause();
+        preloadedNextTrack.audio.src = '';
+      }
+      if (preloadedNextTrack.url) {
+        URL.revokeObjectURL(preloadedNextTrack.url);
+      }
+    } catch (_) {}
+    preloadedNextTrack = null;
+  }
+
+  function disposeContinuousAudio() {
+    if (continuousSyncTimer !== null) {
+      clearInterval(continuousSyncTimer);
+      continuousSyncTimer = null;
+    }
+    if (continuousAudioEl) {
+      try {
+        continuousAudioEl.ontimeupdate = null;
+        continuousAudioEl.onended = null;
+        continuousAudioEl.onerror = null;
+        continuousAudioEl.onloadedmetadata = null;
+        continuousAudioEl.pause();
+        continuousAudioEl.src = '';
+      } catch (_) {}
+      continuousAudioEl = null;
+    }
+    if (continuousObjectUrl) {
+      try { URL.revokeObjectURL(continuousObjectUrl); } catch (_) {}
+      continuousObjectUrl = null;
+    }
+    continuousChapterKey = '';
   }
 
   /**
-   * Plays a specific sentence/narrative block from the cached single chapter audio track by seeking startTime..endTime.
-   * Supports live playbackRate (0.7x, 1.0x, 1.15x) with 0 API calls.
-   * Always revokes the Blob Object URL immediately once finished, errored, or stopped to protect mobile Safari RAM.
+   * Plays ONE exact sentence/block from the cached single chapter audio track by seeking [startTime, endTime].
+   * - Reuses the loaded HTMLAudioElement for the same chapter (0 reload delay) with `preservesPitch = true`.
+   * - Uses high-resolution rAF monitoring + 20ms smooth volume fade-out right before `endTime` so there is
+   *   zero audio pop ("tách") and zero bleed into the next sentence.
    */
   async function playCachedChapterSentence(params = {}) {
     const {
       chapterKey,
+      segId = '',
       blockIdx = -1,
       lineIdx = -1,
       textMatch = '',
-      rate = 1.0
+      rate = 1.0,
+      keepAliveForReuse = true
     } = params;
 
     const record = await getCachedChapterAudio(chapterKey);
@@ -985,13 +1601,18 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     }
 
     let seg = null;
-    if (lineIdx >= 0) {
+    if (segId) {
+      seg = record.timestamps.find((t) => t.segId === segId) || null;
+    }
+    if (!seg && lineIdx >= 0) {
       seg = record.timestamps[lineIdx] || null;
-    } else if (blockIdx >= 0) {
+    }
+    if (!seg && blockIdx >= 0) {
       seg = record.timestamps.find((t) => t.blockIdx === blockIdx) || null;
-    } else if (textMatch) {
-      const target = stripMarkup(textMatch);
-      seg = record.timestamps.find((t) => t.text === target || (target.length >= 6 && t.text.includes(target))) || null;
+    }
+    if (!seg && textMatch) {
+      const target = extractChineseOnlyForTts(textMatch);
+      seg = record.timestamps.find((t) => t.text === target || (target.length >= 4 && t.text.includes(target))) || null;
     }
 
     if (!seg) return { hit: false };
@@ -1000,32 +1621,59 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
       global.NshnAudioEngine.stopAll();
     }
 
-    revokeSegmentResources();
-    const token = ++segmentPlayToken;
+    const canReuse = Boolean(keepAliveForReuse && segmentAudioEl && segmentChapterKey === chapterKey && segmentObjectUrl);
+    clearSegmentMonitor();
+    if (!canReuse) {
+      revokeSegmentResources(false);
+    } else {
+      try {
+        segmentAudioEl.onended = null;
+        segmentAudioEl.onerror = null;
+        segmentAudioEl.pause();
+        segmentAudioEl.volume = 1;
+      } catch (_) {}
+    }
 
-    const url = URL.createObjectURL(record.blob);
-    segmentObjectUrl = url;
-    const audio = new Audio(url);
-    segmentAudioEl = audio;
-    segmentChapterKey = chapterKey;
+    const token = ++segmentPlayToken;
+    let audio = segmentAudioEl;
+    let url = segmentObjectUrl;
+
+    if (!canReuse) {
+      url = URL.createObjectURL(record.blob);
+      segmentObjectUrl = url;
+      audio = new Audio(url);
+      audio.preload = 'auto';
+      segmentAudioEl = audio;
+      segmentChapterKey = chapterKey;
+    }
 
     const clampedRate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
     audio.playbackRate = clampedRate;
+    audio.volume = 1;
     if ('preservesPitch' in audio) audio.preservesPitch = true;
     if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
     if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
 
     const startSec = Math.max(0, Number(seg.startTime) || 0);
-    const endSec = Math.max(startSec + 0.25, Number(seg.endTime) || record.duration || startSec + 2);
+    const trackDur = Number(audio.duration) || Number(record.duration) || (startSec + 2.5);
+    const endSec = Math.min(trackDur, Math.max(startSec + 0.25, Number(seg.endTime) || trackDur));
+    // Fade-out over the final 20ms of wall-clock playback (~0.02 * rate in track time)
+    const fadeWindowTrackSec = Math.max(0.022, 0.025 * clampedRate);
 
     return new Promise((resolve) => {
       let settled = false;
       const finish = (res) => {
         if (settled) return;
         settled = true;
-        revokeSegmentResources(audio, url);
-        if (segmentChapterKey === chapterKey && !segmentObjectUrl) {
-          segmentChapterKey = '';
+        clearSegmentMonitor();
+        if (segmentAudioEl === audio) {
+          try {
+            audio.pause();
+            audio.volume = 1;
+          } catch (_) {}
+        }
+        if (!keepAliveForReuse || res?.error) {
+          revokeSegmentResources(false);
         }
         resolve(res);
       };
@@ -1038,22 +1686,46 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         try {
           audio.currentTime = startSec;
         } catch (_) {}
+        audio.volume = 1;
         audio.onended = () => finish({ hit: true, played: true, seg, voiceName: record.voiceName });
         audio.onerror = () => finish({ hit: false, error: true });
 
-        segmentMonitorTimer = setInterval(() => {
-          if (token !== segmentPlayToken || segmentAudioEl !== audio) {
-            finish({ hit: true, cancelled: true });
+        const tick = () => {
+          if (settled || token !== segmentPlayToken || segmentAudioEl !== audio) {
             return;
           }
-          if (audio.currentTime >= endSec - 0.04) {
+          const rem = endSec - audio.currentTime;
+          if (rem <= 0.006) {
+            try { audio.volume = 0; audio.pause(); } catch (_) {}
             finish({ hit: true, played: true, seg, voiceName: record.voiceName });
+            return;
           }
-        }, 45);
+          if (rem <= fadeWindowTrackSec) {
+            const ratio = Math.max(0, Math.min(1, rem / fadeWindowTrackSec));
+            try { audio.volume = ratio; } catch (_) {}
+            // Schedule crisp final cut so it never bleeds into the next sentence
+            if (segmentFadeTimer === null) {
+              const wallMs = Math.max(8, Math.round((rem / clampedRate) * 1000));
+              segmentFadeTimer = setTimeout(() => {
+                if (token === segmentPlayToken && segmentAudioEl === audio) {
+                  try { audio.volume = 0; audio.pause(); } catch (_) {}
+                  finish({ hit: true, played: true, seg, voiceName: record.voiceName });
+                }
+              }, wallMs);
+            }
+          }
+          segmentRafId = requestAnimationFrame(tick);
+        };
 
         const p = audio.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => finish({ hit: false, error: true }));
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (!settled && token === segmentPlayToken) {
+              segmentRafId = requestAnimationFrame(tick);
+            }
+          }).catch(() => finish({ hit: false, error: true }));
+        } else {
+          segmentRafId = requestAnimationFrame(tick);
         }
       };
 
@@ -1066,27 +1738,35 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     });
   }
 
-  /* ==================== PASSIVE LISTENING AUTO-PLAYER + MEDIA SESSION API ==================== */
+  /* ==================== SEAMLESS CONTINUOUS AUTO-PLAYER + PLAYLIST ("NGHE TOÀN BỘ") ==================== */
 
   let autoPlayWakeLock = null;
 
   const autoPlayerState = {
     active: false,
     paused: false,
+    mode: 'chapter', // 'chapter' | 'playlist'
+    continuousMode: false,
+    usingDeviceVoice: false,
     lifeId: '',
+    chapters: [], // playlist array when mode === 'playlist'
+    chapterIdx: 0,
+    chapterId: '',
     chapterKey: '',
     chapterTitle: '',
+    density: 0,
     lines: [],
     currentIdx: 0,
     rate: 1.0,
-    shadowPause: true,
+    shadowPause: false,
     repeat2x: false,
     readVi: false,
     token: 0,
     pauseTimer: null,
     audioSettings: {},
     availableVoices: [],
-    onStateChange: null
+    onStateChange: null,
+    onChapterChange: null
   };
 
   async function acquireAutoPlayWakeLock() {
@@ -1134,22 +1814,32 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     });
   }
 
+  function getAutoPlaySnapshot() {
+    return {
+      active: autoPlayerState.active,
+      paused: autoPlayerState.paused,
+      mode: autoPlayerState.mode,
+      continuousMode: autoPlayerState.continuousMode,
+      usingDeviceVoice: autoPlayerState.usingDeviceVoice,
+      chapterIdx: autoPlayerState.chapterIdx,
+      chapterId: autoPlayerState.chapterId,
+      totalChapters: autoPlayerState.chapters.length,
+      currentIdx: autoPlayerState.currentIdx,
+      total: autoPlayerState.lines.length,
+      currentLine: autoPlayerState.lines[autoPlayerState.currentIdx] || null,
+      rate: autoPlayerState.rate,
+      shadowPause: autoPlayerState.shadowPause,
+      repeat2x: autoPlayerState.repeat2x,
+      readVi: autoPlayerState.readVi,
+      chapterTitle: autoPlayerState.chapterTitle
+    };
+  }
+
   function emitAutoPlayerState() {
     updateMediaSessionState();
     if (typeof autoPlayerState.onStateChange === 'function') {
       try {
-        autoPlayerState.onStateChange({
-          active: autoPlayerState.active,
-          paused: autoPlayerState.paused,
-          currentIdx: autoPlayerState.currentIdx,
-          total: autoPlayerState.lines.length,
-          currentLine: autoPlayerState.lines[autoPlayerState.currentIdx] || null,
-          rate: autoPlayerState.rate,
-          shadowPause: autoPlayerState.shadowPause,
-          repeat2x: autoPlayerState.repeat2x,
-          readVi: autoPlayerState.readVi,
-          chapterTitle: autoPlayerState.chapterTitle
-        });
+        autoPlayerState.onStateChange(getAutoPlaySnapshot());
       } catch (_) {}
     }
   }
@@ -1167,7 +1857,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         ms.metadata = new global.MediaMetadata({
           title: line ? `${line.speaker}: ${line.text.slice(0, 36)}` : (autoPlayerState.chapterTitle || 'Nghe thụ động'),
           artist: autoPlayerState.chapterTitle || '人生汉语',
-          album: '人生汉语 · Nghe thụ động',
+          album: autoPlayerState.mode === 'playlist' ? '人生汉语 · Nghe toàn bộ' : '人生汉语 · Nghe cả chương',
           artwork: [
             { src: './icon-192.png?v=7', sizes: '192x192', type: 'image/png' },
             { src: './icon-512.png?v=7', sizes: '512x512', type: 'image/png' }
@@ -1231,79 +1921,338 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     });
   }
 
+  async function preloadNextChapterAt80Percent(nextChapterIdx) {
+    if (autoPlayerState.mode !== 'playlist') return;
+    const nextCh = autoPlayerState.chapters[nextChapterIdx];
+    if (!nextCh) return;
+    const nextKey = makeChapterAudioKey(autoPlayerState.lifeId, nextCh, nextChapterIdx, {
+      density: autoPlayerState.density,
+      audioSettings: autoPlayerState.audioSettings
+    });
+    if (preloadedNextTrack && preloadedNextTrack.chapterKey === nextKey) return;
+    const rec = await getCachedChapterAudio(nextKey);
+    if (!rec) return;
+    disposePreloadedNextTrack();
+    try {
+      const url = URL.createObjectURL(rec.blob);
+      const audio = new Audio(url);
+      audio.preload = 'auto';
+      audio.load();
+      preloadedNextTrack = { chapterKey: nextKey, url, audio, record: rec };
+    } catch (_) {
+      disposePreloadedNextTrack();
+    }
+  }
+
+  function findSegmentIndexAtTime(timestamps, currentTime) {
+    if (!Array.isArray(timestamps) || !timestamps.length) return 0;
+    const t = Math.max(0, Number(currentTime) || 0);
+    for (let i = 0; i < timestamps.length; i++) {
+      if (t < timestamps[i].endTime - 0.03) return i;
+    }
+    return timestamps.length - 1;
+  }
+
+  /**
+   * Plays an entire cached chapter audio file continuously via ONE single HTMLAudioElement
+   * with zero gaps or reloads between sentences. Uses timeupdate + 80ms visual sync to
+   * highlight and auto-scroll the active block, and preloads the next chapter at 80% duration.
+   */
+  function playContinuousCachedChapter(record, token) {
+    return new Promise((resolve) => {
+      if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) {
+        resolve('stopped');
+        return;
+      }
+
+      stopChapterSegmentPlayback();
+      if (global.NshnAudioEngine && typeof global.NshnAudioEngine.stopAll === 'function') {
+        global.NshnAudioEngine.stopAll();
+      }
+
+      let audio = null;
+      let url = '';
+      if (preloadedNextTrack && preloadedNextTrack.chapterKey === record.key) {
+        disposeContinuousAudio();
+        audio = preloadedNextTrack.audio;
+        url = preloadedNextTrack.url;
+        preloadedNextTrack = null;
+        continuousAudioEl = audio;
+        continuousObjectUrl = url;
+        continuousChapterKey = record.key;
+      } else if (continuousAudioEl && continuousChapterKey === record.key && continuousObjectUrl) {
+        audio = continuousAudioEl;
+        url = continuousObjectUrl;
+      } else {
+        disposeContinuousAudio();
+        url = URL.createObjectURL(record.blob);
+        audio = new Audio(url);
+        audio.preload = 'auto';
+        continuousAudioEl = audio;
+        continuousObjectUrl = url;
+        continuousChapterKey = record.key;
+      }
+
+      const clampedRate = Math.max(0.5, Math.min(1.5, Number(autoPlayerState.rate) || 1.0));
+      audio.playbackRate = clampedRate;
+      audio.volume = 1;
+      if ('preservesPitch' in audio) audio.preservesPitch = true;
+      if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+      if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+
+      const timestamps = Array.isArray(record.timestamps) && record.timestamps.length
+        ? record.timestamps
+        : computeSentenceTimestamps(autoPlayerState.lines, record.duration || 10);
+
+      const startSeg = timestamps[autoPlayerState.currentIdx] || timestamps[0];
+      const startSec = Math.max(0, Number(startSeg?.startTime) || 0);
+      let preloadTriggered = false;
+      let settled = false;
+
+      const finish = (outcome) => {
+        if (settled) return;
+        settled = true;
+        if (continuousSyncTimer !== null) {
+          clearInterval(continuousSyncTimer);
+          continuousSyncTimer = null;
+        }
+        if (audio) {
+          audio.ontimeupdate = null;
+          audio.onended = null;
+          audio.onerror = null;
+        }
+        resolve(outcome);
+      };
+
+      const syncProgress = () => {
+        if (settled || token !== autoPlayerState.token || !autoPlayerState.active || autoPlayerState.paused) return;
+        const ct = audio.currentTime || 0;
+        const dur = audio.duration || record.duration || 0;
+        const segIdx = findSegmentIndexAtTime(timestamps, ct);
+        if (segIdx !== autoPlayerState.currentIdx && segIdx >= 0 && segIdx < autoPlayerState.lines.length) {
+          autoPlayerState.currentIdx = segIdx;
+          emitAutoPlayerState();
+        }
+        // Preload next chapter audio at 80% duration in playlist ("Nghe toàn bộ") mode
+        if (!preloadTriggered && autoPlayerState.mode === 'playlist' && dur > 1 && ct / dur >= 0.8) {
+          preloadTriggered = true;
+          preloadNextChapterAt80Percent(autoPlayerState.chapterIdx + 1).catch(() => {});
+        }
+      };
+
+      const begin = () => {
+        if (settled || token !== autoPlayerState.token || !autoPlayerState.active || autoPlayerState.paused) {
+          finish('stopped');
+          return;
+        }
+        try {
+          // Only seek if we are not resuming from a mid-track pause
+          if (Math.abs((audio.currentTime || 0) - startSec) > 0.35 || audio.ended) {
+            audio.currentTime = startSec;
+          }
+        } catch (_) {}
+
+        autoPlayerState.continuousMode = true;
+        autoPlayerState.usingDeviceVoice = false;
+        emitAutoPlayerState();
+
+        audio.ontimeupdate = syncProgress;
+        audio.onended = () => {
+          disposeContinuousAudio();
+          finish('ended');
+        };
+        audio.onerror = () => {
+          disposeContinuousAudio();
+          finish('error');
+        };
+
+        if (continuousSyncTimer !== null) clearInterval(continuousSyncTimer);
+        continuousSyncTimer = setInterval(syncProgress, 85);
+
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            disposeContinuousAudio();
+            finish('error');
+          });
+        }
+      };
+
+      if (audio.readyState >= 1) {
+        begin();
+      } else {
+        audio.onloadedmetadata = begin;
+        audio.onerror = () => {
+          disposeContinuousAudio();
+          finish('error');
+        };
+      }
+    });
+  }
+
+  function loadChapterIntoAutoPlayer(chapterIdx, startLineIdx = 0) {
+    const ch = autoPlayerState.chapters[chapterIdx];
+    if (!ch) return false;
+    const lines = extractChapterAudioLines(ch, { density: autoPlayerState.density });
+    autoPlayerState.chapterIdx = chapterIdx;
+    autoPlayerState.chapterId = ch.id || `ch_${chapterIdx}`;
+    autoPlayerState.chapterKey = makeChapterAudioKey(autoPlayerState.lifeId, ch, chapterIdx, {
+      density: autoPlayerState.density,
+      audioSettings: autoPlayerState.audioSettings
+    });
+    autoPlayerState.chapterTitle = stripMarkup(ch.title || `Chương ${ch.number || (chapterIdx + 1)}`);
+    autoPlayerState.lines = lines;
+    autoPlayerState.currentIdx = Math.max(0, Math.min(Math.max(0, lines.length - 1), Number(startLineIdx) || 0));
+    if (typeof autoPlayerState.onChapterChange === 'function') {
+      try {
+        autoPlayerState.onChapterChange({
+          chapterIdx,
+          chapterId: autoPlayerState.chapterId,
+          chapter: ch,
+          totalChapters: autoPlayerState.chapters.length
+        });
+      } catch (_) {}
+    }
+    return lines.length > 0;
+  }
+
   async function runAutoPlayLoop(token) {
     const audioEngine = global.NshnAudioEngine;
 
-    while (
-      autoPlayerState.active &&
-      !autoPlayerState.paused &&
-      token === autoPlayerState.token &&
-      autoPlayerState.currentIdx < autoPlayerState.lines.length
-    ) {
-      const idx = autoPlayerState.currentIdx;
-      const line = autoPlayerState.lines[idx];
-      emitAutoPlayerState();
-
-      const repeats = autoPlayerState.repeat2x ? 2 : 1;
-      for (let r = 0; r < repeats; r++) {
-        if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
-
-        // 1. Prefer cached single chapter audio track (0 API calls, seeks exact timestamp)
-        const seekRes = await playCachedChapterSentence({
-          chapterKey: autoPlayerState.chapterKey,
-          lineIdx: idx,
-          rate: autoPlayerState.rate
-        });
-
-        if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
-
-        // 2. Fallback to device zh-CN speechSynthesis with role-differentiated pitch/rate (0 API calls)
-        if (!seekRes.hit) {
-          const roleHint = [line.speaker, line.speakerRole].filter(Boolean).join(' · ');
-          const profile = audioEngine?.resolveNativeRoleProfile
-            ? audioEngine.resolveNativeRoleProfile(
-                roleHint,
-                autoPlayerState.rate,
-                autoPlayerState.audioSettings?.pitch || 1.0,
-                autoPlayerState.audioSettings?.rolePitch !== false
-              )
-            : { rate: autoPlayerState.rate, pitch: 1.0 };
-          const zhVoices = Array.isArray(autoPlayerState.availableVoices) ? autoPlayerState.availableVoices : [];
-          const chosenZh = zhVoices.find((v) => v.voiceURI === autoPlayerState.audioSettings?.voiceURI) || zhVoices[0] || null;
-          await speakUtterancePromise(line.text, 'zh-CN', profile.rate, profile.pitch, chosenZh, token);
+    while (autoPlayerState.active && !autoPlayerState.paused && token === autoPlayerState.token) {
+      if (!autoPlayerState.lines.length) {
+        if (autoPlayerState.mode === 'playlist' && autoPlayerState.chapterIdx + 1 < autoPlayerState.chapters.length) {
+          loadChapterIntoAutoPlayer(autoPlayerState.chapterIdx + 1, 0);
+          continue;
         }
-
-        if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
-
-        // Optional 1.5s shadowing pause after each spoken pass
-        if (autoPlayerState.shadowPause) {
-          const ok = await sleepWithToken(1500, token);
-          if (!ok || !autoPlayerState.active || autoPlayerState.paused) return;
-        } else if (r + 1 < repeats) {
-          const ok = await sleepWithToken(380, token);
-          if (!ok || !autoPlayerState.active || autoPlayerState.paused) return;
-        }
+        break;
       }
 
-      // Optional Vietnamese meaning readout (vi-VN)
-      if (autoPlayerState.readVi && line.vi && autoPlayerState.active && !autoPlayerState.paused && token === autoPlayerState.token) {
-        const allVoices = ('speechSynthesis' in global && global.speechSynthesis.getVoices)
-          ? global.speechSynthesis.getVoices()
-          : [];
-        const viVoice = allVoices.find((v) => /^vi/i.test(v.lang || '')) || null;
-        await speakUtterancePromise(line.vi, 'vi-VN', 1.0, 1.0, viVoice, token);
-        if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
-        await sleepWithToken(450, token);
-      }
-
+      const cachedRecord = await getCachedChapterAudio(autoPlayerState.chapterKey);
       if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
-      autoPlayerState.currentIdx += 1;
+
+      // PATH A: Seamless continuous full-chapter playback (single Audio element, zero stutter between segments)
+      if (cachedRecord && !autoPlayerState.shadowPause && !autoPlayerState.repeat2x && !autoPlayerState.readVi) {
+        const outcome = await playContinuousCachedChapter(cachedRecord, token);
+        if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
+
+        if (outcome === 'ended') {
+          if (autoPlayerState.mode === 'playlist' && autoPlayerState.chapterIdx + 1 < autoPlayerState.chapters.length) {
+            loadChapterIntoAutoPlayer(autoPlayerState.chapterIdx + 1, 0);
+            continue;
+          }
+          break;
+        }
+        // If audio element errored, fall through seamlessly to segment/device loop
+      }
+
+      // PATH B: Stepped playback (used when chapter has no cached AI TTS OR user toggled Shadow Pause / Repeat 2x / Read VI)
+      autoPlayerState.continuousMode = false;
+      let nextPreloadedInStepped = false;
+
+      while (
+        autoPlayerState.active &&
+        !autoPlayerState.paused &&
+        token === autoPlayerState.token &&
+        autoPlayerState.currentIdx < autoPlayerState.lines.length
+      ) {
+        const idx = autoPlayerState.currentIdx;
+        const line = autoPlayerState.lines[idx];
+        autoPlayerState.usingDeviceVoice = !cachedRecord;
+        emitAutoPlayerState();
+
+        // Preload next chapter audio at 80% progress in playlist mode
+        if (
+          !nextPreloadedInStepped &&
+          autoPlayerState.mode === 'playlist' &&
+          autoPlayerState.lines.length > 1 &&
+          (idx + 1) / autoPlayerState.lines.length >= 0.8
+        ) {
+          nextPreloadedInStepped = true;
+          preloadNextChapterAt80Percent(autoPlayerState.chapterIdx + 1).catch(() => {});
+        }
+
+        const repeats = autoPlayerState.repeat2x ? 2 : 1;
+        for (let r = 0; r < repeats; r++) {
+          if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
+
+          let playedFromCache = false;
+          if (cachedRecord) {
+            const seekRes = await playCachedChapterSentence({
+              chapterKey: autoPlayerState.chapterKey,
+              segId: line.segId,
+              lineIdx: idx,
+              rate: autoPlayerState.rate,
+              keepAliveForReuse: true
+            });
+            playedFromCache = Boolean(seekRes && seekRes.hit && !seekRes.error);
+          }
+
+          if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
+
+          // Seamless device zh-CN fallback (0 API calls)
+          if (!playedFromCache) {
+            autoPlayerState.usingDeviceVoice = true;
+            const roleHint = [line.speaker, line.speakerRole].filter(Boolean).join(' · ');
+            const profile = audioEngine?.resolveNativeRoleProfile
+              ? audioEngine.resolveNativeRoleProfile(
+                  roleHint,
+                  autoPlayerState.rate,
+                  autoPlayerState.audioSettings?.pitch || 1.0,
+                  autoPlayerState.audioSettings?.rolePitch !== false
+                )
+              : { rate: autoPlayerState.rate, pitch: 1.0 };
+            const zhVoices = Array.isArray(autoPlayerState.availableVoices) ? autoPlayerState.availableVoices : [];
+            const chosenZh = zhVoices.find((v) => v.voiceURI === autoPlayerState.audioSettings?.voiceURI) || zhVoices[0] || null;
+            await speakUtterancePromise(line.text, 'zh-CN', profile.rate, profile.pitch, chosenZh, token);
+          }
+
+          if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
+
+          if (autoPlayerState.shadowPause) {
+            const ok = await sleepWithToken(1500, token);
+            if (!ok || !autoPlayerState.active || autoPlayerState.paused) return;
+          } else if (r + 1 < repeats) {
+            const ok = await sleepWithToken(380, token);
+            if (!ok || !autoPlayerState.active || autoPlayerState.paused) return;
+          }
+        }
+
+        if (autoPlayerState.readVi && line.vi && autoPlayerState.active && !autoPlayerState.paused && token === autoPlayerState.token) {
+          const allVoices = ('speechSynthesis' in global && global.speechSynthesis.getVoices)
+            ? global.speechSynthesis.getVoices()
+            : [];
+          const viVoice = allVoices.find((v) => /^vi/i.test(v.lang || '')) || null;
+          await speakUtterancePromise(line.vi, 'vi-VN', 1.0, 1.0, viVoice, token);
+          if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
+          await sleepWithToken(450, token);
+        }
+
+        if (!autoPlayerState.active || autoPlayerState.paused || token !== autoPlayerState.token) return;
+        autoPlayerState.currentIdx += 1;
+      }
+
+      if (token !== autoPlayerState.token || !autoPlayerState.active || autoPlayerState.paused) return;
+
+      // Advance to next chapter if in playlist mode ("Nghe toàn bộ")
+      if (autoPlayerState.mode === 'playlist' && autoPlayerState.chapterIdx + 1 < autoPlayerState.chapters.length) {
+        const pauseOk = await sleepWithToken(450, token);
+        if (!pauseOk || !autoPlayerState.active || autoPlayerState.paused) return;
+        loadChapterIntoAutoPlayer(autoPlayerState.chapterIdx + 1, 0);
+        continue;
+      }
+
+      break;
     }
 
-    if (token === autoPlayerState.token && autoPlayerState.currentIdx >= autoPlayerState.lines.length) {
+    if (token === autoPlayerState.token && autoPlayerState.active && !autoPlayerState.paused) {
       autoPlayerState.active = false;
       autoPlayerState.paused = false;
+      autoPlayerState.continuousMode = false;
       autoPlayerState.currentIdx = 0;
+      disposeContinuousAudio();
+      disposePreloadedNextTrack();
+      stopChapterSegmentPlayback();
       releaseAutoPlayWakeLock();
       emitAutoPlayerState();
     }
@@ -1312,22 +2261,37 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
   function startAutoPlay(opts = {}) {
     const {
       lifeId = '',
-      chapter,
+      chapter = null,
+      chapters = null,
       chapterIdx = 0,
+      mode = 'chapter',
       density = 0,
       startLineIdx = 0,
       rate = 1.0,
-      shadowPause = true,
+      shadowPause = false,
       repeat2x = false,
       readVi = false,
       audioSettings = {},
       availableVoices = [],
-      onStateChange = null
+      onStateChange = null,
+      onChapterChange = null
     } = opts;
 
-    const lines = extractChapterAudioLines(chapter, { density });
-    if (!lines.length) {
-      return { ok: false, error: 'Chương này chưa có câu tiếng Trung để phát tự động.' };
+    const playlist = Array.isArray(chapters) && chapters.length
+      ? chapters
+      : (chapter ? [chapter] : []);
+    if (!playlist.length) {
+      return { ok: false, error: 'Chưa có chương truyện để phát âm thanh.' };
+    }
+
+    const startChIdx = mode === 'playlist'
+      ? Math.max(0, Math.min(playlist.length - 1, Number(chapterIdx) || 0))
+      : 0;
+    const firstChapter = playlist[startChIdx];
+    const firstLines = extractChapterAudioLines(firstChapter, { density });
+
+    if (mode !== 'playlist' && !firstLines.length) {
+      return { ok: false, error: 'Chương này chưa có nội dung tiếng Trung để phát tự động.' };
     }
 
     stopAutoPlay();
@@ -1337,11 +2301,12 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
 
     autoPlayerState.active = true;
     autoPlayerState.paused = false;
+    autoPlayerState.mode = mode === 'playlist' ? 'playlist' : 'chapter';
+    autoPlayerState.continuousMode = false;
+    autoPlayerState.usingDeviceVoice = false;
     autoPlayerState.lifeId = lifeId;
-    autoPlayerState.chapterKey = makeChapterAudioKey(lifeId, chapter, chapterIdx, { density, audioSettings });
-    autoPlayerState.chapterTitle = stripMarkup(chapter?.title || `Chương ${chapterIdx + 1}`);
-    autoPlayerState.lines = lines;
-    autoPlayerState.currentIdx = Math.max(0, Math.min(lines.length - 1, Number(startLineIdx) || 0));
+    autoPlayerState.chapters = playlist;
+    autoPlayerState.density = density;
     autoPlayerState.rate = Math.max(0.5, Math.min(1.5, Number(rate) || 1.0));
     autoPlayerState.shadowPause = Boolean(shadowPause);
     autoPlayerState.repeat2x = Boolean(repeat2x);
@@ -1349,12 +2314,32 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     autoPlayerState.audioSettings = audioSettings || {};
     autoPlayerState.availableVoices = availableVoices || [];
     if (typeof onStateChange === 'function') autoPlayerState.onStateChange = onStateChange;
+    if (typeof onChapterChange === 'function') autoPlayerState.onChapterChange = onChapterChange;
+
+    const realChIdx = mode === 'playlist' ? startChIdx : chapterIdx;
+    autoPlayerState.chapterIdx = realChIdx;
+    autoPlayerState.chapterId = firstChapter?.id || `ch_${realChIdx}`;
+    autoPlayerState.chapterKey = makeChapterAudioKey(lifeId, firstChapter, realChIdx, { density, audioSettings });
+    autoPlayerState.chapterTitle = stripMarkup(firstChapter?.title || `Chương ${firstChapter?.number || (realChIdx + 1)}`);
+    autoPlayerState.lines = firstLines;
+    autoPlayerState.currentIdx = Math.max(0, Math.min(Math.max(0, firstLines.length - 1), Number(startLineIdx) || 0));
+
+    if (mode === 'playlist' && typeof autoPlayerState.onChapterChange === 'function') {
+      try {
+        autoPlayerState.onChapterChange({
+          chapterIdx: realChIdx,
+          chapterId: autoPlayerState.chapterId,
+          chapter: firstChapter,
+          totalChapters: playlist.length
+        });
+      } catch (_) {}
+    }
 
     const token = ++autoPlayerState.token;
     acquireAutoPlayWakeLock();
     emitAutoPlayerState();
     runAutoPlayLoop(token);
-    return { ok: true, total: lines.length };
+    return { ok: true, total: firstLines.length, totalChapters: playlist.length };
   }
 
   function pauseAutoPlay() {
@@ -1363,7 +2348,15 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     autoPlayerState.token++;
     clearTimeout(autoPlayerState.pauseTimer);
     autoPlayerState.pauseTimer = null;
-    stopChapterSegmentPlayback();
+    if (continuousAudioEl && !continuousAudioEl.paused) {
+      try { continuousAudioEl.pause(); } catch (_) {}
+      if (continuousSyncTimer !== null) {
+        clearInterval(continuousSyncTimer);
+        continuousSyncTimer = null;
+      }
+    } else {
+      stopChapterSegmentPlayback();
+    }
     releaseAutoPlayWakeLock();
     if ('speechSynthesis' in global) {
       try { global.speechSynthesis.cancel(); } catch (_) {}
@@ -1383,9 +2376,12 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
   function stopAutoPlay() {
     autoPlayerState.active = false;
     autoPlayerState.paused = false;
+    autoPlayerState.continuousMode = false;
     autoPlayerState.token++;
     clearTimeout(autoPlayerState.pauseTimer);
     autoPlayerState.pauseTimer = null;
+    disposeContinuousAudio();
+    disposePreloadedNextTrack();
     stopChapterSegmentPlayback();
     releaseAutoPlayWakeLock();
     if ('speechSynthesis' in global) {
@@ -1396,8 +2392,28 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
 
   function stepAutoPlay(delta) {
     if (!autoPlayerState.active || !autoPlayerState.lines.length) return;
-    const next = Math.max(0, Math.min(autoPlayerState.lines.length - 1, autoPlayerState.currentIdx + delta));
-    autoPlayerState.currentIdx = next;
+    const next = autoPlayerState.currentIdx + delta;
+    if (autoPlayerState.mode === 'playlist' && next >= autoPlayerState.lines.length && autoPlayerState.chapterIdx + 1 < autoPlayerState.chapters.length) {
+      disposeContinuousAudio();
+      loadChapterIntoAutoPlayer(autoPlayerState.chapterIdx + 1, 0);
+    } else if (autoPlayerState.mode === 'playlist' && next < 0 && autoPlayerState.chapterIdx > 0) {
+      disposeContinuousAudio();
+      loadChapterIntoAutoPlayer(autoPlayerState.chapterIdx - 1, 0);
+    } else {
+      autoPlayerState.currentIdx = Math.max(0, Math.min(autoPlayerState.lines.length - 1, next));
+      // If continuous audio is loaded, seek directly to the target segment's startTime
+      if (continuousAudioEl && continuousChapterKey === autoPlayerState.chapterKey) {
+        getCachedChapterAudio(autoPlayerState.chapterKey).then((rec) => {
+          const seg = rec?.timestamps?.[autoPlayerState.currentIdx];
+          if (seg && continuousAudioEl) {
+            try { continuousAudioEl.currentTime = Math.max(0, Number(seg.startTime) || 0); } catch (_) {}
+          }
+        }).catch(() => {});
+        emitAutoPlayerState();
+        return;
+      }
+    }
+
     const wasPaused = autoPlayerState.paused;
     autoPlayerState.token++;
     clearTimeout(autoPlayerState.pauseTimer);
@@ -1413,29 +2429,36 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
   }
 
   function updateAutoPlayOptions(patch = {}) {
+    let modeOptionChanged = false;
     if (patch.rate != null) autoPlayerState.rate = Math.max(0.5, Math.min(1.5, Number(patch.rate) || 1.0));
-    if (patch.shadowPause != null) autoPlayerState.shadowPause = Boolean(patch.shadowPause);
-    if (patch.repeat2x != null) autoPlayerState.repeat2x = Boolean(patch.repeat2x);
-    if (patch.readVi != null) autoPlayerState.readVi = Boolean(patch.readVi);
+    if (patch.shadowPause != null && Boolean(patch.shadowPause) !== autoPlayerState.shadowPause) {
+      autoPlayerState.shadowPause = Boolean(patch.shadowPause);
+      modeOptionChanged = true;
+    }
+    if (patch.repeat2x != null && Boolean(patch.repeat2x) !== autoPlayerState.repeat2x) {
+      autoPlayerState.repeat2x = Boolean(patch.repeat2x);
+      modeOptionChanged = true;
+    }
+    if (patch.readVi != null && Boolean(patch.readVi) !== autoPlayerState.readVi) {
+      autoPlayerState.readVi = Boolean(patch.readVi);
+      modeOptionChanged = true;
+    }
     if (segmentAudioEl) {
       try { segmentAudioEl.playbackRate = autoPlayerState.rate; } catch (_) {}
     }
+    if (continuousAudioEl) {
+      try { continuousAudioEl.playbackRate = autoPlayerState.rate; } catch (_) {}
+    }
+    if (modeOptionChanged && autoPlayerState.active && !autoPlayerState.paused) {
+      disposeContinuousAudio();
+      stopChapterSegmentPlayback();
+      if ('speechSynthesis' in global) {
+        try { global.speechSynthesis.cancel(); } catch (_) {}
+      }
+      const token = ++autoPlayerState.token;
+      runAutoPlayLoop(token);
+    }
     emitAutoPlayerState();
-  }
-
-  function getAutoPlaySnapshot() {
-    return {
-      active: autoPlayerState.active,
-      paused: autoPlayerState.paused,
-      currentIdx: autoPlayerState.currentIdx,
-      total: autoPlayerState.lines.length,
-      currentLine: autoPlayerState.lines[autoPlayerState.currentIdx] || null,
-      rate: autoPlayerState.rate,
-      shadowPause: autoPlayerState.shadowPause,
-      repeat2x: autoPlayerState.repeat2x,
-      readVi: autoPlayerState.readVi,
-      chapterTitle: autoPlayerState.chapterTitle
-    };
   }
 
   global.NshnPwaCache = {
@@ -1445,6 +2468,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     VALID_AUDIO_LIMITS,
     VOCAB_BATCH_LRU_LIMIT,
     isPureOrDenseChineseNarrative,
+    extractChineseOnlyForTts,
     requestPersistentStorage,
     setChapterAudioLimit,
     getChapterAudioLimit,
@@ -1453,6 +2477,12 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     clearChapterAudioCache,
     clearVocabBatchCache,
     formatBytes,
+    ANALYZED_WORDS_LS_KEY,
+    loadAnalyzedWordsCache,
+    saveAnalyzedWordsCache,
+    getAnalyzedWordEntry,
+    getAnalyzedWordsCount,
+    clearAnalyzedWordsCache,
     makeVocabBatchKey,
     extractChapterUniqueWords,
     getCachedVocabBatchEntry,
@@ -1463,6 +2493,8 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     extractChapterDialogueLines,
     computeSentenceTimestamps,
     getCachedChapterAudio,
+    hasCachedChapterAudio,
+    getCachedChapterAudioKeySet,
     buildChapterAudioTrack,
     playCachedChapterSentence,
     isPlayingChapterAudioElement,
