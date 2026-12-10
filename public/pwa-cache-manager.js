@@ -16,7 +16,8 @@
   const DEFAULT_CHAPTER_AUDIO_LIMIT = 50;
   const VALID_AUDIO_LIMITS = [25, 50, 100];
   const VOCAB_BATCH_LRU_LIMIT = 1500;
-  const MAX_BATCH_WORDS_PER_CALL = 32;
+  const MAX_BATCH_WORDS_PER_CALL = 12;
+  const VOCAB_BATCH_TIMEOUT_MS = 20000;
   const MAX_CHAPTER_TTS_CHARS = 5600;
   const ANALYZED_WORDS_LS_KEY = 'analyzed_words_cache';
   const ANALYZED_WORDS_MAX_ENTRIES = 2500;
@@ -470,18 +471,110 @@
     } catch (_) {}
   }
 
+  async function hydrateAnalyzedWordsFromIdb(offlineDictMap = null) {
+    const cacheObj = loadAnalyzedWordsCache();
+    let hydratedCount = 0;
+    try {
+      const idbRows = await idbGetAll(STORE_VOCAB_BATCH);
+      for (const row of idbRows) {
+        const norm = normalizeAnalyzedWordEntry(row);
+        if (!norm || !norm.vi) continue;
+        if (!norm.py && global.NshnPinyin?.toPinyin) {
+          norm.py = global.NshnPinyin.toPinyin(norm.zh);
+        }
+        const prev = cacheObj[norm.zh];
+        if (!prev || !prev.vi || (norm.updatedAt > (prev.updatedAt || 0))) {
+          cacheObj[norm.zh] = {
+            ...norm,
+            py: norm.py || prev?.py || '',
+            hv: norm.hv || prev?.hv || '',
+            pos: norm.pos || prev?.pos || '',
+            hsk: norm.hsk || prev?.hsk || null,
+            nuance: norm.nuance || prev?.nuance || '',
+            contexts: norm.contexts.length ? norm.contexts : (prev?.contexts || [])
+          };
+          hydratedCount++;
+        }
+      }
+      if (hydratedCount > 0) {
+        persistAnalyzedWordsCacheToLocalStorage(cacheObj);
+      }
+    } catch (_) {}
+
+    if (offlineDictMap && typeof offlineDictMap.set === 'function') {
+      for (const entry of Object.values(cacheObj)) {
+        if (entry?.zh && entry.vi && !offlineDictMap.has(entry.zh)) {
+          offlineDictMap.set(entry.zh, {
+            zh: entry.zh,
+            py: entry.py || (global.NshnPinyin?.toPinyin ? global.NshnPinyin.toPinyin(entry.zh) : ''),
+            vi: entry.vi,
+            hsk: entry.hsk || 4,
+            fromAiCache: true
+          });
+        }
+      }
+    }
+    return Object.keys(cacheObj).length;
+  }
+
   /* ==================== 1-CALL SMART DELTA CHAPTER VOCABULARY ANALYSIS ==================== */
 
   const DELTA_TRIVIAL_SINGLE_HANZI = new Set([
-    '我', '你', '您', '他', '她', '它', '们', '的', '得', '地', '了', '着', '过',
-    '吗', '呢', '吧', '啊', '呀', '哦', '嗯', '哈', '嘛', '啦', '呗', '哇',
-    '是', '在', '有', '没', '不', '也', '都', '很', '太', '就', '才', '还', '又', '再',
-    '和', '与', '而', '但', '却', '这', '那', '哪', '个', '些', '几',
-    '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万', '两', '零',
-    '把', '被', '让', '给', '向', '往', '从', '到', '对', '于', '为', '以', '之', '其',
-    '去', '来', '上', '下', '里', '外', '中', '前', '后', '左', '右', '内', '间',
-    '说', '道', '看', '听', '想', '要', '会', '能', '可', '请', '问', '好', '大', '小', '多', '少', '人', '事', '时'
+    '我', '你', '您', '他', '她', '它', '们', '咱', '谁', '啥', '咋',
+    '的', '得', '地', '了', '着', '过',
+    '吗', '呢', '吧', '啊', '呀', '哦', '嗯', '哈', '嘛', '啦', '呗', '哇', '哟', '嘿', '喂', '哎', '唉', '哼', '呸', '咦', '呜', '呵', '噢', '咳', '啧', '哒', '呐', '咯',
+    '是', '在', '有', '没', '不', '也', '都', '很', '太', '就', '才', '还', '又', '再', '更', '最', '只', '全', '刚', '别', '真', '挺', '蛮', '快',
+    '和', '与', '而', '但', '却', '或', '并', '这', '那', '哪', '个', '些', '几', '每', '各', '某', '本', '该',
+    '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '百', '千', '万', '亿', '两', '零', '第', '半',
+    '把', '被', '让', '给', '向', '往', '从', '到', '对', '于', '为', '以', '之', '其', '跟', '比', '按', '离',
+    '去', '来', '上', '下', '里', '外', '中', '前', '后', '左', '右', '内', '间', '旁', '边',
+    '说', '道', '看', '听', '想', '要', '会', '能', '可', '请', '问', '好', '大', '小', '多', '少', '人', '事', '时',
+    '天', '日', '月', '年', '点', '分', '秒', '次', '回', '位', '条', '件', '张', '块', '只', '名', '句', '声', '眼', '手', '头', '心', '白', '黑', '红', '蓝', '绿', '黄', '新', '旧', '高', '低', '长', '短', '远', '近', '早', '晚', '慢', '忙', '累', '冷', '热'
   ]);
+
+  const INTERJECTION_SLANG_SET = new Set([
+    '啊', '哦', '吧', '呢', '嘛', '咋', '呀', '啦', '哇', '哟', '呗', '哈', '嘿', '喂', '哎', '唉', '嗯', '哼', '呸', '咦', '呜', '呵', '噢', '咳', '啧', '哒', '呐', '咯',
+    '卧槽', '我槽', '我靠', '我去', '妈呀', '天哪', '天呐', '哎呀', '哎哟', '哎呦', '哇塞', '哇噻',
+    '哈哈', '哈哈哈', '呵呵', '嘿嘿', '哼哼', '嘻嘻', '切', '呃', '唔', '啥呀', '咋办', '咋了', '咋回事'
+  ]);
+
+  const INTERJECTION_MULTI_LIST = Array.from(INTERJECTION_SLANG_SET)
+    .filter((w) => w.length >= 2)
+    .sort((a, b) => b.length - a.length);
+
+  const PURE_NUMERAL_RE = /^[零一二两三四五六七八九十百千万亿第几半]+$/;
+
+  // Fallback grammar boundary sets when global.NshnPinyin.segmentHanziRun is not loaded
+  const FALLBACK_PROTECTED_COMPOUNDS = new Set([
+    '不是', '不错', '不要', '不能', '不会', '不用', '不对', '不好', '不知', '不如', '不仅', '不过',
+    '不客气', '对不起', '不好意思', '不知道', '不得不', '不得了', '了不起', '来不及', '怪不得',
+    '忍不住', '舍不得', '恨不得', '说不定', '不去', '不来', '不了', '不到', '不住', '不动', '不起',
+    '不下', '不上', '不出', '不进', '不开', '不完', '不清', '不懂', '不见', '不着', '不掉', '不成',
+    '没有', '没关系', '没问题', '没事', '没错', '了解', '为了', '除了', '着急', '接着', '随着',
+    '过去', '经过', '通过', '超过', '难过', '错过', '目的', '的确', '地方', '得到', '觉得', '值得',
+    '记得', '懂得', '获得', '取得', '得体', '得意', '都市', '首都', '很多', '很少', '太阳', '太空', '太太', '太平'
+  ]);
+  const FALLBACK_TRAILING_PARTICLES = new Set(['了', '着', '过', '的', '地', '得']);
+  const FALLBACK_LEADING_MODIFIERS = new Set(['没', '不', '都', '很', '太']);
+  const FALLBACK_MEDIAL_PARTICLES = new Set(['了', '着', '过', '的', '地']);
+  const FALLBACK_GRAMMAR_CHARS = new Set(['了', '着', '过', '的', '地', '得', '没', '不', '都', '很', '太']);
+  const FALLBACK_FUSED_PRONOUN_ADVERBS = new Set(['我', '你', '您', '他', '她', '它', '还', '也', '就', '才', '又', '再', '全', '快', '刚']);
+  const FALLBACK_COMPOUND_HINTS = new Set([
+    '蓝屏', '重启', '保存', '死机', '卡顿', '闪退', '弹窗', '插件', '截图', '录屏', '备份', '云盘',
+    '文档', '表格', '汇报', '打卡', '加班', '摸鱼', '内卷', '甩锅', '复盘', '排期', '上线', '报错',
+    '乱码', '断网', '掉线', '静音', '闭麦', '开麦', '投屏', '群聊', '私聊', '转发', '撤回', '点赞',
+    '热搜', '刷屏', '扫码', '转账', '报销', '审批', '合同', '发票', '甲方', '乙方', '需求', '对接',
+    '跟进', '落地', '催促', '拖延', '搞定', '靠谱', '崩溃', '无语', '离谱', '尴尬', '纠结', '焦虑',
+    '社恐', '熬夜', '通宵', '外卖', '奶茶', '堵车', '迟到', '请假', '调休', '离职', '跳槽', '转正',
+    '实习', '绩效', '考核', '晋升', '裁员', '底薪', '提成', '奖金', '鼠标', '键盘', '屏幕', '充电',
+    '开机', '关机', '黑屏', '白屏', '联网', '密码', '账号', '登录', '退出', '下载', '上传', '压缩',
+    '解压', '格式', '兼容', '内存', '硬盘', '显卡', '主板', '网卡', '驱动', '系统', '软件', '固件',
+    '灵气', '灵石', '修为', '筑基', '结丹', '元婴', '化神', '炼气', '功法', '法宝', '丹药', '符箓',
+    '阵法', '宗门', '长老', '掌门', '弟子', '师兄', '师姐', '师弟', '师妹', '散修', '坊市', '秘境',
+    '储物袋', '传音符', '石板路', '药草香'
+  ]);
+  const FALLBACK_POTENTIAL_RE =
+    /^([\u4e00-\u9fff]{1,2})([不得](?:去|来|了|到|住|动|起|下|上|出|进|开|完|清|懂|见|着|掉|好|成|过|回|通|透|明|醒|死|破|断|及|出来|起来|下去|上去|进来|过去|过来))$/;
 
   let zhWordSegmenter = null;
   function getZhWordSegmenter() {
@@ -498,10 +591,191 @@
     return zhWordSegmenter;
   }
 
+  function isSafeWordForFallbackMerge(word, isKnownWordFn) {
+    if (!word || word.length < 2 || word.length > 4) return false;
+    if (FALLBACK_PROTECTED_COMPOUNDS.has(word) || FALLBACK_COMPOUND_HINTS.has(word)) return true;
+    for (const ch of word) {
+      if (FALLBACK_GRAMMAR_CHARS.has(ch)) return false;
+    }
+    return typeof isKnownWordFn === 'function' ? Boolean(isKnownWordFn(word)) : false;
+  }
+
+  function fallbackSplitToken(token, depth = 0) {
+    const clean = String(token || '').replace(/[^\u4e00-\u9fff]/g, '');
+    if (!clean) return [];
+    if (clean.length === 1 || depth > 8 || FALLBACK_PROTECTED_COMPOUNDS.has(clean)) return [clean];
+    const lastChar = clean[clean.length - 1];
+    if (FALLBACK_TRAILING_PARTICLES.has(lastChar)) {
+      return [...fallbackSplitToken(clean.slice(0, -1), depth + 1), lastChar];
+    }
+    const pm = clean.match(FALLBACK_POTENTIAL_RE);
+    if (pm) {
+      const vParts = pm[1].length > 1 ? fallbackSplitToken(pm[1], depth + 1) : [pm[1]];
+      return [...vParts, pm[2]];
+    }
+    const firstChar = clean[0];
+    if (FALLBACK_LEADING_MODIFIERS.has(firstChar)) {
+      return [firstChar, ...fallbackSplitToken(clean.slice(1), depth + 1)];
+    }
+    if (clean.length >= 2 && FALLBACK_FUSED_PRONOUN_ADVERBS.has(firstChar)) {
+      const rest = clean.slice(1);
+      if (
+        rest.length >= 1 &&
+        (FALLBACK_LEADING_MODIFIERS.has(rest[0]) ||
+          (rest.length >= 2 && FALLBACK_FUSED_PRONOUN_ADVERBS.has(rest[0]) && FALLBACK_LEADING_MODIFIERS.has(rest[1])))
+      ) {
+        return [firstChar, ...fallbackSplitToken(rest, depth + 1)];
+      }
+    }
+    if (clean.length >= 3) {
+      for (let i = 1; i < clean.length - 1; i++) {
+        if (FALLBACK_MEDIAL_PARTICLES.has(clean[i])) {
+          return [
+            ...fallbackSplitToken(clean.slice(0, i), depth + 1),
+            clean[i],
+            ...fallbackSplitToken(clean.slice(i + 1), depth + 1)
+          ];
+        }
+      }
+    }
+    return [clean];
+  }
+
+  function mergeFallbackCompounds(tokens, isKnownWordFn) {
+    if (!Array.isArray(tokens) || tokens.length < 2) return tokens || [];
+    const out = [];
+    let i = 0;
+    while (i < tokens.length) {
+      let merged = '';
+      let advance = 1;
+      for (let span = Math.min(3, tokens.length - i); span >= 2; span--) {
+        const slice = tokens.slice(i, i + span);
+        if (slice.some((t) => t.length === 1 && FALLBACK_GRAMMAR_CHARS.has(t))) continue;
+        const cand = slice.join('');
+        if (cand.length >= 2 && cand.length <= 4 && isSafeWordForFallbackMerge(cand, isKnownWordFn)) {
+          merged = cand;
+          advance = span;
+          break;
+        }
+      }
+      if (merged) {
+        out.push(merged);
+        i += advance;
+      } else {
+        out.push(tokens[i]);
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  function segmentHanziRunAccurate(run, isKnownWordFn) {
+    const cleanRun = String(run || '').replace(/[^\u4e00-\u9fff]/g, '');
+    if (!cleanRun) return [];
+    if (global.NshnPinyin && typeof global.NshnPinyin.segmentHanziRun === 'function') {
+      const res = global.NshnPinyin.segmentHanziRun(cleanRun, isKnownWordFn);
+      if (Array.isArray(res) && res.length) return res;
+    }
+    const segmenter = getZhWordSegmenter();
+    const rawTokens = [];
+    if (segmenter) {
+      try {
+        for (const seg of segmenter.segment(cleanRun)) {
+          if (seg && seg.segment && /[\u4e00-\u9fff]/.test(seg.segment)) {
+            rawTokens.push(seg.segment);
+          }
+        }
+      } catch (_) {}
+    }
+    if (!rawTokens.length) {
+      for (let i = 0; i < cleanRun.length; ) {
+        let matched = '';
+        for (let len = Math.min(4, cleanRun.length - i); len >= 2; len--) {
+          const sub = cleanRun.slice(i, i + len);
+          if (isSafeWordForFallbackMerge(sub, isKnownWordFn)) {
+            matched = sub;
+            break;
+          }
+        }
+        if (matched) {
+          rawTokens.push(matched);
+          i += matched.length;
+        } else {
+          rawTokens.push(cleanRun[i]);
+          i += 1;
+        }
+      }
+    }
+    const refined = [];
+    for (const tk of rawTokens) {
+      refined.push(...fallbackSplitToken(tk, 0));
+    }
+    return mergeFallbackCompounds(refined, isKnownWordFn);
+  }
+
+  function collectStoryProperNames(life, chapter, extraNames = []) {
+    const names = new Set();
+    const addName = (raw) => {
+      const str = String(raw || '').trim();
+      if (!str) return;
+      const runs = str.match(/[\u4e00-\u9fff]{2,5}/g) || [];
+      for (const r of runs) {
+        // Avoid accidentally treating generic titles alone as proper names
+        if (!/^(主角|人物|系统|旁白|路人|同事|老板|经理|师兄|师姐|师弟|师妹|前辈|掌柜)$/.test(r)) {
+          names.add(r);
+        }
+      }
+    };
+    if (life && typeof life === 'object') {
+      addName(life.player?.nameZh);
+      addName(life.player?.name);
+      if (Array.isArray(life.npcs)) {
+        for (const npc of life.npcs) {
+          addName(npc?.nameZh);
+          addName(npc?.name);
+        }
+      }
+    }
+    if (chapter && Array.isArray(chapter.blocks)) {
+      for (const b of chapter.blocks) {
+        if (b?.speaker) addName(b.speaker);
+      }
+    }
+    if (Array.isArray(extraNames)) {
+      for (const n of extraNames) addName(n);
+    }
+    return names;
+  }
+
+  function maskExcludedPhrases(text, properNamesSet) {
+    let out = String(text || '');
+    if (!out) return '';
+    // Mask multi-char interjections/slang first
+    for (const phrase of INTERJECTION_MULTI_LIST) {
+      if (out.includes(phrase)) {
+        out = out.split(phrase).join(' ');
+      }
+    }
+    // Mask character proper names (longest first)
+    if (properNamesSet && properNamesSet.size) {
+      const sortedNames = Array.from(properNamesSet).sort((a, b) => b.length - a.length);
+      for (const name of sortedNames) {
+        if (name.length >= 2 && out.includes(name)) {
+          out = out.split(name).join(' ');
+        }
+      }
+    }
+    return out;
+  }
+
   function makeVocabBatchKey(zh, hsk) {
     const cleanZh = stripMarkup(zh);
     const cleanHsk = String(hsk || 'HSK 2').trim().toUpperCase();
     return `${cleanZh}|${cleanHsk}`;
+  }
+
+  function makeUniversalVocabKey(zh) {
+    return stripMarkup(zh).replace(/[^\u4e00-\u9fff]/g, '');
   }
 
   function lookupKnownInMap(mapOrObj, zh) {
@@ -517,42 +791,32 @@
     return Boolean(py && vi);
   }
 
+  function isExcludedVocabCandidate(word, properNamesSet) {
+    if (!word) return true;
+    if (word.length > 6) return true;
+    if (INTERJECTION_SLANG_SET.has(word)) return true;
+    if (PURE_NUMERAL_RE.test(word)) return true;
+    if (properNamesSet && properNamesSet.has(word)) return true;
+    if (word.length === 1 && DELTA_TRIVIAL_SINGLE_HANZI.has(word)) return true;
+    // Exclude potential complement fragments like 不去 / 不来 / 不到 / 不动 from AI vocab list
+    if (/^[不得][去来了到住动起下上出进开完清懂见着掉好成过回通透明醒死破断及]$/.test(word)) return true;
+    // Exclude fused particle/modifier artifacts if any slipped through
+    if (word.length >= 2 && /^[没不都很太]/.test(word) && !FALLBACK_PROTECTED_COMPOUNDS.has(word)) return true;
+    if (word.length >= 2 && /[了着过的地得]$/.test(word) && !FALLBACK_PROTECTED_COMPOUNDS.has(word)) return true;
+    return false;
+  }
+
   /**
-   * Scans ALL Chinese text of a chapter (title -> sensory -> innerThought -> narrative & dialogue blocks -> frames)
-   * and returns unique Chinese words/phrases (stripping punctuation, digits, and Latin characters like USB),
-   * paired with the exact source sentence for accurate contextual translation.
+   * Scans ALL Chinese text of a chapter (title -> sensory -> narrative & dialogue blocks -> frames),
+   * masks proper names & interjections, applies Intl.Segmenter + Mandarin grammar boundary splitting,
+   * and returns ranked unique Chinese words paired with their source sentence.
    */
   function extractChapterUniqueWords(chapter, opts = {}) {
     if (!chapter || typeof chapter !== 'object') return [];
     const offlineDictMap = opts.offlineDictMap || null;
     const savedVocabMap = opts.savedVocabMap || null;
     const analyzedCache = loadAnalyzedWordsCache();
-    const segmenter = getZhWordSegmenter();
-
-    const seen = new Map();
-    const recordWord = (rawZh, py = '', vi = '', sentence = '', priority = 0, missingInChapter = false) => {
-      const clean = stripMarkup(rawZh).replace(/[^\u4e00-\u9fff]/g, '');
-      if (!clean || clean.length > 6) return;
-      if (clean.length === 1 && DELTA_TRIVIAL_SINGLE_HANZI.has(clean) && !missingInChapter) return;
-      const cleanSentence = String(sentence || '').trim().slice(0, 140);
-      const prev = seen.get(clean);
-      if (!prev) {
-        seen.set(clean, {
-          zh: clean,
-          py: String(py || '').trim(),
-          vi: String(vi || '').trim(),
-          sentence: cleanSentence,
-          priority: priority + (clean.length >= 2 ? 10 : 0) + (missingInChapter ? 12 : 0),
-          missingInChapter: Boolean(missingInChapter)
-        });
-      } else {
-        if (!prev.py && py) prev.py = String(py).trim();
-        if (!prev.vi && vi) prev.vi = String(vi).trim();
-        if (!prev.sentence && cleanSentence) prev.sentence = cleanSentence;
-        if (missingInChapter) prev.missingInChapter = true;
-        prev.priority = Math.max(prev.priority, priority + (clean.length >= 2 ? 10 : 0));
-      }
-    };
+    const properNamesSet = collectStoryProperNames(opts.life || null, chapter, opts.properNames || []);
 
     const isKnownInLocalSources = (w) => {
       if (!w) return false;
@@ -562,12 +826,45 @@
       return false;
     };
 
-    const scanSegmentText = (rawText) => {
+    const seen = new Map();
+    const recordWord = (rawZh, py = '', vi = '', sentence = '', sectionBonus = 0) => {
+      const clean = stripMarkup(rawZh).replace(/[^\u4e00-\u9fff]/g, '');
+      if (isExcludedVocabCandidate(clean, properNamesSet)) return;
+      const cleanSentence = String(sentence || '').trim().slice(0, 120);
+
+      // Value score: 4-char idioms > 2-3 char practical compounds >> single chars
+      let baseScore = sectionBonus;
+      if (clean.length === 4) baseScore += 42;
+      else if (clean.length === 2 || clean.length === 3) baseScore += 34;
+      else baseScore += 6;
+
+      const prev = seen.get(clean);
+      if (!prev) {
+        seen.set(clean, {
+          zh: clean,
+          py: String(py || '').trim(),
+          vi: String(vi || '').trim(),
+          sentence: cleanSentence,
+          freq: 1,
+          priority: baseScore
+        });
+      } else {
+        prev.freq += 1;
+        if (!prev.py && py) prev.py = String(py).trim();
+        if (!prev.vi && vi) prev.vi = String(vi).trim();
+        if (!prev.sentence && cleanSentence) prev.sentence = cleanSentence;
+        // Repeated chapter keywords gain priority (up to +14)
+        prev.priority = Math.max(prev.priority, baseScore) + Math.min((prev.freq - 1) * 5, 14);
+      }
+    };
+
+    const scanSegmentText = (rawText, sectionBonus = 0) => {
       const str = String(rawText || '');
       if (!str || !/[\u4e00-\u9fff]/.test(str)) return;
       const plainSentence = stripMarkup(str);
+      const maskedText = maskExcludedPhrases(plainSentence, properNamesSet);
 
-      // 1. Scan explicit {{zh|py|vi}} tags first (preserving chapter-level word boundaries)
+      // 1. Scan explicit {{zh|py|vi}} tags if legacy chapters contain them
       const tagRe = /\{\{([^|{}]+)\|([^|{}]*)(?:\|([^{}]*))?\}\}/g;
       let m;
       while ((m = tagRe.exec(str)) !== null) {
@@ -575,120 +872,62 @@
         const tPy = String(m[2] || '').trim();
         const tVi = String(m[3] || '').split('|')[0].trim();
         const pureZh = tZh.replace(/[^\u4e00-\u9fff]/g, '');
-        if (!pureZh) continue;
-        if (pureZh.length <= 6) {
-          const lacksData = !tPy || !tVi;
-          recordWord(pureZh, tPy, tVi, plainSentence, 18, lacksData);
+        if (!pureZh || properNamesSet.has(pureZh)) continue;
+        const subTokens = segmentHanziRunAccurate(pureZh, isKnownInLocalSources);
+        for (const sub of subTokens) {
+          recordWord(sub, sub === pureZh ? tPy : '', sub === pureZh ? tVi : '', plainSentence, sectionBonus + 6);
         }
       }
 
-      // 2. Scan plain Hanzi runs (outside or inside untagged/long text), removing punctuation/digits/Latin (e.g. USB)
-      const plainOnly = stripMarkup(str);
-      const hanziRuns = plainOnly.match(/[\u4e00-\u9fff]+/g) || [];
+      // 2. Scan plain Hanzi runs (stripping punctuation, digits, Latin like USB/PPT)
+      const hanziRuns = maskedText.match(/[\u4e00-\u9fff]+/g) || [];
       for (const run of hanziRuns) {
         if (!run) continue;
-
-        // First try browser native Intl.Segmenter('zh-CN') for accurate Chinese word boundaries
-        if (segmenter) {
-          let segmented = [];
-          try {
-            for (const seg of segmenter.segment(run)) {
-              if (seg && seg.segment && /[\u4e00-\u9fff]/.test(seg.segment)) {
-                segmented.push(seg.segment);
-              }
-            }
-          } catch (_) {
-            segmented = [];
-          }
-          if (segmented.length) {
-            for (const tok of segmented) {
-              const cleanTok = tok.replace(/[^\u4e00-\u9fff]/g, '');
-              if (!cleanTok) continue;
-              if (cleanTok.length <= 4) {
-                recordWord(cleanTok, '', '', plainSentence, cleanTok.length >= 2 ? 12 : 4, false);
-              } else {
-                // Split overly long run using longest known match then 2-char chunks
-                for (let i = 0; i < cleanTok.length; ) {
-                  let matched = '';
-                  for (let len = Math.min(4, cleanTok.length - i); len >= 2; len--) {
-                    const sub = cleanTok.slice(i, i + len);
-                    if (isKnownInLocalSources(sub)) { matched = sub; break; }
-                  }
-                  if (matched) {
-                    recordWord(matched, '', '', plainSentence, 12, false);
-                    i += matched.length;
-                  } else {
-                    const piece = cleanTok.slice(i, Math.min(cleanTok.length, i + 2));
-                    recordWord(piece, '', '', plainSentence, 8, false);
-                    i += piece.length;
-                  }
-                }
-              }
-            }
-            continue;
-          }
-        }
-
-        // Fallback when Intl.Segmenter is unavailable: dictionary longest-match + NshnPinyin segmentation
-        if (global.NshnPinyin && typeof global.NshnPinyin.segmentHanziWithPinyin === 'function') {
-          const pySegs = global.NshnPinyin.segmentHanziWithPinyin(run) || [];
-          if (pySegs.length) {
-            for (const tk of pySegs) {
-              if (tk?.zh) recordWord(tk.zh, tk.py || '', '', plainSentence, tk.zh.length >= 2 ? 10 : 3, false);
-            }
-            continue;
-          }
-        }
-
-        for (let i = 0; i < run.length; ) {
-          let matched = '';
-          for (let len = Math.min(4, run.length - i); len >= 2; len--) {
-            const sub = run.slice(i, i + len);
-            if (isKnownInLocalSources(sub)) { matched = sub; break; }
-          }
-          if (matched) {
-            recordWord(matched, '', '', plainSentence, 10, false);
-            i += matched.length;
-          } else {
-            const step = Math.min(2, run.length - i);
-            recordWord(run.slice(i, i + step), '', '', plainSentence, 6, false);
-            i += step;
-          }
+        const tokens = segmentHanziRunAccurate(run, isKnownInLocalSources);
+        for (const tok of tokens) {
+          recordWord(tok, '', '', plainSentence, sectionBonus);
         }
       }
     };
 
-    // Scan exact chapter content in display order (title -> sensory -> narrative & dialogue blocks -> frames; excludes inner monologue)
-    scanSegmentText(chapter.title);
-    scanSegmentText(chapter.sensory);
+    // Scan exact chapter content in display order (title -> sensory -> narrative & dialogue -> frames)
+    scanSegmentText(chapter.title, 8);
+    scanSegmentText(chapter.sensory, 2);
     for (const b of (chapter.blocks || [])) {
       if (!b || isInnerMonologueBlock(b)) continue;
       if (b.type === 'dialogue') {
-        scanSegmentText(b.zh || b.zhRaw || '');
+        scanSegmentText(b.zh || b.zhRaw || '', 10);
       } else {
-        scanSegmentText(b.text || '');
+        scanSegmentText(b.text || '', 4);
       }
     }
     for (const f of (chapter.frames || [])) {
-      scanSegmentText(f.pattern || '');
-      scanSegmentText(f.example || '');
+      scanSegmentText(f.pattern || '', 12);
+      scanSegmentText(f.example || '', 10);
     }
 
     return Array.from(seen.values())
-      .sort((a, b) => b.priority - a.priority || b.zh.length - a.zh.length);
+      .sort((a, b) => b.priority - a.priority || b.zh.length - a.zh.length || b.freq - a.freq);
   }
 
   async function getCachedVocabBatchEntry(zh, hsk) {
-    const cleanZh = stripMarkup(zh);
+    const cleanZh = makeUniversalVocabKey(zh);
     if (!cleanZh) return null;
+    const localHit = getAnalyzedWordEntry(cleanZh);
+    if (localHit) return localHit;
+    const universalHit = await idbGetOne(STORE_VOCAB_BATCH, cleanZh);
+    if (universalHit && (universalHit.py || universalHit.vi)) {
+      touchRecordAccess(STORE_VOCAB_BATCH, universalHit);
+      saveAnalyzedWordsCache([universalHit]);
+      return universalHit;
+    }
     const key = makeVocabBatchKey(cleanZh, hsk);
     const exact = await idbGetOne(STORE_VOCAB_BATCH, key);
     if (exact && (exact.py || exact.vi)) {
       touchRecordAccess(STORE_VOCAB_BATCH, exact);
+      saveAnalyzedWordsCache([exact]);
       return exact;
     }
-    const localHit = getAnalyzedWordEntry(cleanZh);
-    if (localHit) return localHit;
     return null;
   }
 
@@ -698,18 +937,21 @@
     const cleanHsk = String(hsk || 'HSK 2').trim().toUpperCase();
     const records = [];
     for (const item of entries) {
-      const zh = stripMarkup(item?.zh || '').replace(/[^\u4e00-\u9fff]/g, '');
+      const zh = makeUniversalVocabKey(item?.zh || item?.w || '');
       if (!zh) continue;
       const contexts = Array.isArray(item.contexts)
         ? item.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4)
         : [];
+      const py = String(item.py || item.p || '').trim() || (global.NshnPinyin?.toPinyin ? global.NshnPinyin.toPinyin(zh) : '');
+      const vi = String(item.vi || item.m || '').trim();
+      // Store by universal word key so future chapters across ANY HSK level hit IndexedDB immediately
       records.push({
-        key: makeVocabBatchKey(zh, cleanHsk),
+        key: zh,
         zh,
         hsk: item.hsk || cleanHsk,
-        py: String(item.py || '').trim(),
+        py,
         hv: String(item.hv || '').trim(),
-        vi: String(item.vi || '').trim(),
+        vi,
         pos: String(item.pos || '').trim(),
         nuance: String(item.nuance || '').trim(),
         contexts,
@@ -726,9 +968,11 @@
 
   /**
    * Smart Delta Chapter Vocabulary Analysis:
-   * Step 1: Scan all Chinese text in active chapter -> unique Chinese words + source sentences.
-   * Step 2: Cross-check against offlineDictMap (hsk-dict.json), analyzed_words_cache (localStorage/IDB), and savedVocabMap (Sổ Tay).
-   * Step 3: If unknownWords.length === 0 -> 0 API calls! Otherwise send ONLY unknownWords + source sentences in 1 API call and persist results.
+   * 1. Scan chapter with Intl.Segmenter + Mandarin grammar boundary rules (masking proper names & interjections).
+   * 2. Cross-check against offline HSK 1–6 dict, analyzed_words_cache, IndexedDB, and Sổ Tay (0 API for known words).
+   * 3. Select at most 12 highest-value unknown words -> 1 ultra-compact Gemini API call returning [{w, p, m}].
+   * 4. Hard 20,000ms timeout (AbortController + Promise.race) so the button never hangs.
+   * 5. Auto-save to IndexedDB + analyzed_words_cache + offlineDictMap for instant 0-API reuse in future chapters.
    */
   async function analyzeChapterVocabBatch(params = {}) {
     if (activeVocabBatchPromise) {
@@ -738,6 +982,8 @@
     const runner = (async () => {
       const {
         chapter,
+        life = null,
+        properNames = [],
         hsk = 'HSK 2',
         apiConfig,
         legacyApi,
@@ -745,13 +991,19 @@
         savedVocabMap = null,
         appWordCache = null,
         hasApi = true,
+        timeoutMs = VOCAB_BATCH_TIMEOUT_MS,
         signal = null,
         onUnknownFound = null,
         onProgress = null,
         onKeyMutate = null
       } = params;
 
-      const words = extractChapterUniqueWords(chapter, { offlineDictMap, savedVocabMap });
+      const words = extractChapterUniqueWords(chapter, {
+        life,
+        properNames,
+        offlineDictMap,
+        savedVocabMap
+      });
       if (!words.length) {
         return { total: 0, fromCache: 0, unknownCount: 0, analyzed: 0, entries: {}, newEntries: [], apiCalled: false, skipped: true };
       }
@@ -762,17 +1014,18 @@
       const unknownWords = [];
 
       for (const w of words) {
-        // Check 3 local sources: (1) hsk-dict.json, (2) analyzed_words_cache (+ IDB), (3) Sổ Tay
         const dictHit = lookupKnownInMap(offlineDictMap, w.zh);
         const globalHit = analyzedCache[w.zh] || null;
         const savedHit = lookupKnownInMap(savedVocabMap, w.zh);
         const appCacheHit = appWordCache ? (appWordCache[`${w.zh}|${cleanHsk}`] || appWordCache[w.zh] || null) : null;
         let idbHit = null;
         if (!hasCompleteMeaning(dictHit) && !hasCompleteMeaning(globalHit) && !hasCompleteMeaning(savedHit) && !hasCompleteMeaning(appCacheHit)) {
-          idbHit = await idbGetOne(STORE_VOCAB_BATCH, makeVocabBatchKey(w.zh, cleanHsk));
+          idbHit =
+            (await idbGetOne(STORE_VOCAB_BATCH, w.zh)) ||
+            (await idbGetOne(STORE_VOCAB_BATCH, makeVocabBatchKey(w.zh, cleanHsk)));
         }
 
-        const bestLocal = [globalHit, dictHit, savedHit, appCacheHit, idbHit].find((e) => hasCompleteMeaning(e)) || null;
+        const bestLocal = [dictHit, globalHit, savedHit, appCacheHit, idbHit].find((e) => hasCompleteMeaning(e)) || null;
         if (bestLocal) {
           entriesMap[w.zh] = {
             zh: w.zh,
@@ -784,17 +1037,33 @@
             nuance: String(bestLocal.nuance || '').trim(),
             contexts: Array.isArray(bestLocal.contexts) ? bestLocal.contexts : []
           };
-          // Keep global analyzed_words_cache synced with IDB/appWordCache hits for instant reuse across chapters
           if (!globalHit && (idbHit || appCacheHit)) {
             saveAnalyzedWordsCache([entriesMap[w.zh]]);
+          }
+          if (offlineDictMap && typeof offlineDictMap.set === 'function' && !offlineDictMap.has(w.zh)) {
+            offlineDictMap.set(w.zh, {
+              zh: w.zh,
+              py: entriesMap[w.zh].py,
+              vi: entriesMap[w.zh].vi,
+              hsk: entriesMap[w.zh].hsk || 4,
+              fromAiCache: true
+            });
           }
         } else {
           unknownWords.push(w);
         }
       }
 
-      // Cap delta payload to MAX_BATCH_WORDS_PER_CALL highest-priority unknown words
-      const batchUnknown = unknownWords.slice(0, MAX_BATCH_WORDS_PER_CALL);
+      // Prefer 2–4 character practical terms/idioms; only include single chars if fewer than 10 multi-char words exist
+      const multiCharUnknown = unknownWords.filter((w) => w.zh.length >= 2);
+      const singleCharUnknown = unknownWords.filter((w) => w.zh.length === 1);
+      const prioritizedUnknown =
+        multiCharUnknown.length >= 10
+          ? multiCharUnknown
+          : [...multiCharUnknown, ...singleCharUnknown.slice(0, Math.max(0, 10 - multiCharUnknown.length))];
+
+      // Hard cap: max 12 highest-value words per chapter
+      const batchUnknown = prioritizedUnknown.slice(0, MAX_BATCH_WORDS_PER_CALL);
 
       if (!batchUnknown.length) {
         return {
@@ -830,83 +1099,116 @@
       }
 
       const wordListLines = batchUnknown
-        .map((w, i) => {
-          const hints = [];
-          if (w.py) hints.push(`py: ${w.py}`);
-          if (w.vi) hints.push(`nghĩa gợi ý: ${w.vi}`);
-          const ctx = w.sentence ? ` | Ngữ cảnh: "${w.sentence}"` : '';
-          return `${i + 1}. ${w.zh}${hints.length ? ` (${hints.join(', ')})` : ''}${ctx}`;
-        })
+        .map((w, i) => `${i + 1}. ${w.zh}${w.sentence ? ` | "${w.sentence}"` : ''}`)
         .join('\n');
 
-      const sys = `Bạn là từ điển tiếng Trung – Việt chuyên sâu. Chỉ phân tích đúng danh sách từ mới được gửi lên, dịch nghĩa sát ngữ cảnh câu gốc đi kèm cho người học Việt Nam ở trình độ ${cleanHsk}. Trả về DUY NHẤT JSON hợp lệ, không markdown hay giải thích ngoài JSON.`;
-      const usr = `Phân tích chính xác ${batchUnknown.length} từ/cụm từ tiếng Trung mới sau dựa theo câu ngữ cảnh đi kèm (trình độ mục tiêu ${cleanHsk}):
-${wordListLines}
+      const sys = `Từ điển Trung-Việt siêu gọn (${cleanHsk}). Chỉ trả về MỘT mảng JSON hợp lệ gồm đúng 3 trường ngắn: w (từ Hán), p (pinyin có dấu thanh), m (nghĩa tiếng Việt ngắn gọn sát ngữ cảnh). Không markdown, không giải thích.`;
+      const usr = `Phân tích ${batchUnknown.length} từ sau theo ngữ cảnh:\n${wordListLines}\n\nĐịnh dạng JSON bắt buộc:\n[{"w":"蓝屏","p":"lán píng","m":"màn hình xanh (lỗi máy tính)"}]`;
 
-Trả về DUY NHẤT JSON đúng cấu trúc:
-{
-  "words": [
-    {
-      "zh": "chữ Hán đúng như danh sách",
-      "py": "pinyin chuẩn có dấu thanh",
-      "hv": "âm Hán Việt (ngắn gọn, chữ hoa đầu mỗi tiếng, vd: Tình Báo)",
-      "vi": "nghĩa tiếng Việt ngắn gọn, sát ngữ cảnh câu gốc",
-      "pos": "loại từ (Danh từ / Động từ / Tính từ / Phó từ / Thành ngữ / Cụm từ)",
-      "hsk": 3,
-      "nuance": "ghi chú sắc thái hoặc cách dùng 1 câu ngắn",
-      "contexts": [
-        { "tag": "Đời thường", "tone": "Tự nhiên", "zh": "câu ví dụ ngắn sát trình độ ${cleanHsk}", "py": "pinyin", "vi": "dịch Việt" },
-        { "tag": "Giao tiếp", "tone": "Thực tế", "zh": "câu ví dụ thứ 2", "py": "pinyin", "vi": "dịch Việt" }
-      ]
-    }
-  ]
-}`;
+      const effectiveTimeout = Math.max(5000, Number(timeoutMs) || VOCAB_BATCH_TIMEOUT_MS);
+      const timeoutCtrl = new AbortController();
+      let timedOut = false;
+      const onExternalAbort = () => {
+        try { timeoutCtrl.abort(); } catch (_) {}
+      };
+      if (signal) {
+        if (signal.aborted) {
+          onExternalAbort();
+        } else if (typeof signal.addEventListener === 'function') {
+          signal.addEventListener('abort', onExternalAbort, { once: true });
+        }
+      }
 
-      const res = await apiClient.generate(apiConfig, legacyApi, sys, usr, {
-        taskType: 'vocab_batch',
-        expectJson: true,
-        maxTokens: 4096,
-        timeoutMs: 48000,
-        signal,
-        onProgress,
-        onKeyMutate
+      let timerId = null;
+      const hardTimeoutPromise = new Promise((_, reject) => {
+        timerId = setTimeout(() => {
+          timedOut = true;
+          try { timeoutCtrl.abort(); } catch (_) {}
+          const err = new Error('Quá thời gian chờ (20 giây) khi phân tích từ mới. Vui lòng thử lại!');
+          err.code = 'VOCAB_BATCH_TIMEOUT';
+          reject(err);
+        }, effectiveTimeout);
       });
 
+      let res;
+      try {
+        const apiPromise = apiClient.generate(apiConfig, legacyApi, sys, usr, {
+          taskType: 'vocab_batch',
+          expectJson: true,
+          maxTokens: 1024,
+          timeoutMs: effectiveTimeout,
+          signal: timeoutCtrl.signal,
+          onProgress,
+          onKeyMutate
+        });
+        res = await Promise.race([apiPromise, hardTimeoutPromise]);
+      } catch (err) {
+        if (timedOut || err?.code === 'VOCAB_BATCH_TIMEOUT') {
+          const tErr = new Error('Quá thời gian chờ (20 giây) khi phân tích từ mới. Vui lòng thử lại!');
+          tErr.code = 'VOCAB_BATCH_TIMEOUT';
+          throw tErr;
+        }
+        throw err;
+      } finally {
+        if (timerId) clearTimeout(timerId);
+        if (signal && typeof signal.removeEventListener === 'function') {
+          signal.removeEventListener('abort', onExternalAbort);
+        }
+      }
+
       const parsed = apiClient.extractCleanJSON(res.text);
-      const rawList = Array.isArray(parsed?.words) ? parsed.words : (Array.isArray(parsed) ? parsed : []);
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : (Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed?.words) ? parsed.words : []));
 
       const normalizedList = [];
       for (const item of rawList) {
-        if (!item || !item.zh) continue;
-        const zh = stripMarkup(item.zh).replace(/[^\u4e00-\u9fff]/g, '');
+        if (!item || typeof item !== 'object') continue;
+        const rawW = item.w ?? item.zh ?? item.word ?? '';
+        const zh = makeUniversalVocabKey(rawW);
         if (!zh) continue;
         const orig = batchUnknown.find((m) => m.zh === zh);
+        const py =
+          String(item.p ?? item.py ?? orig?.py ?? '').trim() ||
+          (global.NshnPinyin?.toPinyin ? global.NshnPinyin.toPinyin(zh) : '');
+        const vi = String(item.m ?? item.vi ?? item.meaning ?? orig?.vi ?? '').trim();
+        if (!vi) continue;
+
         let hskNum = null;
         if (typeof item.hsk === 'number' && item.hsk >= 1 && item.hsk <= 6) hskNum = Math.round(item.hsk);
-        else if (typeof item.hsk === 'string') {
-          const hm = item.hsk.match(/([1-6])/);
+        else {
+          const hm = cleanHsk.match(/([1-6])/);
           if (hm) hskNum = Number(hm[1]);
         }
+
         const entry = {
           zh,
-          py: String(item.py || orig?.py || '').trim(),
+          py,
           hv: String(item.hv || item.hanViet || '').trim(),
-          vi: String(item.vi || orig?.vi || '').trim(),
+          vi,
           pos: String(item.pos || item.partOfSpeech || '').trim(),
           hsk: hskNum,
           nuance: String(item.nuance || '').trim(),
           contexts: Array.isArray(item.contexts) ? item.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4) : [],
           updatedAt: Date.now()
         };
-        if (entry.nuance && entry.contexts.length && !entry.contexts[0].note) {
-          entry.contexts[0].tone = entry.contexts[0].tone || entry.nuance;
-        }
         normalizedList.push(entry);
         entriesMap[zh] = entry;
+
+        // Immediately inject into local offline dictionary so future chapters recognize it at 0 API cost
+        if (offlineDictMap && typeof offlineDictMap.set === 'function') {
+          offlineDictMap.set(zh, {
+            zh,
+            py,
+            vi,
+            hsk: hskNum || 4,
+            fromAiCache: true
+          });
+        }
       }
 
       if (!normalizedList.length) {
-        throw new Error('AI trả về danh sách phân tích rỗng hoặc sai định dạng JSON. Vui lòng thử lại.');
+        throw new Error('AI trả về dữ liệu phân tích rỗng hoặc chưa đúng định dạng JSON. Vui lòng thử lại.');
       }
 
       await putVocabBatchEntries(normalizedList, cleanHsk);
@@ -915,7 +1217,7 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
         total: words.length,
         fromCache: words.length - batchUnknown.length,
         unknownCount: batchUnknown.length,
-        remainingUnknown: Math.max(0, unknownWords.length - batchUnknown.length),
+        remainingUnknown: Math.max(0, prioritizedUnknown.length - batchUnknown.length),
         analyzed: normalizedList.length,
         entries: entriesMap,
         newEntries: normalizedList,
@@ -2475,12 +2777,16 @@ Trả về DUY NHẤT JSON đúng cấu trúc:
     clearVocabBatchCache,
     formatBytes,
     ANALYZED_WORDS_LS_KEY,
+    MAX_BATCH_WORDS_PER_CALL,
+    VOCAB_BATCH_TIMEOUT_MS,
     loadAnalyzedWordsCache,
     saveAnalyzedWordsCache,
+    hydrateAnalyzedWordsFromIdb,
     getAnalyzedWordEntry,
     getAnalyzedWordsCount,
     clearAnalyzedWordsCache,
     makeVocabBatchKey,
+    segmentHanziRunAccurate,
     extractChapterUniqueWords,
     getCachedVocabBatchEntry,
     putVocabBatchEntries,

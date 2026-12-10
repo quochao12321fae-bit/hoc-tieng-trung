@@ -2604,7 +2604,7 @@
 <script src="./api-client.js?v=14"></script>
 <script src="./audio-engine.js?v=18"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
-<script src="./pwa-cache-manager.js?v=6"></script>
+<script src="./pwa-cache-manager.js?v=7"></script>
 <script src="./custom-story-manager.js?v=3"></script>
 <script src="./assistant-chat.js?v=3"></script>
 <script src="./level-adapter.js?v=5"></script>
@@ -6190,30 +6190,50 @@ function registerStoryTagDictEntry(zh, py, vi) {
   }
 }
 
+function isKnownOfflineLocalWord(w) {
+  if (!w) return false;
+  return offlineHskDictMap.has(w) || Boolean(window.NshnPwaCache?.getAnalyzedWordEntry?.(w));
+}
+
+function registerPinyinDictBridge() {
+  if (window.NshnPinyin && typeof window.NshnPinyin.registerDictLookup === 'function') {
+    window.NshnPinyin.registerDictLookup(isKnownOfflineLocalWord);
+  }
+}
+registerPinyinDictBridge();
+window.addEventListener('nshn-pinyin-ready', registerPinyinDictBridge);
+
 async function loadOfflineHskDict() {
   if (offlineHskDictLoadPromise) return offlineHskDictLoadPromise;
   offlineHskDictLoadPromise = (async () => {
+    let loaded = false;
     try {
       const res = await fetch('./hsk-dict.json?v=1');
-      if (!res.ok) return false;
-      const data = await res.json();
-      if (Array.isArray(data)) {
-        offlineHskDictList = data;
-        data.forEach((item) => {
-          const cleanZh = String(item?.zh || '').trim();
-          if (cleanZh) {
-            offlineHskDictMap.set(cleanZh, {
-              zh: cleanZh,
-              py: String(item.py || '').trim(),
-              vi: String(item.vi || '').trim(),
-              hsk: Number(item.hsk) || 2
-            });
-          }
-        });
-        return true;
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          offlineHskDictList = data;
+          data.forEach((item) => {
+            const cleanZh = String(item?.zh || '').trim();
+            if (cleanZh) {
+              offlineHskDictMap.set(cleanZh, {
+                zh: cleanZh,
+                py: String(item.py || '').trim(),
+                vi: String(item.vi || '').trim(),
+                hsk: Number(item.hsk) || 2
+              });
+            }
+          });
+          loaded = true;
+        }
       }
     } catch (_) {}
-    return false;
+    // Hydrate previously AI-analyzed words from IndexedDB & analyzed_words_cache into local dictionary (0 API reuse)
+    try {
+      await window.NshnPwaCache?.hydrateAnalyzedWordsFromIdb?.(offlineHskDictMap);
+    } catch (_) {}
+    registerPinyinDictBridge();
+    return loaded;
   })();
   return offlineHskDictLoadPromise;
 }
@@ -6365,7 +6385,10 @@ function renderPlainWithHanziClick(chunk) {
     const run = m[1];
     let tokens = null;
     if (window.NshnPinyin && typeof window.NshnPinyin.segmentHanziWithPinyin === 'function') {
-      tokens = window.NshnPinyin.segmentHanziWithPinyin(run);
+      tokens = window.NshnPinyin.segmentHanziWithPinyin(run, isKnownOfflineLocalWord);
+    } else if (window.NshnPwaCache && typeof window.NshnPwaCache.segmentHanziRunAccurate === 'function') {
+      const rawSegs = window.NshnPwaCache.segmentHanziRunAccurate(run, isKnownOfflineLocalWord);
+      tokens = rawSegs.map((sub) => ({ zh: sub, py: lookupUniformPinyin(sub) }));
     }
     if (!Array.isArray(tokens) || !tokens.length) {
       // Offline HSK 1–6 dictionary longest-match fallback (4 -> 1 chars) when pinyin-pro isn't loaded yet
@@ -10029,6 +10052,7 @@ async function runActiveChapterVocabBatch(opts = {}) {
 
     const out = await cache.analyzeChapterVocabBatch({
       chapter: pair.chapter,
+      life: pair.life,
       hsk: effHsk,
       apiConfig: apiCfg,
       legacyApi: appState.settings.api,
@@ -10036,6 +10060,7 @@ async function runActiveChapterVocabBatch(opts = {}) {
       savedVocabMap,
       appWordCache: appState.wordCache,
       hasApi: hasAnyConfiguredApi(),
+      timeoutMs: 20000,
       onUnknownFound: (unknownCount) => {
         if (!silent) {
           if (btn) btn.innerHTML = `${ico('sparkles', 13)}<span>Đang phân tích ${unknownCount} từ mới...</span>`;
@@ -10050,7 +10075,18 @@ async function runActiveChapterVocabBatch(opts = {}) {
         const key = `${zh}|${effHsk}`;
         appState.wordCache[key] = entry;
         if (!appState.wordCache[zh]) appState.wordCache[zh] = entry;
-        if (entry.vi) registerStoryTagDictEntry(zh, entry.py || '', entry.vi);
+        if (entry.vi) {
+          registerStoryTagDictEntry(zh, entry.py || '', entry.vi);
+          if (!offlineHskDictMap.has(zh)) {
+            offlineHskDictMap.set(zh, {
+              zh,
+              py: entry.py || lookupUniformPinyin(zh),
+              vi: entry.vi,
+              hsk: Number(entry.hsk) || 4,
+              fromAiCache: true
+            });
+          }
+        }
       }
       enrichChapterWithVocabEntries(pair.chapter, out.entries);
       CHAPTER_SUMMARY_WORDS_CACHE.clear();
@@ -10062,24 +10098,32 @@ async function runActiveChapterVocabBatch(opts = {}) {
     refreshPwaStorageStats();
     if (!silent) {
       if (out.unknownCount === 0 || out.analyzed === 0) {
-        showToast('Toàn bộ từ trong chương đã có sẵn dữ liệu (0 tốn API)!', 3800);
+        showToast('Toàn bộ từ trong chương đã có sẵn trong từ điển cục bộ (0 tốn API)!', 3600);
       } else {
         const reusedNote = out.fromCache > 0 ? ` (tái sử dụng ${out.fromCache} từ cục bộ)` : '';
-        const remainNote = out.remainingUnknown > 0 ? ` · còn ${out.remainingUnknown} từ có thể bấm lần nữa` : '';
-        showToast(`Đã phân tích ${out.analyzed} từ mới${reusedNote} và lưu vào kho dùng chung!${remainNote}`, 4500);
+        showToast(`Đã phân tích ${out.analyzed} từ mới đắt giá${reusedNote} và lưu vào kho cục bộ!`, 4200);
       }
     }
   } catch (err) {
     if (!silent) {
-      showGlobalError('Lỗi phân tích từ vựng chương', err, {
-        showApiBtn: err?.code === 'NO_API_KEY' || err?.status === 429 || err?.code === 'ALL_KEYS_429'
-      });
+      const isTimeoutOrNet =
+        err?.code === 'VOCAB_BATCH_TIMEOUT' ||
+        err?.code === 'OFFLINE' ||
+        err?.code === 'TIMEOUT' ||
+        /timeout|quá thời gian|mạng|network|failed to fetch|aborted/i.test(String(err?.message || ''));
+      if (isTimeoutOrNet) {
+        showToast('Quá thời gian chờ (20s) hoặc mạng yếu khi phân tích từ. Vui lòng bấm thử lại!', 4500);
+      } else {
+        showGlobalError('Lỗi phân tích từ vựng chương', err, {
+          showApiBtn: err?.code === 'NO_API_KEY' || err?.status === 429 || err?.code === 'ALL_KEYS_429'
+        });
+      }
     }
   } finally {
     chapterBatchBusy = false;
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = `${ico('sparkles', 13)}<span>Phân tích từ (1 API)</span>`;
+      btn.innerHTML = `${ico('sparkles', 13)}<span data-i18n="story.vocabBatchBtn">${esc(uiT('story.vocabBatchBtn', 'Phân tích từ (1 API)'))}</span>`;
     }
   }
 }
@@ -12124,8 +12168,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v32';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=6', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v33';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=7', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -12376,7 +12420,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=32')
+    navigator.serviceWorker.register('./sw.js?v=33')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
