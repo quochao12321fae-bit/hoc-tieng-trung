@@ -261,9 +261,6 @@
     const chapters = Array.isArray(life.chapters) ? life.chapters : [];
     const lastCh = chapters.length ? chapters[chapters.length - 1] : null;
     const hsk = life.config?.hsk || settings?.hskLevel || 'HSK 2';
-    const density = typeof normalizeDensity === 'function'
-      ? normalizeDensity(life.config?.density ?? settings?.hanDensity ?? 30)
-      : Number(life.config?.density ?? settings?.hanDensity ?? 30);
 
     let excerpt = '';
     if (lastCh && Array.isArray(lastCh.blocks) && lastCh.blocks.length) {
@@ -294,7 +291,6 @@
       protagonistNameZh: life.protagonist?.nameZh || '',
       protagonistRole: life.protagonist?.role || '',
       hsk,
-      density,
       chapterNumber: lastCh ? (lastCh.number || chapters.length) : 0,
       chapterTitle: lastCh ? stripMarkupLight(lastCh.title || '') : '',
       currentStage: stripMarkupLight(life.storyState?.currentStage || life.opening || '').slice(0, 180),
@@ -307,12 +303,7 @@
     const session = params.session;
     const ctx = params.readingContext;
     const settings = params.settings || {};
-    const normalizeDensity = params.normalizeDensity;
-
     const hsk = ctx?.hsk || settings.hskLevel || 'HSK 2';
-    const dens = ctx?.density ?? (typeof normalizeDensity === 'function'
-      ? normalizeDensity(settings.hanDensity ?? 30)
-      : Number(settings.hanDensity ?? 30));
 
     const validMsgs = (session?.messages || []).filter((m) => !m.isError);
     const tail = validMsgs.slice(-MAX_HISTORY_TURNS);
@@ -331,8 +322,8 @@
     if (ctx) {
       const sys = `Bạn là AI助手 — trợ lý tiếng Trung kiêm cộng sự truyện "${ctx.lifeTitle}".
 NGUYÊN TẮC:
-1. Trả lời sát ngữ cảnh chương đang đọc, duy trì mạch hội thoại tự nhiên theo trình độ ${hsk} (mật độ tiếng Trung ~${dens}%).
-2. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (1-4 chữ Hán/cụm).
+1. Trả lời sát ngữ cảnh chương đang đọc, duy trì mạch hội thoại tự nhiên theo trình độ ${hsk}.
+2. Viết trực tiếp chữ Hán giản thể chuẩn (KHÔNG cần tự ghi Pinyin hay bọc {{...}} vì ứng dụng tự gắn Pinyin offline).
 3. Nếu người dùng viết tiếng Trung chưa tự nhiên, gợi ý câu tự nhiên hơn trong "correctionTip" (để rỗng nếu không cần).
 4. Chỉ điền "setDirective"/"addCausalSeed"/"npcEdits" khi người dùng yêu cầu chỉnh cốt truyện hoặc NPC; không thì để rỗng.
 Trả về DUY NHẤT JSON:
@@ -350,10 +341,10 @@ ${earlierSummary}${recentMessages}`;
       return { sys, usr };
     }
 
-    const sys = `Bạn là AI助手 của 「人生汉语」 — trợ lý trò chuyện, giải thích từ vựng/ngữ pháp và luyện phản xạ tiếng Trung theo trình độ ${hsk} (~${dens}% chữ Hán khi song ngữ).
+    const sys = `Bạn là AI助手 của 「人生汉语」 — trợ lý trò chuyện, giải thích từ vựng/ngữ pháp và luyện phản xạ tiếng Trung theo trình độ ${hsk}.
 NGUYÊN TẮC:
 1. Ghi nhớ mạch hội thoại, giải thích ngắn gọn rõ ràng.
-2. Mọi từ/cụm tiếng Trung trong "reply" và "correctionTip.naturalZh" bọc {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (1-4 chữ Hán/cụm).
+2. Viết trực tiếp chữ Hán giản thể chuẩn (KHÔNG cần tự ghi Pinyin hay bọc {{...}} vì ứng dụng tự gắn Pinyin offline).
 3. Điền "correctionTip" chỉ khi cần sửa câu tiếng Trung tự nhiên hơn.
 Trả về DUY NHẤT JSON:
 {"reply":"","zhSpeech":"","correctionTip":{"naturalZh":"","note":""}}`;

@@ -556,7 +556,7 @@
     const protRaw = storyMeta.protagonist && typeof storyMeta.protagonist === 'object' ? storyMeta.protagonist : {};
     const title = pickFirstStr(storyMeta, ['title', 'storyTitle', 'name'], incomingChapters[0]?.title || 'Nhân Sinh Tự Chọn');
     const hsk = pickFirstStr(storyMeta.config || storyMeta, ['hsk', 'hskLevel'], defaultConfig.hsk || 'HSK 2');
-    const density = Number(storyMeta.config?.density ?? storyMeta.density ?? defaultConfig.density ?? 50) || 50;
+    const density = 100;
 
     const newLife = {
       id: `custom_life_${now}_${Math.random().toString(36).slice(2, 6)}`,
@@ -611,7 +611,7 @@
       era: 'Thượng Hải hiện đại',
       config: {
         hsk: 'HSK 2',
-        density: 50
+        density: 100
       },
       protagonist: {
         nameVi: 'Lâm An',
@@ -621,7 +621,7 @@
         speakingStyle: 'Lịch sự, ngắn gọn, tự nhiên',
         goal: 'Làm quen cuộc sống bản địa và nâng phản xạ giao tiếp tiếng Trung'
       },
-      opening: 'Một tối mưa nhẹ tại con ngõ nhỏ gần đường Vũ Khang, Lâm An bước vào quán trà yên tĩnh để trú mưa và gặp chủ quán nhiệt tình.',
+      opening: '一个下着小雨的晚上，林安走进武康路附近的一家安静茶馆避雨，遇到了热情的老板娘苏姐。',
       npcs: [
         {
           nameVi: 'Chị Tô',
@@ -634,22 +634,23 @@
       chapters: [
         {
           number: 1,
-          title: 'Chương 1: Chén trà nóng ngày mưa',
+          title: '第一章：雨夜里的热茶',
           timeLocation: '20:15 · Quán trà Thanh Phong, Thượng Hải',
-          sensory: 'Tiếng mưa gõ nhẹ lên mái hiên, hương trà ô long ấm áp lan khắp gian phòng gỗ.',
+          sensory: '雨滴轻轻敲打着屋檐，淡淡的乌龙茶香在温暖的木屋里慢慢散开。',
+          sensoryVi: 'Tiếng mưa gõ nhẹ lên mái hiên, hương trà ô long ấm áp lan khắp gian phòng gỗ.',
           summary: 'Lâm An vào quán trà trú mưa, làm quen với chị Tô và gọi ấm trà ô long nóng.',
           blocks: [
             {
               type: 'narrative',
-              text: 'Đẩy cửa gỗ bước vào, {{暖气|nuǎnqì|hơi ấm}} và mùi {{乌龙茶|wūlóngchá|trà ô long}} dịu nhẹ lập tức xua tan cái lạnh ngoài trời mưa.'
+              text: '林安推开木门走进茶馆，室内的暖气和乌龙茶的清香立刻赶走了雨夜的寒意。',
+              vi: 'Đẩy cửa gỗ bước vào quán trà, hơi ấm trong phòng và mùi trà ô long dịu nhẹ lập tức xua tan cái lạnh ngoài trời mưa.'
             },
             {
               type: 'dialogue',
               speaker: 'Chị Tô (苏姐)',
               speakerRole: 'Nữ chủ quán trà, ấm áp',
               tone: 'thân thiện, niềm nở',
-              zh: '{{欢迎光临|huānyíng guānglín|hoan nghênh quý khách}}！外面{{下雨|xiàyǔ|trời mưa}}了，先{{进来|jìnlái|vào trong}}坐吧，想喝点什么{{热茶|rèchá|trà nóng}}？',
-              pinyin: 'Huānyíng guānglín! Wàimiàn xiàyǔ le, xiān jìnlái zuò ba, xiǎng hē diǎn shénme rèchá?',
+              zh: '欢迎光临！外面下雨了，先进来坐吧，想喝点什么热茶？',
               vi: 'Hoan nghênh quý khách! Ngoài trời mưa rồi, mau vào trong ngồi đi, bạn muốn uống chút trà nóng gì nào?'
             },
             {
@@ -657,23 +658,20 @@
               speaker: 'Lâm An (林安)',
               speakerRole: 'Nam chính, lịch sự',
               tone: 'nhẹ nhàng, lễ phép',
-              zh: '{{谢谢|xièxie|cảm ơn}}老板娘，请给我一壶{{乌龙茶|wūlóngchá|trà ô long}}，不要太{{浓|nóng|đậm}}。',
-              pinyin: 'Xièxie lǎobǎnniáng, qǐng gěi wǒ yì hú wūlóngchá, búyào tài nóng.',
+              zh: '谢谢老板娘，请给我一壶乌龙茶，不要太浓。',
               vi: 'Cảm ơn chị chủ quán, cho tôi một ấm trà ô long nhé, đừng pha quá đậm.'
             }
           ],
           suggestions: [
             {
               label: 'Hỏi thêm về quán',
-              zh: '这家{{茶馆|cháguǎn|quán trà}}开了多少年了？',
-              pinyin: 'Zhè jiā cháguǎn kāi le duōshǎo nián le?',
+              zh: '这家茶馆开了多少年了？',
               vi: 'Quán trà này đã mở được bao nhiêu năm rồi ạ?',
               action: 'Bắt chuyện về lịch sử quán trà'
             },
             {
               label: 'Hỏi món bánh ăn kèm',
-              zh: '这里有什么适合{{配茶|pèichá|dùng kèm trà}}的{{点心|diǎnxīn|điểm tâm}}吗？',
-              pinyin: 'Zhèlǐ yǒu shénme shìhé pèichá de diǎnxīn ma?',
+              zh: '这里有什么适合配茶的点心吗？',
               vi: 'Ở đây có món điểm tâm nào hợp ăn kèm trà không ạ?',
               action: 'Hỏi gọi thêm điểm tâm'
             }
@@ -694,8 +692,7 @@
       genre: life.genre || 'Tự chọn',
       era: life.era || '',
       config: {
-        hsk: life.config?.hsk || 'HSK 2',
-        density: Number(life.config?.density ?? 50)
+        hsk: life.config?.hsk || 'HSK 2'
       },
       protagonist: life.protagonist || {},
       opening: life.opening || '',
@@ -751,7 +748,6 @@
     const hasLife = Boolean(life && life.title);
     const nextNum = hasLife ? ((life.chapters?.length || 0) + 1) : 1;
     const hsk = life?.config?.hsk || 'HSK 2';
-    const density = Number(life?.config?.density ?? 50);
 
     const header = hasLife
       ? `Hãy đóng vai tác giả tiểu thuyết tương tác học tiếng Trung cho ứng dụng 「人生汉语」. Dựa trên bản JSON câu chuyện "${life.title}" tôi gửi kèm, hãy viết tiếp CHƯƠNG ${nextNum} liền mạch với cốt truyện, giữ đúng tính cách nhân vật (ngôi thứ 3 toàn tri).`
@@ -760,37 +756,38 @@
     return `${header}
 
 YÊU CẦU ĐỊNH DẠNG BẮT BUỘC:
-- Trình độ mục tiêu: ${hsk} | Mức độ chữ Hán: ${density}%.
+- Trình độ mục tiêu: ${hsk} — 100% tiếng Trung giản thể chuẩn (KHÔNG chêm tiếng Việt vào câu tiếng Trung).
 - CHỈ TRẢ VỀ 1 KHỐI JSON HỢP LỆ DUY NHẤT (không giải thích ngoài JSON).
-- Mọi từ/cụm tiếng Trung trong lời kể và lời thoại nên bọc theo cú pháp {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} (mỗi cụm 1-4 chữ Hán) để bấm tra từ và tập viết trực tiếp trong app.
-- Mỗi khối thoại ("type": "dialogue") bắt buộc có đủ: "speaker", "speakerRole" (ghi rõ giới tính/vai trò để app chọn giọng đọc), "tone", "zh", "pinyin", "vi".
+- KHÔNG cần xuất Pinyin hay cú pháp {{...}} trong JSON (ứng dụng tự động gắn Pinyin offline bằng từ điển HSK 1–6).
+- Mỗi đoạn kể ("type": "narrative") có "text" (100% tiếng Trung) và "vi" (bản dịch tiếng Việt mượt).
+- Mỗi khối thoại ("type": "dialogue") bắt buộc có đủ: "speaker", "speakerRole" (ghi rõ giới tính/vai trò để app chọn giọng đọc), "tone", "zh" (100% tiếng Trung), "vi" (bản dịch tiếng Việt tự nhiên).
 - Cuối chương có 2-3 gợi ý rẽ nhánh trong "suggestions".
 
 CẤU TRÚC JSON CHUẨN:
 {
   "title": "${hasLife ? life.title : 'Tên câu chuyện'}",
-  "config": { "hsk": "${hsk}", "density": ${density} },
+  "config": { "hsk": "${hsk}" },
   "chapters": [
     {
       "number": ${nextNum},
-      "title": "Chương ${nextNum}: Tên chương",
+      "title": "第${nextNum}章：Tên chương bằng tiếng Trung",
       "timeLocation": "Thời gian · Địa điểm",
-      "sensory": "1 câu gợi không khí cảnh vật",
+      "sensory": "1 câu gợi không khí cảnh vật bằng 100% tiếng Trung",
+      "sensoryVi": "Bản dịch tiếng Việt của câu bối cảnh",
       "summary": "Tóm tắt ngắn 1-2 câu của chương này",
       "blocks": [
-        { "type": "narrative", "text": "Đoạn dẫn chuyện có xen {{từ vựng|pinyin|nghĩa}}..." },
+        { "type": "narrative", "text": "Đoạn dẫn chuyện 100% tiếng Trung chuẩn ${hsk}...", "vi": "Bản dịch tiếng Việt mượt" },
         {
           "type": "dialogue",
           "speaker": "Tên nhân vật",
           "speakerRole": "Nam/Nữ · vai trò",
           "tone": "sắc thái giọng nói",
-          "zh": "{{Câu thoại|câu thoại|nghĩa}}...",
-          "pinyin": "Pinyin chuẩn có dấu thanh cho cả câu",
+          "zh": "Câu thoại 100% tiếng Trung chuẩn ${hsk}...",
           "vi": "Bản dịch tiếng Việt tự nhiên"
         }
       ],
       "suggestions": [
-        { "label": "Nhãn ngắn", "zh": "{{Gợi ý tiếng Trung|pinyin|nghĩa}}", "pinyin": "Pinyin", "vi": "Nghĩa Việt", "action": "Hành động" }
+        { "label": "Nhãn ngắn", "zh": "Câu gợi ý 100% tiếng Trung...", "vi": "Nghĩa Việt", "action": "Hành động" }
       ]
     }
   ]

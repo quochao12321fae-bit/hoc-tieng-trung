@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nshn-pwa-v30';
+const CACHE_NAME = 'nshn-pwa-v32';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -6,9 +6,9 @@ const PRECACHE_URLS = [
   './audio-engine.js?v=18',
   './pronunciation-coach.js?v=2',
   './pwa-cache-manager.js?v=6',
-  './custom-story-manager.js?v=2',
-  './assistant-chat.js?v=2',
-  './level-adapter.js?v=4',
+  './custom-story-manager.js?v=3',
+  './assistant-chat.js?v=3',
+  './level-adapter.js?v=5',
   './hanzi-writer-studio.js?v=4',
   './hanli-demo.js?v=1',
   './hsk-curriculum-data.js?v=1',

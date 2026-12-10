@@ -572,6 +572,31 @@
       transform: rotate(180deg);
     }
 
+    .chapter-head-bar {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      min-width: 0;
+      gap: 8px;
+    }
+
+    .chapter-head-meta,
+    .chapter-head-title {
+      width: 100%;
+      min-width: 0;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .chapter-head-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+    }
+
     @media (max-width: 768px) {
       .dlg-action-bar {
         gap: 2px !important;
@@ -1072,13 +1097,6 @@
       <option value="HSK 5">HSK 5</option>
       <option value="HSK 6">HSK 6</option>
     </select>
-    <select id="ctrl-density" onchange="updateStoryConfig('density', parseInt(this.value,10))" class="subtle px-2 py-1 rounded-lg font-semibold outline-none shrink-0 whitespace-nowrap" title="Mật độ tiếng Trung trong lời dẫn" data-i18n-title="story.densityTitle">
-      <option value="10">Hán 10%</option>
-      <option value="30">Hán 30%</option>
-      <option value="50">Hán 50%</option>
-      <option value="70">Hán 70%</option>
-      <option value="100">Hán 100%</option>
-    </select>
     <select id="ctrl-length" onchange="updateStoryConfig('length', this.value)" class="subtle px-2 py-1 rounded-lg font-semibold outline-none shrink-0 whitespace-nowrap" title="Độ dài mỗi chương" data-i18n-title="story.lengthTitle">
       <option value="Ngắn / Gọn" data-i18n="story.lengthShort">Ngắn / Gọn</option>
       <option value="Vừa" data-i18n="story.lengthMedium">Vừa</option>
@@ -1184,26 +1202,22 @@
 <!-- ==================== VIEW 1: HOME / LIFE LIBRARY ==================== -->
 <main id="view-home" class="w-full max-w-5xl mx-auto px-3 sm:px-6 py-5 space-y-6 pb-20 flex-1 overflow-x-clip">
   <!-- Hero & Quick Actions -->
-  <section class="card p-5 sm:p-6 space-y-4 shadow-xs">
-    <div class="flex items-start gap-3.5 sm:gap-4">
-      <img data-brand-logo="true" src="./icon-192.png?v=7" alt="人生汉语" width="58" height="58" class="app-logo-hero" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-      <div class="app-logo-hero-fallback" aria-hidden="true">汉</div>
-      <div class="min-w-0 space-y-1.5">
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium" style="color: var(--text-muted);">
-          <span style="color: var(--accent);" class="font-semibold" data-i18n="home.eyebrow1">Ngôi thứ 3 toàn tri</span>
-          <span aria-hidden="true">·</span>
-          <span data-i18n="home.eyebrow2">Phát âm zh-CN &amp; Luyện mic</span>
-        </div>
-        <h1 class="text-xl sm:text-3xl font-bold leading-snug tracking-tight" style="text-wrap: balance;" data-i18n="home.heroTitle">
-          Học Tiếng Trung Cấp Tốc Qua Tiểu Thuyết Nhập Vai &amp; Nhân Quả
-        </h1>
+  <section class="card p-4 sm:p-6 space-y-3.5 shadow-xs">
+    <div class="min-w-0 space-y-1.5">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium" style="color: var(--text-muted);">
+        <span style="color: var(--accent);" class="font-semibold" data-i18n="home.eyebrow1">Ngôi thứ 3 toàn tri</span>
+        <span aria-hidden="true">·</span>
+        <span data-i18n="home.eyebrow2">Phát âm zh-CN &amp; Luyện mic</span>
       </div>
+      <h1 class="text-xl sm:text-3xl font-bold leading-snug tracking-tight" style="text-wrap: balance;" data-i18n="home.heroTitle">
+        Học Tiếng Trung Cấp Tốc Qua Tiểu Thuyết Nhập Vai &amp; Nhân Quả
+      </h1>
     </div>
     <p class="text-xs sm:text-sm leading-relaxed" style="color: var(--text-muted);" data-i18n="home.heroDesc">
       Điều khiển nhân vật chính trong thế giới công sở thực tế, tu tiên hay đồng nhân bám sát nguyên tác. Mỗi chương được dựng dài, giàu chiều sâu bối cảnh, đan xen nhiều lượt thoại tự nhiên kèm tra từ theo 4 hoàn cảnh và lưu trữ an toàn trên IndexedDB + localStorage.
     </p>
-    <!-- Quick Stats -->
-    <div id="home-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs"></div>
+    <!-- Quick Stat: Saved Words -->
+    <div id="home-stats" class="flex items-center pt-0.5 text-xs"></div>
     <!-- Action Buttons -->
     <div class="flex flex-wrap gap-2 pt-1">
       <button type="button" onclick="playUiSfx('tap'); openForgeModal()" class="btn-outline px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
@@ -1454,7 +1468,7 @@
       </div>
       <div class="space-y-2">
         <input id="forge-location" type="text" autocomplete="off" data-form-type="other" data-lpignore="true" data-1p-ignore="true" placeholder="Địa điểm khởi đầu" data-i18n-placeholder="forge.locPlaceholder" class="w-full subtle px-3 py-2 outline-none" />
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-2 gap-2">
           <div>
             <label class="text-[11px] font-semibold opacity-75" data-i18n="forge.hskLabel">Cấp độ HSK</label>
             <select id="forge-hsk" class="w-full subtle px-2.5 py-2 mt-0.5 text-xs outline-none">
@@ -1464,16 +1478,6 @@
               <option value="HSK 4">HSK 4</option>
               <option value="HSK 5">HSK 5</option>
               <option value="HSK 6">HSK 6</option>
-            </select>
-          </div>
-          <div>
-            <label class="text-[11px] font-semibold opacity-75" data-i18n="forge.densityLabel">Mật độ Hán</label>
-            <select id="forge-density" class="w-full subtle px-2.5 py-2 mt-0.5 text-xs outline-none">
-              <option value="10">Hán 10%</option>
-              <option value="30" selected>Hán 30%</option>
-              <option value="50">Hán 50%</option>
-              <option value="70">Hán 70%</option>
-              <option value="100">Hán 100%</option>
             </select>
           </div>
           <div>
@@ -1855,24 +1859,13 @@
         <div id="typo-preview-box" class="p-3 rounded-xl border space-y-2 transition-colors" style="background-color: var(--bg-main); border-color: var(--border);" translate="no">
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span class="font-bold uppercase" style="color: var(--text-muted);" data-i18n="studio.previewHeading">Xem trước trực tiếp (Không đè Pinyin)</span>
-            <span id="typo-preview-meta" class="font-semibold" style="color: var(--accent);">HSK 2 · Hán 30% · Dài</span>
+            <span id="typo-preview-meta" class="font-semibold" style="color: var(--accent);">HSK 2 · Dài</span>
           </div>
           <div id="typo-preview" class="rich-text rounded-xl border px-3 py-2.5 transition-colors" style="background-color: var(--bg-card); border-color: var(--border); color: var(--text-main);"></div>
         </div>
 
-        <!-- Bộ chọn nhanh Mật độ Hán, HSK & Độ dài chương -->
+        <!-- Bộ chọn nhanh HSK & Độ dài chương -->
         <div class="subtle p-3 space-y-3">
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-bold uppercase opacity-75" data-i18n="studio.densityHeading">Mật độ tiếng Trung</div>
-            <div id="st-density-pills" class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="setStudioLearningConfig('density', 10)" data-density="10" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">10%</button>
-              <button type="button" onclick="setStudioLearningConfig('density', 30)" data-density="30" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">30%</button>
-              <button type="button" onclick="setStudioLearningConfig('density', 50)" data-density="50" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">50%</button>
-              <button type="button" onclick="setStudioLearningConfig('density', 70)" data-density="70" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">70%</button>
-              <button type="button" onclick="setStudioLearningConfig('density', 100)" data-density="100" class="btn-outline px-2.5 py-1.5 rounded-xl text-xs font-semibold">100%</button>
-            </div>
-          </div>
-
           <div class="space-y-1.5">
             <div class="text-[11px] font-bold uppercase opacity-75" data-i18n="studio.hskHeading">Cấp độ HSK</div>
             <div id="st-hsk-pills" class="flex flex-wrap gap-1.5">
@@ -2041,7 +2034,7 @@
           <label class="flex items-start justify-between gap-3 cursor-pointer pt-1 border-t border-black/10">
             <div class="min-w-0">
               <div class="font-bold" data-i18n="audio.autoChapterTitle">Tự động tạo Audio cả chương (1 API) chạy ngầm</div>
-              <div class="text-[11px] opacity-70 mt-0.5" data-i18n="audio.autoChapterDesc">Gộp toàn bộ thoại (và đoạn kể ở mức Hán 100%) thành 1 bản audio duy nhất sau khi chương hiện ra, lưu IndexedDB để nghe lại 0.7× / 1.0× / 1.15× &amp; Auto-Play không tốn thêm API.</div>
+              <div class="text-[11px] opacity-70 mt-0.5" data-i18n="audio.autoChapterDesc">Gộp toàn bộ nội dung chương thành 1 bản audio duy nhất sau khi chương hiện ra, lưu IndexedDB để nghe lại 0.7× / 1.0× / 1.15× &amp; Auto-Play không tốn thêm API.</div>
             </div>
             <input id="a-auto-chapter-audio" type="checkbox" onchange="saveAudioConfig()" class="accent-[var(--accent)] w-4 h-4 shrink-0 mt-0.5" />
           </label>
@@ -2612,9 +2605,9 @@
 <script src="./audio-engine.js?v=18"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
 <script src="./pwa-cache-manager.js?v=6"></script>
-<script src="./custom-story-manager.js?v=2"></script>
-<script src="./assistant-chat.js?v=2"></script>
-<script src="./level-adapter.js?v=4"></script>
+<script src="./custom-story-manager.js?v=3"></script>
+<script src="./assistant-chat.js?v=3"></script>
+<script src="./level-adapter.js?v=5"></script>
 <script src="./hanzi-writer-studio.js?v=4"></script>
 <script src="./hanli-demo.js?v=1"></script>
 <script src="./hsk-curriculum-data.js?v=1"></script>
@@ -2742,19 +2735,7 @@ function convertZhName(zh) {
   return { vi: viArr.join(' ').trim(), py: pyArr.join(' ').trim() };
 }
 
-function normalizeDensity(val) {
-  if (window.NshnLevelAdapter && typeof window.NshnLevelAdapter.normalizeDensity === 'function') {
-    return window.NshnLevelAdapter.normalizeDensity(val);
-  }
-  const allowed = [10, 30, 50, 70, 100];
-  const numMatch = String(val ?? '').match(/\d+/);
-  const n = numMatch ? parseInt(numMatch[0], 10) : NaN;
-  if (!Number.isFinite(n)) return 30;
-  if (allowed.includes(n)) return n;
-  if (n <= 20) return 10;
-  if (n <= 40) return 30;
-  if (n <= 60) return 50;
-  if (n <= 85) return 70;
+function normalizeDensity() {
   return 100;
 }
 
@@ -2796,7 +2777,7 @@ function getStarterLives() {
       canonWork: '',
       createdAt: Date.now() - 86400000,
       updatedAt: Date.now() - 3600000,
-      config: { hsk: 'HSK 2', density: 30, length: 'Dài', blindMode: false },
+      config: { hsk: 'HSK 2', density: 100, length: 'Dài', blindMode: false },
       directive: '',
       protagonist: {
         nameZh: '陆嘉辉', nameVi: 'Lục Gia Huy', namePy: 'Lù Jiāhuī',
@@ -2835,7 +2816,7 @@ function getStarterLives() {
       canonWork: '',
       createdAt: Date.now() - 172800000,
       updatedAt: Date.now() - 7200000,
-      config: { hsk: 'HSK 3', density: 30, length: 'Dài', blindMode: false },
+      config: { hsk: 'HSK 3', density: 100, length: 'Dài', blindMode: false },
       directive: '',
       protagonist: {
         nameZh: '陈思远', nameVi: 'Trần Tư Viễn', namePy: 'Chén Sīyuǎn',
@@ -2892,7 +2873,7 @@ function defaultState() {
     settings: {
       theme: (() => { try { return localStorage.getItem('nshn_theme_preset') || 'giay-co-dien'; } catch { return 'giay-co-dien'; } })(),
       layoutMode: (() => { try { return localStorage.getItem('nshn_layout_mode') || 'standard'; } catch { return 'standard'; } })(),
-      hanDensity: 30,
+      hanDensity: 100,
       hskLevel: 'HSK 2',
       chapterLength: 'Dài',
       uiScale: null,
@@ -2964,7 +2945,7 @@ let currentView = 'home';
 let currentNotebookTab = 'main';
 let editingDeviceProfile = 'mobile';
 let currentInspectWord = { zh: '', py: '', vi: '' };
-let suggestionsExpanded = true;
+let suggestionsExpanded = !(typeof window !== 'undefined' && window.innerWidth <= 768);
 let deferredPwaPrompt = null;
 
 // Scoped non-sticking locks & AbortControllers with active watchdog timers
@@ -3184,7 +3165,7 @@ function mergeWithDefaults(parsed) {
         ...l,
         config: {
           hsk: normalizeHskLevel(cfg.hsk || merged.settings.hskLevel || 'HSK 2'),
-          density: normalizeDensity(cfg.density ?? merged.settings.hanDensity ?? 30),
+          density: 100,
           length: normalizeChapterLength(cfg.length || merged.settings.chapterLength || 'Dài'),
           blindMode: !!cfg.blindMode
         },
@@ -3197,7 +3178,7 @@ function mergeWithDefaults(parsed) {
       };
     });
   }
-  merged.settings.hanDensity = normalizeDensity(merged.settings.hanDensity ?? 30);
+  merged.settings.hanDensity = 100;
   merged.settings.hskLevel = normalizeHskLevel(merged.settings.hskLevel || 'HSK 2');
   merged.settings.chapterLength = normalizeChapterLength(merged.settings.chapterLength || 'Dài');
   if (window.NshnAssistantStore && typeof window.NshnAssistantStore.ensureAssistantStore === 'function') {
@@ -6387,10 +6368,22 @@ function renderPlainWithHanziClick(chunk) {
       tokens = window.NshnPinyin.segmentHanziWithPinyin(run);
     }
     if (!Array.isArray(tokens) || !tokens.length) {
+      // Offline HSK 1–6 dictionary longest-match fallback (4 -> 1 chars) when pinyin-pro isn't loaded yet
       tokens = [];
-      for (let i = 0; i < run.length; i += 2) {
-        const sub = run.slice(i, i + 2);
+      let pos = 0;
+      while (pos < run.length) {
+        let matched = '';
+        const maxLen = Math.min(4, run.length - pos);
+        for (let len = maxLen; len >= 2; len--) {
+          const cand = run.slice(pos, pos + len);
+          if (offlineHskDictMap.has(cand) || window.NshnPwaCache?.getAnalyzedWordEntry?.(cand)) {
+            matched = cand;
+            break;
+          }
+        }
+        const sub = matched || run.slice(pos, pos + 1);
         tokens.push({ zh: sub, py: lookupUniformPinyin(sub) });
+        pos += sub.length;
       }
     }
     for (const tk of tokens) {
@@ -7085,6 +7078,7 @@ function switchView(view) {
     const life = getActiveLife();
     if (!life) { switchView('home'); return; }
     storyToolsOpen = true;
+    if (window.innerWidth <= 768) suggestionsExpanded = false;
     if (hTitle) hTitle.textContent = life.title || '人生汉语';
     syncStoryControls();
     renderSuggestions();
@@ -7108,19 +7102,20 @@ function switchView(view) {
 
 function renderHome() {
   const lives = appState.lives || [];
-  const totalChapters = lives.reduce((s, l) => s + (l.chapters?.length || 0), 0);
   const unifiedVocabSeen = new Set();
   lives.forEach((l) => (l.vocab || []).forEach((v) => { if (v?.zh) unifiedVocabSeen.add(stripRichMarkup(v.zh)); }));
   (appState.sharedVocab || []).forEach((v) => { if (v?.zh) unifiedVocabSeen.add(stripRichMarkup(v.zh)); });
   const totalVocab = unifiedVocabSeen.size;
-  const totalNpcs = lives.reduce((s, l) => s + (l.npcs?.length || 0), 0);
 
   document.getElementById('home-lives-count').textContent = String(lives.length);
   document.getElementById('home-stats').innerHTML = `
-    <div class="subtle p-2.5 text-center"><div class="text-base font-bold" style="color:var(--accent);">${lives.length}</div><div class="opacity-70">${esc(uiT('home.statLives', 'Cuộc đời'))}</div></div>
-    <div class="subtle p-2.5 text-center"><div class="text-base font-bold" style="color:var(--accent);">${totalChapters}</div><div class="opacity-70">${esc(uiT('home.statChapters', 'Chương đã đi'))}</div></div>
-    <div class="subtle p-2.5 text-center"><div class="text-base font-bold" style="color:var(--accent);">${totalVocab}</div><div class="opacity-70">${esc(uiT('home.statVocab', 'Từ đã lưu'))}</div></div>
-    <div class="subtle p-2.5 text-center"><div class="text-base font-bold" style="color:var(--accent);">${totalNpcs}</div><div class="opacity-70">${esc(uiT('home.statNpcs', 'Nhân vật NPC'))}</div></div>
+    <div class="subtle inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl border" style="border-color: var(--border);">
+      <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg shrink-0" style="background-color: var(--accent-soft); color: var(--accent);">${ico('bookOpen', 14)}</span>
+      <div class="flex items-baseline gap-2 min-w-0">
+        <span class="text-base sm:text-lg font-bold leading-none tabular-nums" style="color: var(--accent);">${totalVocab}</span>
+        <span class="text-xs font-medium opacity-80">${esc(uiT('home.statVocab', 'Từ đã lưu'))}</span>
+      </div>
+    </div>
   `;
 
   window.NshnHskCourse?.renderHomeSummary(document.getElementById('home-hsk-section'), appState);
@@ -7133,7 +7128,6 @@ function renderHome() {
 
   document.getElementById('home-lives-grid').innerHTML = lives.map((l) => {
     const hsk = l.config?.hsk || appState.settings.hskLevel || 'HSK 2';
-    const dens = normalizeDensity(l.config?.density ?? 30);
     const len = normalizeChapterLength(l.config?.length || 'Dài');
     const stage = l.storyState?.currentStage || '';
     const wm = l.isCustomStory
@@ -7154,7 +7148,7 @@ function renderHome() {
         <p class="text-xs opacity-70 line-clamp-2 leading-relaxed break-words">${esc(stage && (l.chapters?.length || 0) > 0 ? stage : (l.opening || ''))}</p>
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-xs" style="border-color:var(--border);">
-        <span class="opacity-75">${esc(uiT('common.chaptersCount', '{n} chương', { n: l.chapters?.length || 0 }))} · <b>${esc(hsk)}</b> · ${esc(uiT('common.hanDensity', 'Hán {n}%', { n: dens }))} · ${esc(len)}</span>
+        <span class="opacity-75">${esc(uiT('common.chaptersCount', '{n} chương', { n: l.chapters?.length || 0 }))} · <b>${esc(hsk)}</b> · ${esc(len)}</span>
         <div class="flex items-center gap-1.5 shrink-0">
           ${l.isCustomStory ? `<button type="button" onclick="deleteLife('${esc(l.id)}')" class="btn-outline px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-rose-600">${esc(uiT('home.deleteCustom', 'Xóa mục tự chọn này'))}</button>` : ''}
           <button type="button" onclick="playUiSfx('tap'); enterLife('${esc(l.id)}')" class="btn-primary px-3.5 py-1.5 rounded-xl font-semibold shrink-0">${esc(uiT('home.enterStory', 'Vào truyện →'))}</button>
@@ -7208,7 +7202,7 @@ function syncStoryControls() {
   if (!life) return;
   life.config = {
     hsk: normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2'),
-    density: normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30),
+    density: 100,
     length: normalizeChapterLength(life.config?.length || appState.settings.chapterLength || 'Dài'),
     blindMode: !!life.config?.blindMode
   };
@@ -7217,10 +7211,8 @@ function syncStoryControls() {
     realmEl.innerHTML = `${ico('tag', 13)}<span>${esc(life.protagonist.role || uiT('common.protagonist', 'Nhân vật chính'))}</span>`;
   }
   const hskEl = document.getElementById('ctrl-hsk');
-  const densEl = document.getElementById('ctrl-density');
   const lenEl = document.getElementById('ctrl-length');
   if (hskEl) hskEl.value = life.config.hsk;
-  if (densEl) densEl.value = String(life.config.density);
   if (lenEl) lenEl.value = life.config.length;
 
   const blindBtn = document.getElementById('ctrl-blind');
@@ -7239,19 +7231,16 @@ function syncStoryControls() {
 
 function updateStoryConfig(key, val) {
   const life = getActiveLife();
-  if (!life) return;
+  if (!life || key === 'density') return;
   const prevHsk = normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
-  const prevDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
 
-  const cleanVal = key === 'density'
-    ? normalizeDensity(val)
-    : (key === 'hsk'
-        ? normalizeHskLevel(val)
-        : (key === 'length' ? normalizeChapterLength(val) : val));
+  const cleanVal = key === 'hsk'
+    ? normalizeHskLevel(val)
+    : (key === 'length' ? normalizeChapterLength(val) : val);
 
   life.config = life.config || {};
   life.config[key] = cleanVal;
-  if (key === 'density') appState.settings.hanDensity = cleanVal;
+  life.config.density = 100;
   if (key === 'hsk') appState.settings.hskLevel = cleanVal;
   if (key === 'length') appState.settings.chapterLength = cleanVal;
   saveState(true);
@@ -7259,10 +7248,9 @@ function updateStoryConfig(key, val) {
   renderStudioLearningControls();
   updateTypoLivePreview();
 
-  if (key === 'density' || key === 'hsk') {
+  if (key === 'hsk') {
     adaptActiveStoryToConfig({
       prevHsk,
-      prevDensity,
       forceAi: false
     });
   } else {
@@ -7276,8 +7264,7 @@ async function adaptActiveStoryToConfig(opts = {}) {
   if (!life || !adapter) return;
 
   const targetHsk = normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
-  const targetDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
-  const targetKey = adapter.makeVariantKey(targetHsk, targetDensity);
+  const targetKey = adapter.makeVariantKey(targetHsk);
 
   // Cancel any stale in-flight adaptation before starting the new target
   if (busyState.adapt.active) {
@@ -7295,22 +7282,18 @@ async function adaptActiveStoryToConfig(opts = {}) {
     if (cachedOpening && cachedOpening.text && !opts.forceAi) {
       life.openingDisplay = cachedOpening.text;
       life.openingDisplayVi = cachedOpening.vi || '';
-      life.openingConfigMeta = { hsk: targetHsk, density: targetDensity };
+      life.openingConfigMeta = { hsk: targetHsk, density: 100 };
       saveState(true);
       if (currentView === 'story') renderStoryFeed({ mode: 'preserve' });
-      showToast(`Đã chuyển màn mở đầu sang ${targetHsk} · Hán ${targetDensity}%.`);
+      showToast(`Đã chuyển màn mở đầu sang ${targetHsk}.`);
       return;
     }
 
     if (!hasAnyConfiguredApi()) {
-      const glossary = adapter.buildLocalGlossary(life, appState.wordCache, WORD_CONTEXT_CACHE, targetHsk);
-      const localText = adapter.transformTextLocally(life.openingOriginal, targetDensity, glossary, life.openingOriginal);
-      life.openingDisplay = localText;
-      life.openingDisplayVi = '';
-      life.openingConfigMeta = { hsk: targetHsk, density: targetDensity };
+      life.openingConfigMeta = { hsk: targetHsk, density: 100 };
       saveState(true);
       if (currentView === 'story') renderStoryFeed({ mode: 'preserve' });
-      showToast(`Đã áp dụng ${targetHsk} · Hán ${targetDensity}% (nhập API Key để chuyển 100% tự nhiên bằng AI).`);
+      showToast(`Đã chọn cấp độ ${targetHsk} cho Chương 1 sắp tạo.`);
       return;
     }
 
@@ -7320,13 +7303,12 @@ async function adaptActiveStoryToConfig(opts = {}) {
       lifeId: life.id,
       chapterIdx: -1,
       targetHsk,
-      targetDensity,
-      statusText: `Đang chuyển màn mở đầu sang ${targetHsk} · Hán ${targetDensity}%...`
+      statusText: `Đang chuyển màn mở đầu sang ${targetHsk}...`
     };
     if (currentView === 'story') renderStoryFeed({ mode: 'preserve' });
 
     try {
-      const { sysPrompt, usrPrompt } = adapter.buildOpeningAdaptPrompt(life, targetHsk, targetDensity);
+      const { sysPrompt, usrPrompt } = adapter.buildOpeningAdaptPrompt(life, targetHsk);
       const res = await callAI(sysPrompt, usrPrompt, {
         taskType: 'adapt',
         expectJson: true,
@@ -7344,16 +7326,16 @@ async function adaptActiveStoryToConfig(opts = {}) {
       if (newText) {
         life.openingVariants[targetKey] = {
           hsk: targetHsk,
-          density: targetDensity,
+          density: 100,
           text: newText,
-          vi: String(parsed?.vi || (targetDensity === 100 ? life.openingOriginal : '')).trim(),
+          vi: String(parsed?.vi || life.openingOriginal || '').trim(),
           adaptedAt: Date.now()
         };
         life.openingDisplay = life.openingVariants[targetKey].text;
         life.openingDisplayVi = life.openingVariants[targetKey].vi;
-        life.openingConfigMeta = { hsk: targetHsk, density: targetDensity };
+        life.openingConfigMeta = { hsk: targetHsk, density: 100 };
         saveState(true);
-        showToast(`Đã chuyển màn mở đầu sang ${targetHsk} · Hán ${targetDensity}%.`);
+        showToast(`Đã chuyển màn mở đầu sang ${targetHsk}.`);
       }
     } catch (e) {
       if (e.code !== 'USER_CANCELLED') {
@@ -7376,11 +7358,10 @@ async function adaptActiveStoryToConfig(opts = {}) {
 
   // Snapshot original baseline before first adaptation so switching back is instant
   const fallbackHsk = normalizeHskLevel(opts.prevHsk || ch.configMeta?.hsk || targetHsk);
-  const fallbackDensity = normalizeDensity(opts.prevDensity ?? ch.configMeta?.density ?? 30);
-  adapter.snapshotChapterVariant(ch, fallbackHsk, fallbackDensity);
+  adapter.snapshotChapterVariant(ch, fallbackHsk);
 
   // 1. Instant cache hit!
-  const cached = ch.variants && ch.variants[targetKey];
+  const cached = ch.variants && (ch.variants[targetKey] || ch.variants[targetHsk]);
   if (cached && !opts.forceAi) {
     adapter.applyVariantToChapter(ch, cached, targetHsk);
     saveState(true);
@@ -7388,14 +7369,14 @@ async function adaptActiveStoryToConfig(opts = {}) {
       renderStoryFeed({ mode: 'preserve' });
       renderSuggestions();
     }
-    showToast(`Đã chuyển Chương ${ch.number || (chapterIdx + 1)} sang ${targetHsk} · Hán ${targetDensity}%.`);
+    showToast(`Đã chuyển Chương ${ch.number || (chapterIdx + 1)} sang ${targetHsk}.`);
     return;
   }
 
-  // 2. Offline / No API Key fallback: prefer pre-calibrated density variant (e.g. Hàn Lập 2-chapter demo), then local glossary transform
+  // 2. Offline / No API Key fallback
   if (!hasAnyConfiguredApi()) {
     const offlineVar = typeof adapter.findBestOfflineVariant === 'function'
-      ? adapter.findBestOfflineVariant(ch, targetHsk, targetDensity)
+      ? adapter.findBestOfflineVariant(ch, targetHsk)
       : null;
     if (offlineVar) {
       adapter.applyVariantToChapter(ch, offlineVar, targetHsk);
@@ -7404,28 +7385,16 @@ async function adaptActiveStoryToConfig(opts = {}) {
         renderStoryFeed({ mode: 'preserve' });
         renderSuggestions();
       }
-      showToast(`Đã chuyển tức thì Chương ${ch.number || (chapterIdx + 1)} sang ${targetHsk} · Hán ${targetDensity}% (Offline).`);
+      showToast(`Đã chuyển tức thì Chương ${ch.number || (chapterIdx + 1)} sang ${targetHsk} (Offline).`);
       return;
     }
-    const baseVariant = adapter.pickCleanestSourceVariant
-      ? adapter.pickCleanestSourceVariant(ch)
-      : Object.values(ch.variants || {})[0];
-    const sourceBlocks = Array.isArray(baseVariant?.blocks) ? baseVariant.blocks : (ch.blocks || []);
-    const glossary = adapter.buildLocalGlossary(life, appState.wordCache, WORD_CONTEXT_CACHE, targetHsk);
-    ch.blocks = sourceBlocks.map((b) => {
-      if (b.type === 'dialogue') return { ...b };
-      return {
-        ...b,
-        text: adapter.transformTextLocally(b.text || '', targetDensity, glossary, b.vi || '')
-      };
-    });
-    ch.configMeta = { hsk: targetHsk, density: targetDensity };
+    ch.configMeta = { hsk: targetHsk, density: 100 };
     saveState(true);
     if (currentView === 'story') {
       renderStoryFeed({ mode: 'preserve' });
       renderSuggestions();
     }
-    showToast(`Đã cập nhật cục bộ ${targetHsk} · Hán ${targetDensity}% (nhập API Key để AI chuyển đổi 100% nội dung chương).`);
+    showToast(`Đã đặt mục tiêu ${targetHsk} cho các chương tiếp theo (nhập API Key để AI viết lại chương này).`);
     return;
   }
 
@@ -7437,13 +7406,12 @@ async function adaptActiveStoryToConfig(opts = {}) {
     lifeId: life.id,
     chapterIdx,
     targetHsk,
-    targetDensity,
-    statusText: `Đang chuyển Chương ${ch.number || (chapterIdx + 1)} sang ${targetHsk} · Hán ${targetDensity}%...`
+    statusText: `Đang chuyển Chương ${ch.number || (chapterIdx + 1)} sang ${targetHsk}...`
   };
   if (currentView === 'story') renderStoryFeed({ mode: 'preserve' });
 
   try {
-    const { sysPrompt, usrPrompt } = adapter.buildChapterAdaptPrompt(life, ch, targetHsk, targetDensity);
+    const { sysPrompt, usrPrompt } = adapter.buildChapterAdaptPrompt(life, ch, targetHsk);
     const res = await callAI(sysPrompt, usrPrompt, {
       taskType: 'adapt',
       expectJson: true,
@@ -7462,22 +7430,21 @@ async function adaptActiveStoryToConfig(opts = {}) {
       ? parsed.blocks.map((b, i) => {
           const orig = (ch.blocks || [])[i];
           if (b.type === 'dialogue') {
+            const cleanZh = stripRichMarkup(b.zh || b.zhRaw || orig?.zh || '');
             return {
               type: 'dialogue',
               speaker: b.speaker || orig?.speaker || 'Nhân vật',
               speakerRole: b.speakerRole || orig?.speakerRole || '',
               tone: b.tone || orig?.tone || '',
-              zh: b.zh || b.zhRaw || orig?.zh || '',
-              zhRaw: b.zhRaw || stripRichMarkup(b.zh || orig?.zhRaw || ''),
+              zh: cleanZh,
+              zhRaw: cleanZh,
               vi: b.vi || orig?.vi || ''
             };
           }
-          const fallbackVi = targetDensity === 100
-            ? (b.vi || orig?.vi || (orig?.type !== 'dialogue' ? stripRichMarkup(orig?.text || '') : ''))
-            : (b.vi || '');
+          const fallbackVi = b.vi || orig?.vi || (orig?.type !== 'dialogue' ? stripRichMarkup(orig?.text || '') : '');
           return {
             type: 'narrative',
-            text: b.text || orig?.text || '',
+            text: stripRichMarkup(b.text || orig?.text || ''),
             vi: fallbackVi
           };
         })
@@ -7490,11 +7457,12 @@ async function adaptActiveStoryToConfig(opts = {}) {
     const adaptedSuggestions = Array.isArray(parsed?.suggestions) && parsed.suggestions.length
       ? parsed.suggestions.map((s, i) => {
           const orig = (ch.suggestions || [])[i];
+          const cleanZh = stripRichMarkup(s.zh || s.zhRaw || orig?.zh || '');
           return {
             label: s.label || orig?.label || `Hướng ${i + 1}`,
             action: s.action || orig?.action || '',
-            zh: s.zh || orig?.zh || '',
-            zhRaw: s.zhRaw || stripRichMarkup(s.zh || orig?.zhRaw || ''),
+            zh: cleanZh,
+            zhRaw: cleanZh,
             vi: s.vi || orig?.vi || ''
           };
         })
@@ -7502,9 +7470,10 @@ async function adaptActiveStoryToConfig(opts = {}) {
 
     adapter.applyVariantToChapter(ch, {
       hsk: targetHsk,
-      density: targetDensity,
-      title: parsed.title || ch.title,
-      sensory: typeof parsed.sensory === 'string' && parsed.sensory.trim() ? parsed.sensory : ch.sensory,
+      density: 100,
+      title: parsed.title ? stripRichMarkup(parsed.title) : ch.title,
+      sensory: typeof parsed.sensory === 'string' && parsed.sensory.trim() ? stripRichMarkup(parsed.sensory) : ch.sensory,
+      sensoryVi: typeof parsed.sensoryVi === 'string' && parsed.sensoryVi.trim() ? parsed.sensoryVi.trim() : (ch.sensoryVi || ''),
       causalSummary: ch.causalSummary || '',
       blocks: adaptedBlocks,
       suggestions: adaptedSuggestions,
@@ -7512,7 +7481,7 @@ async function adaptActiveStoryToConfig(opts = {}) {
     });
 
     saveState(true);
-    showToast(`Đã áp dụng ngay ${targetHsk} · Hán ${targetDensity}% cho Chương ${ch.number || (chapterIdx + 1)}.`);
+    showToast(`Đã áp dụng ngay ${targetHsk} cho Chương ${ch.number || (chapterIdx + 1)}.`);
   } catch (e) {
     if (e.code !== 'USER_CANCELLED') {
       showGlobalError('Chuyển đổi cấp độ chương thất bại', e);
@@ -7944,7 +7913,6 @@ function renderStoryFeed(scrollOptions = {}) {
     lastAnchoredChapterKey = `${life.id}:empty`;
     const hasApi = hasAnyConfiguredApi();
     const effHsk = normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
-    const effDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
     const openingText = life.openingDisplay || life.opening || '';
     const openingVi = life.openingDisplayVi || '';
     const isAdaptingOpening = activeAdaptMeta && activeAdaptMeta.lifeId === life.id && activeAdaptMeta.chapterIdx === -1;
@@ -7954,7 +7922,7 @@ function renderStoryFeed(scrollOptions = {}) {
         <div class="accent-soft p-3 text-xs space-y-1">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="font-bold section-heading" style="color:var(--accent);">${ico('bookOpen', 15)}<span>${esc(uiT('feed.startPoint', 'Khởi điểm: {title}', { title: life.title }))}</span></div>
-            <span class="text-[11px] font-semibold opacity-80">${esc(effHsk)} · ${esc(uiT('common.hanDensity', 'Hán {n}%', { n: effDensity }))}</span>
+            <span class="text-[11px] font-semibold opacity-80">${esc(effHsk)}</span>
           </div>
           <div>${esc(uiT('feed.protagonistLine', 'Nhân vật chính:'))} <b class="zh-font text-sm" style="color:var(--zh-color);">${esc(life.protagonist.nameZh)}</b> (${esc(life.protagonist.nameVi)} · ${esc(life.protagonist.namePy)})</div>
         </div>
@@ -7979,7 +7947,7 @@ function renderStoryFeed(scrollOptions = {}) {
             <button onclick="openStudioModal('api')" class="btn-primary px-3.5 py-2 rounded-xl font-semibold inline-flex items-center gap-1.5">${ico('key', 14)}<span>${esc(uiT('error.openApiHub', 'Mở Kho API Key'))}</span></button>
           </div>
         ` : ''}
-        <button onclick="generateChapter('', true)" class="btn-primary w-full py-3 rounded-xl text-sm font-semibold shadow-xs inline-flex items-center justify-center gap-1.5">${ico('sparkles', 15)}<span>${esc(uiT('feed.generateCh1', 'Khởi tạo Chương 1 bằng AI ({hsk} · Hán {density}%)', { hsk: effHsk, density: effDensity }))}</span></button>
+        <button onclick="generateChapter('', true)" class="btn-primary w-full py-3 rounded-xl text-sm font-semibold shadow-xs inline-flex items-center justify-center gap-1.5">${ico('sparkles', 15)}<span>${esc(uiT('feed.generateCh1', 'Khởi tạo Chương 1 bằng AI ({hsk})', { hsk: effHsk }))}</span></button>
       </div>
     `;
     feed.scrollTo({ top: 0, behavior: 'auto' });
@@ -8007,7 +7975,7 @@ function renderStoryFeed(scrollOptions = {}) {
             <div class="card p-2.5 flex items-start justify-between gap-2 min-w-0">
               <div class="min-w-0 flex-1">
                 <div class="zh-font text-base font-semibold" style="color:var(--zh-color);">${renderRichText(ch.userFeedback.betterZh)}</div>
-                ${ch.userFeedback.betterPy ? `<div class="text-[11px] opacity-75 break-words">${esc(ch.userFeedback.betterPy)}</div>` : ''}
+                ${(ch.userFeedback.betterPy || lookupUniformPinyin(stripRichMarkup(ch.userFeedback.betterZh))) ? `<div class="text-[11px] opacity-75 break-words">${esc(ch.userFeedback.betterPy || lookupUniformPinyin(stripRichMarkup(ch.userFeedback.betterZh)))}</div>` : ''}
                 ${ch.userFeedback.betterVi ? `<div class="text-xs opacity-90 mt-0.5 break-words">${esc(stripRichMarkup(ch.userFeedback.betterVi))}</div>` : ''}
               </div>
               <div class="flex items-center gap-0.5 shrink-0">
@@ -8139,6 +8107,7 @@ function renderStoryFeed(scrollOptions = {}) {
       : stripRichMarkup(ch.sensory || '');
     const hasSensoryHanzi = /[\u4e00-\u9fff]/.test(sensorySpeechZh);
     const safeSensoryZh = sensorySpeechZh.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const cleanSensoryVi = stripRichMarkup(ch.sensoryVi || '');
     const sensoryBox = (dp.sensory && ch.sensory) ? `
       <div data-audio-seg="${idx}:sensory" class="sensory-block-box px-3 py-2.5 text-xs space-y-1.5 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
@@ -8146,6 +8115,11 @@ function renderStoryFeed(scrollOptions = {}) {
           ${hasSensoryHanzi ? renderBlockAudioToolbar(idx, 'sensory', safeSensoryZh, 'Bối cảnh · narrator', 'trầm lắng, gợi không gian', 'narrative', '', true) : ''}
         </div>
         <div class="italic opacity-90 min-w-0 break-words rich-text leading-relaxed">${/[\u4e00-\u9fff]/.test(ch.sensory) ? renderRichText(ch.sensory) : esc(stripRichMarkup(ch.sensory))}</div>
+        ${cleanSensoryVi ? `
+          <div class="pt-0.5">
+            <button type="button" onclick="playUiSfx('tap'); document.getElementById('sensory-vi-${idx}')?.classList.toggle('hidden')" class="text-[11px] font-semibold opacity-75 hover:opacity-100 inline-flex items-center gap-1" style="color:var(--accent);">${ico('bookOpen', 12)}<span>${esc(uiT('feed.viewSensoryTranslation', 'Xem dịch bối cảnh'))}</span></button>
+            <div id="sensory-vi-${idx}" class="hidden subtle px-2.5 py-1.5 mt-1 text-xs opacity-85 leading-relaxed break-words">${esc(cleanSensoryVi)}</div>
+          </div>` : ''}
       </div>
     ` : '';
 
@@ -8172,12 +8146,13 @@ function renderStoryFeed(scrollOptions = {}) {
             : frameSpeechRaw;
           const safeFrameEx = (frameSpeechZh || frameSpeechRaw).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
           const copyBtn = `<button type="button" onclick="copyZhText('${esc(safeFrameEx)}')" class="icon-btn-sm" title="${esc(uiT('common.copy', 'Sao chép'))}" aria-label="${esc(uiT('common.copy', 'Sao chép'))}">${ico('copy', 13)}</button>`;
+          const autoFramePy = f.py || lookupUniformPinyin(cleanPattern);
           return `
           <div data-audio-seg="${idx}:frame-${fIdx}" class="card p-2.5 space-y-1 min-w-0">
             <div class="flex flex-wrap items-start justify-between gap-2 min-w-0">
               <div class="min-w-0 flex-1">
                 <div class="zh-font text-sm font-semibold" style="color:var(--zh-color);">${esc(cleanPattern)}</div>
-                <div class="text-[11px] opacity-75 break-words">${esc(f.py || '')}</div>
+                ${autoFramePy ? `<div class="text-[11px] opacity-75 break-words">${esc(autoFramePy)}</div>` : ''}
               </div>
               ${/[\u4e00-\u9fff]/.test(frameSpeechZh || frameSpeechRaw)
                 ? renderBlockAudioToolbar(idx, `frame-${fIdx}`, safeFrameEx, 'Khung câu thực chiến', 'rõ ràng, chuẩn mẫu câu', 'dialogue', copyBtn, true)
@@ -8193,11 +8168,9 @@ function renderStoryFeed(scrollOptions = {}) {
     const chapterAnchorId = ch.id || `ch_${idx}`;
     const isLatestChapter = idx === life.chapters.length - 1;
     const effHsk = normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
-    const effDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
     const chHsk = ch.configMeta?.hsk ? normalizeHskLevel(ch.configMeta.hsk) : '';
-    const chDensity = ch.configMeta?.density != null ? normalizeDensity(ch.configMeta.density) : null;
-    const chLevelBadge = chHsk && chDensity != null ? `${chHsk} · ${uiT('common.hanDensity', 'Hán {n}%', { n: chDensity })}` : '';
-    const needsSyncBtn = isLatestChapter && (!chLevelBadge || chHsk !== effHsk || chDensity !== effDensity);
+    const chLevelBadge = chHsk || '';
+    const needsSyncBtn = isLatestChapter && (!chLevelBadge || chHsk !== effHsk);
     const isAdaptingThis = activeAdaptMeta && activeAdaptMeta.lifeId === life.id && activeAdaptMeta.chapterIdx === idx;
     const titleHtml = /[\u4e00-\u9fff]/.test(ch.title || '')
       ? renderRichText(ch.title)
@@ -8255,15 +8228,13 @@ function renderStoryFeed(scrollOptions = {}) {
       <article id="story-chapter-${idx}" data-chapter-id="${esc(chapterAnchorId)}" data-chapter-index="${idx}" class="space-y-3 scene-enter scroll-mt-3 max-w-full min-w-0">
         ${userBubble}
         <div id="story-chapter-head-${idx}" class="card p-3.5 sm:p-5 space-y-3.5 shadow-xs scroll-mt-3 max-w-full min-w-0">
-          <div data-audio-seg="${idx}:title" class="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 min-w-0" style="border-color:var(--border);">
-            <div class="min-w-0 flex-1">
-              <div class="text-[11px] font-bold uppercase tracking-wider break-words" style="color:var(--accent);">${esc(uiT('common.chapterN', 'Chương {n}', { n: ch.number || (idx + 1) }))}${ch.timeLocation ? ` · ${esc(stripRichMarkup(ch.timeLocation))}` : ''}${chLevelBadge ? ` · ${esc(chLevelBadge)}` : ''}</div>
-              <h3 class="font-bold text-base sm:text-lg leading-snug break-words">${titleHtml}</h3>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div data-audio-seg="${idx}:title" class="chapter-head-bar border-b pb-2.5" style="border-color:var(--border);">
+            <div class="chapter-head-meta text-[11px] font-bold uppercase tracking-wider leading-snug" style="color:var(--accent);">${esc(uiT('common.chapterN', 'Chương {n}', { n: ch.number || (idx + 1) }))}${ch.timeLocation ? ` · ${esc(stripRichMarkup(ch.timeLocation))}` : ''}${chLevelBadge ? ` · ${esc(chLevelBadge)}` : ''}</div>
+            <h3 class="chapter-head-title font-bold text-base sm:text-lg leading-snug">${titleHtml}</h3>
+            <div class="chapter-head-actions">
               ${hasTitleHanzi ? renderBlockAudioToolbar(idx, 'title', safeTitleZh, 'Tiêu đề chương', 'rõ ràng, trang trọng', 'narrative', '', true) : ''}
               ${needsSyncBtn && !isAdaptingThis ? `
-                <button type="button" onclick="adaptActiveStoryToConfig({ chapterIdx: ${idx}, forceAi: true })" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap" style="color:var(--accent); border-color:var(--accent);">${ico('refresh', 12)}<span>${esc(effHsk)} · ${esc(uiT('common.hanDensity', 'Hán {n}%', { n: effDensity }))}</span></button>` : ''}
+                <button type="button" onclick="adaptActiveStoryToConfig({ chapterIdx: ${idx}, forceAi: true })" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap" style="color:var(--accent); border-color:var(--accent);">${ico('refresh', 12)}<span>${esc(effHsk)}</span></button>` : ''}
               ${ch.metaModel ? `<span class="text-[10px] opacity-55 font-mono break-all">${esc(ch.metaModel)}</span>` : ''}
             </div>
           </div>
@@ -8271,7 +8242,7 @@ function renderStoryFeed(scrollOptions = {}) {
             <div class="accent-soft px-3 py-2 text-xs flex items-center justify-between gap-2 max-w-full min-w-0">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="audio-bar"></span><span class="audio-bar"></span>
-                <span id="adapt-status-text" class="truncate font-medium">${esc(activeAdaptMeta.statusText || `Đang chuyển sang ${effHsk} · Hán ${effDensity}%...`)}</span>
+                <span id="adapt-status-text" class="truncate font-medium">${esc(activeAdaptMeta.statusText || `Đang chuyển sang ${effHsk}...`)}</span>
               </div>
               <button type="button" onclick="cancelScopeRun('adapt')" class="text-rose-600 font-semibold inline-flex items-center gap-1 shrink-0">${ico('stop', 12)}<span>Hủy</span></button>
             </div>` : ''}
@@ -8563,13 +8534,11 @@ function rankRelevantContextItems(items, queryText, maxCount, extractTextFn) {
 function buildStoryPrompts(life, userAction, isFirst) {
   const cfg = {
     hsk: normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2'),
-    density: normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30),
     length: normalizeChapterLength(life.config?.length || appState.settings.chapterLength || 'Dài')
   };
 
   const adapter = window.NshnLevelAdapter;
   const hskSpec = adapter ? adapter.getHskSpec(cfg.hsk) : { level: cfg.hsk, vocabRange: '', styleGuide: 'Tự nhiên theo cấp độ HSK đã chọn.' };
-  const densSpec = adapter ? adapter.getDensitySpec(cfg.density) : { percent: cfg.density, isFullChinese: cfg.density === 100, rule: `Mật độ chữ Hán khoảng ${cfg.density}%.` };
 
   const lengthGuide = {
     'Ngắn / Gọn': '280–420 từ: 2–3 đoạn kể + 2–3 lượt thoại súc tích.',
@@ -8636,45 +8605,43 @@ function buildStoryPrompts(life, userAction, isFirst) {
     ? '\n- HÓA THÂN HÀN LẬP (韩立): Thận trọng, kín kẽ, mưu tính chu toàn, không chắc thắng không ra tay, giỏi ẩn mình giữ thế và luôn chừa đường lui. Thể hiện sự cẩn trọng qua hành động và lời thoại trực tiếp (KHÔNG viết độc thoại nội tâm), điền "intent" cho thoại NPC và 3 gợi ý thực dụng.'
     : '';
 
-  const narrativeSchemaExample = densSpec.isFullChinese
-    ? `{ "type": "narrative", "text": "{{窗外|chuāngwài|ngoài cửa sổ}}{{的|de|của}}{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，{{他|tā|anh ấy}}{{推开|tuīkāi|đẩy mở}}{{门|mén|cửa}}。", "vi": "Bản dịch tiếng Việt mượt" }`
-    : `{ "type": "narrative", "text": "Đoạn kể ngôi thứ 3 lồng {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}} đúng tỷ lệ ~${cfg.density}% ở mức ${cfg.hsk}...", "vi": "" }`;
-
   const sysPrompt = `Bạn là nhà văn tiểu thuyết tương tác ngôi thứ 3 toàn tri của 「人生汉语」.
 QUY TẮC:
-1. NGÔI THỨ 3 TOÀN TRI (gọi nhân vật chính là "${densSpec.isFullChinese ? (life.protagonist.nameZh || life.protagonist.nameVi) : life.protagonist.nameVi}", không dùng "bạn"). Văn phong tự nhiên, đúng cá tính, KHÔNG chèn mục giảng ngữ pháp vào truyện.
+1. NGÔI THỨ 3 TOÀN TRI (gọi nhân vật chính là "${life.protagonist.nameZh || life.protagonist.nameVi}", không dùng "bạn"). Văn phong tiểu thuyết tự nhiên, đúng cá tính, KHÔNG chèn mục giảng ngữ pháp vào truyện.
 2. Bối cảnh: ${worldLaw}${hanLiLaw}
 3. CẤU TRÚC GỌN SẠCH — TUYỆT ĐỐI KHÔNG ĐỘC THOẠI NỘI TÂM:
    - KHÔNG tạo trường "innerThought", KHÔNG viết bất kỳ khối độc thoại nội tâm / suy nghĩ thầm kín / tự tính toán trong đầu nào (tuyệt đối không dùng type "thought", "monologue", "innerThought").
    - Chương truyện CHỈ tập trung vào: (a) Không gian & bối cảnh ngắn gọn trong "sensory", (b) Hội thoại giao tiếp trực tiếp giữa các nhân vật kèm dẫn chuyện hành động ngắn nối thoại trong "blocks", và (c) Các lựa chọn hành động tiếp theo trong "suggestions".
 4. TIẾN TRIỂN NHÂN QUẢ: Nối tiếp trực tiếp điểm kết trước, đẩy cốt truyện tiến rõ rệt (thông tin/quyết định/chuyển cảnh mới), không lặp motip cũ.
-5. NGÔN NGỮ BẮT BUỘC — ${cfg.hsk} (${hskSpec.vocabRange}: ${hskSpec.styleGuide}) | Mật độ Hán ${cfg.density}% (${densSpec.rule}):
-${adapter && typeof adapter.buildDensityCalibrationBlock === 'function' ? adapter.buildDensityCalibrationBlock(cfg.hsk, cfg.density) : ''}
-   - Bọc MỌI từ/cụm tiếng Trung (1–4 chữ Hán/cụm) bằng {{Chữ Hán|pinyin có dấu thanh|nghĩa Việt ngắn}}. Không bọc cả câu dài vào 1 ngoặc.
+5. NGÔN NGỮ BẮT BUỘC — 100% TIẾNG TRUNG GIẢN THỂ CHUẨN ${cfg.hsk} (${hskSpec.vocabRange}: ${hskSpec.styleGuide}):
+   - TOÀN BỘ "title", "sensory", "narrative.text", "dialogue.zh", "frames[].pattern", "frames[].example", "suggestions[].zh" PHẢI viết bằng 100% tiếng Trung giản thể tự nhiên chuẩn ${cfg.hsk}. TUYỆT ĐỐI KHÔNG chêm từ tiếng Việt hay trộn Việt-Trung vào giữa câu tiếng Trung.
+   - KHÔNG XUẤT PINYIN & KHÔNG DÙNG CÚ PHÁP {{...}} TRONG JSON (0 tốn token): viết chữ Hán thuần liền mạch (ví dụ: "窗外的雨刚停，他推开门走进会议室。"). Ứng dụng sẽ tự động gắn Pinyin offline bằng từ điển HSK 1–6 nội bộ.
+   - BẮT BUỘC điền đầy đủ bản dịch tiếng Việt mượt, sát ngữ cảnh vào: "sensoryVi", "narrative.vi", "dialogue.vi", "frames[].vi", "suggestions[].vi".
 6. ĐỘ DÀI (${cfg.length}): ${lengthGuide}
-7. Mỗi block "dialogue" có "speaker", "speakerRole" (ghi giới tính/vai trò), "tone", "intent", "zh" (bọc cụm {{zh|py|vi}}), "zhRaw" (chữ Hán liền mạch), "vi".
+7. Mỗi block "dialogue" gồm: "speaker", "speakerRole" (ghi giới tính/vai trò), "tone", "intent", "zh" (100% chữ Hán thuần), "vi" (bản dịch tiếng Việt mượt).
 8. "userFeedback" chỉ điền khi người dùng viết tiếng Trung cần sửa tự nhiên hơn; còn lại để rỗng.
 9. Trả về DUY NHẤT JSON hợp lệ:
 {
-  "title": "${densSpec.isFullChinese ? 'Tiêu đề 100% tiếng Trung chuẩn ' + cfg.hsk + ' (bọc {{zh|py|vi}})' : 'Tiêu đề chương'}",
+  "title": "第X章：Tiêu đề chương 100% tiếng Trung chuẩn ${cfg.hsk}",
   "timeLocation": "Thời gian · Địa điểm",
-  "sensory": "${densSpec.isFullChinese ? '1 câu bối cảnh ngắn gọn 100% tiếng Trung ' + cfg.hsk : '1 câu gợi không gian & bối cảnh ngắn gọn'}",
-  "userFeedback": { "note": "", "betterZh": "", "betterPy": "", "betterVi": "" },
+  "sensory": "1 câu bối cảnh ngắn gọn 100% tiếng Trung chuẩn ${cfg.hsk}",
+  "sensoryVi": "Bản dịch tiếng Việt mượt của câu bối cảnh",
+  "userFeedback": { "note": "", "betterZh": "", "betterVi": "" },
   "blocks": [
-    ${narrativeSchemaExample},
-    { "type": "dialogue", "speaker": "Tên", "speakerRole": "Nam/Nữ · vai trò", "tone": "Sắc thái", "intent": "Ý đồ ngắn", "zh": "{{你好|nǐ hǎo|xin chào}}...", "zhRaw": "你好...", "vi": "Dịch Việt" }
+    { "type": "narrative", "text": "窗外的雨刚停，他推开门走进会议室。", "vi": "Cơn mưa ngoài cửa sổ vừa tạnh, anh đẩy cửa bước vào phòng họp." },
+    { "type": "dialogue", "speaker": "Tên", "speakerRole": "Nam/Nữ · vai trò", "tone": "Sắc thái", "intent": "Ý đồ ngắn", "zh": "你好，我们现在开始吧。", "vi": "Chào bạn, chúng ta bắt đầu ngay bây giờ nhé." }
   ],
   "causalSummary": "1-2 câu hệ quả chương này",
   "realmUpdate": "",
   "statusUpdate": "",
   "inventoryUpdates": [],
   "storyProgress": { "whatHappened": "", "stageShift": "", "lastEndingPoint": "", "nextGoalOrConflict": "", "usedMotifs": [] },
-  "frames": [{ "pattern": "Khung câu chuẩn ${cfg.hsk}", "py": "Pinyin", "vi": "Nghĩa", "example": "Ví dụ ngắn" }],
-  "npcUpdates": [{ "nameZh": "", "nameVi": "", "namePy": "", "role": "", "affectionDelta": 0, "appearance": "", "psychology": "", "thought": "" }],
+  "frames": [{ "pattern": "Khung câu 100% tiếng Trung chuẩn ${cfg.hsk}", "vi": "Nghĩa tiếng Việt", "example": "Câu ví dụ 100% tiếng Trung" }],
+  "npcUpdates": [{ "nameZh": "", "nameVi": "", "role": "", "affectionDelta": 0, "appearance": "", "psychology": "", "thought": "" }],
   "suggestions": [
-    { "label": "Hướng 1", "action": "Hành động", "zh": "{{好的|hǎo de|vâng}}...", "zhRaw": "好的...", "vi": "Nghĩa Việt" },
-    { "label": "Hướng 2", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." },
-    { "label": "Hướng 3", "action": "...", "zh": "...", "zhRaw": "...", "vi": "..." }
+    { "label": "Hướng 1", "action": "Hành động ngắn tiếng Việt", "zh": "Câu thoại 100% tiếng Trung chuẩn ${cfg.hsk}", "vi": "Nghĩa tiếng Việt" },
+    { "label": "Hướng 2", "action": "...", "zh": "...", "vi": "..." },
+    { "label": "Hướng 3", "action": "...", "zh": "...", "vi": "..." }
   ]
 }`;
 
@@ -8690,7 +8657,7 @@ MỎ NEO CỐT TRUYỆN:
 - Giai đoạn / Xung đột kế tiếp: ${st.currentStage || 'Khởi đầu'} | ${st.nextGoalOrConflict || (life.causalSeeds || []).slice(0, 2).join('; ') || 'Mở biến cố'}
 ${usedMotifsText ? `- Tránh lặp motip: ${usedMotifsText}\n` : ''}${summaries ? `TÓM TẮT GẦN NHẤT:\n${summaries}\n` : ''}CẢNH VỪA QUA:
 ${lastSceneTail}${directiveBlock}
-[BẮT BUỘC]: ${cfg.hsk} · Hán ${cfg.density}%${densSpec.isFullChinese ? ' (100% tiếng Trung, bản Việt để trong "vi")' : ''} · ${cfg.length}.
+[BẮT BUỘC]: ${cfg.hsk} · 100% tiếng Trung giản thể (KHÔNG xuất Pinyin, KHÔNG bọc {{...}}, bản dịch tiếng Việt đặt trong "vi"/"sensoryVi") · ${cfg.length}.
 ${isFirst
   ? `Viết Chương 1 mở màn cuốn hút.`
   : `HÀNH ĐỘNG CỦA ${life.protagonist.nameVi}: "${userAction}"\nViết Chương ${(life.chapters?.length || 0) + 1} nối tiếp trực tiếp, chuyển biến rõ rệt.`}`;
@@ -8823,7 +8790,7 @@ async function generateChapter(userAction = '', isFirst = false) {
           <div class="space-y-1 min-w-0">
             <div class="font-bold text-sm" style="color:var(--accent);">Đang ở Chế độ Dùng Thử Offline — Nhập API Key để mở tiếp Chương ${nextNum}</div>
             <div class="text-xs opacity-90 break-words leading-relaxed">
-              Bạn vẫn có thể đọc trọn 2 chương mẫu Hàn Lập, chuyển tức thì 5 mức <b>% Hán (10%–100%)</b>, nghe phân vai giọng đọc <b>0.7× / 1.0×</b>, luyện <b>Phản xạ 7s</b>, ôn <b>Sổ Tay SRS</b> và <b>Tập viết chữ Hán (田字格)</b> hoàn toàn miễn phí không cần key. Để AI viết tiếp Chương ${nextNum}, hãy thêm 1 API Key miễn phí (Gemini, OpenRouter hoặc Groq).
+              Bạn vẫn có thể đọc lại các chương đã lưu, nghe phân vai giọng đọc <b>0.7× / 1.0×</b>, luyện <b>Phản xạ 7s</b>, ôn <b>Sổ Tay SRS</b> và <b>Tập viết chữ Hán (田字格)</b> hoàn toàn miễn phí không cần key. Để AI viết tiếp Chương ${nextNum}, hãy thêm 1 API Key miễn phí (Gemini, OpenRouter hoặc Groq).
             </div>
           </div>
         </div>
@@ -8868,35 +8835,71 @@ async function generateChapter(userAction = '', isFirst = false) {
     const parsed = extractCleanJSON(res.text);
 
     const rawBlocks = Array.isArray(parsed.blocks) && parsed.blocks.length
-      ? parsed.blocks.filter((b) => b && !isInnerMonologueBlock(b))
+      ? parsed.blocks.filter((b) => b && !isInnerMonologueBlock(b)).map((b) => {
+          if (b.type === 'dialogue') {
+            const cleanZh = stripRichMarkup(b.zh || b.zhRaw || '');
+            return { ...b, zh: cleanZh, zhRaw: cleanZh };
+          }
+          return { ...b, text: stripRichMarkup(b.text || '') };
+        })
       : [];
     const blocks = rawBlocks.length
       ? rawBlocks
-      : [{ type: 'narrative', text: parsed.text || parsed.content || res.text }];
+      : [{ type: 'narrative', text: stripRichMarkup(parsed.text || parsed.content || res.text), vi: '' }];
+
+    const normFrames = Array.isArray(parsed.frames)
+      ? parsed.frames.map((f) => {
+          if (!f || typeof f !== 'object') return null;
+          const cleanPat = stripRichMarkup(f.pattern || '');
+          const cleanEx = stripRichMarkup(f.example || '');
+          return {
+            ...f,
+            pattern: cleanPat,
+            py: f.py || lookupUniformPinyin(cleanPat),
+            example: cleanEx
+          };
+        }).filter(Boolean)
+      : [];
+
+    const normSuggestions = Array.isArray(parsed.suggestions)
+      ? parsed.suggestions.map((s) => {
+          if (!s || typeof s !== 'object') return null;
+          const cleanZh = stripRichMarkup(s.zh || s.zhRaw || '');
+          return { ...s, zh: cleanZh, zhRaw: cleanZh };
+        }).filter(Boolean)
+      : [];
+
+    const normFeedback = parsed.userFeedback && typeof parsed.userFeedback === 'object'
+      ? {
+          ...parsed.userFeedback,
+          betterZh: stripRichMarkup(parsed.userFeedback.betterZh || ''),
+          betterPy: parsed.userFeedback.betterPy || lookupUniformPinyin(stripRichMarkup(parsed.userFeedback.betterZh || ''))
+        }
+      : null;
 
     const genHsk = normalizeHskLevel(life.config?.hsk || appState.settings.hskLevel || 'HSK 2');
-    const genDensity = normalizeDensity(life.config?.density ?? appState.settings.hanDensity ?? 30);
     const chapterNum = (life.chapters?.length || 0) + 1;
     const chapterObj = {
       id: 'ch_' + Date.now(),
       number: chapterNum,
-      title: parsed.title || `Chương ${chapterNum}`,
+      title: stripRichMarkup(parsed.title || `Chương ${chapterNum}`),
       timeLocation: parsed.timeLocation || life.protagonist.location || '',
-      sensory: parsed.sensory || '',
+      sensory: stripRichMarkup(parsed.sensory || ''),
+      sensoryVi: String(parsed.sensoryVi || '').trim(),
       innerThought: '',
       userAction: userAction || '',
-      userFeedback: parsed.userFeedback || null,
+      userFeedback: normFeedback,
       blocks,
       causalSummary: parsed.causalSummary || '',
-      frames: Array.isArray(parsed.frames) ? parsed.frames : [],
-      suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
-      configMeta: { hsk: genHsk, density: genDensity },
+      frames: normFrames,
+      suggestions: normSuggestions,
+      configMeta: { hsk: genHsk, density: 100 },
       variants: {},
       metaModel: `${res.provider} · ${res.model}`,
       createdAt: Date.now()
     };
     if (window.NshnLevelAdapter) {
-      window.NshnLevelAdapter.snapshotChapterVariant(chapterObj, genHsk, genDensity);
+      window.NshnLevelAdapter.snapshotChapterVariant(chapterObj, genHsk);
     }
 
     life.chapters = life.chapters || [];
@@ -9002,6 +9005,7 @@ async function generateChapter(userAction = '', isFirst = false) {
     lastFailedStoryTurn = null;
     saveState(true);
     document.getElementById('story-loading-card')?.remove();
+    if (window.innerWidth <= 768) suggestionsExpanded = false;
     syncStoryControls();
     renderSuggestions();
     renderStoryFeed({ mode: 'chapter_start', smooth: true });
@@ -11046,10 +11050,8 @@ function saveSandboxAsLife() {
 function openForgeModal() {
   const s = appState.settings;
   const fHsk = document.getElementById('forge-hsk');
-  const fDen = document.getElementById('forge-density');
   const fLen = document.getElementById('forge-length');
   if (fHsk) fHsk.value = s.hskLevel || 'HSK 2';
-  if (fDen) fDen.value = String(normalizeDensity(s.hanDensity ?? 30));
   if (fLen) fLen.value = normalizeChapterLength(s.chapterLength || 'Dài');
   openModal('modal-forge');
 }
@@ -11068,7 +11070,6 @@ function applyHanLiForgePreset() {
   setVal('forge-role', p.role);
   setVal('forge-location', p.location);
   setVal('forge-hsk', p.hsk);
-  setVal('forge-density', p.density);
   setVal('forge-length', p.length);
   setVal('forge-personality', p.personality);
   setVal('forge-opening', p.opening);
@@ -11150,13 +11151,12 @@ function createForgedLife() {
   const role = document.getElementById('forge-role').value.trim() || 'Nhân vật chính';
   const location = document.getElementById('forge-location').value.trim() || 'Khởi điểm';
   const hsk = document.getElementById('forge-hsk').value || appState.settings.hskLevel || 'HSK 2';
-  const density = normalizeDensity(document.getElementById('forge-density')?.value ?? appState.settings.hanDensity ?? 30);
   const length = normalizeChapterLength(document.getElementById('forge-length')?.value || appState.settings.chapterLength || 'Dài');
   const personality = document.getElementById('forge-personality').value.trim() || 'Điềm tĩnh, sâu sắc và ham học hỏi.';
   const opening = document.getElementById('forge-opening').value.trim() || `${nameVi} bắt đầu hành trình mới tại ${location}.`;
 
   appState.settings.hskLevel = hsk;
-  appState.settings.hanDensity = density;
+  appState.settings.hanDensity = 100;
   appState.settings.chapterLength = length;
 
   const life = {
@@ -11166,7 +11166,7 @@ function createForgedLife() {
     canonWork,
     createdAt: Date.now(),
     updatedAt: Date.now(),
-    config: { hsk, density, length, blindMode: false },
+    config: { hsk, density: 100, length, blindMode: false },
     directive: '',
     protagonist: { nameZh, nameVi, namePy, age, role, location, personality },
     opening,
@@ -11585,69 +11585,26 @@ function saveAudioConfig() {
 function getEffectiveLearningConfig() {
   const life = getActiveLife();
   return {
-    density: normalizeDensity(life?.config?.density ?? appState.settings.hanDensity ?? 30),
+    density: 100,
     hsk: normalizeHskLevel(life?.config?.hsk || appState.settings.hskLevel || 'HSK 2'),
     length: normalizeChapterLength(life?.config?.length || appState.settings.chapterLength || 'Dài')
   };
 }
 
-function getDynamicPreviewSentence(hsk, density) {
+function getDynamicPreviewSentence(hsk) {
   const bank = {
-    'HSK 1': {
-      10: 'Hôm nay trời mưa nhẹ, Gia Huy bước vào quán và mỉm cười chào {{你好|nǐ hǎo|xin chào}}, rồi gọi một ly {{茶|chá|trà}} nóng.',
-      30: '{{今天|jīntiān|hôm nay}} trời mát mẻ, Gia Huy gặp {{朋友|péngyou|bạn bè}} ở quán và nói: "{{你好|nǐ hǎo|xin chào}}，{{喝茶|hē chá|uống trà}}吧！"',
-      50: '{{今天|jīntiān|hôm nay}} {{天气|tiānqì|thời tiết}} rất đẹp, Gia Huy và {{朋友|péngyou|bạn bè}} cùng ngồi {{喝茶|hē chá|uống trà}} rồi hỏi: "{{你|nǐ|bạn}}{{忙|máng|bận}}{{吗|ma|không}}？"',
-      70: '{{今天|jīntiān|hôm nay}}{{下午|xiàwǔ|buổi chiều}}，Gia Huy {{在|zài|ở}}{{茶馆|cháguǎn|quán trà}}{{看见|kànjiàn|nhìn thấy}}{{朋友|péngyou|bạn bè}}，{{高兴|gāoxìng|vui vẻ}}地说："{{好久不见|hǎojiǔ bùjiàn|lâu rồi không gặp}}！"',
-      100: '{{今天|jīntiān|hôm nay}}{{下午|xiàwǔ|buổi chiều}}，{{我|wǒ|tôi}}{{在|zài|ở}}{{这里|zhèlǐ|đây}}{{看见|kànjiàn|nhìn thấy}}{{老朋友|lǎo péngyou|bạn cũ}}。{{他|tā|anh ấy}}{{笑着|xiàozhe|mỉm cười}}{{说|shuō|nói}}："{{你好|nǐ hǎo|xin chào}}，{{请坐|qǐng zuò|mời ngồi}}，{{喝点茶|hē diǎn chá|uống chút trà}}吧！"'
-    },
-    'HSK 2': {
-      10: 'Bước vào phòng họp tầng 18, Gia Huy đặt bản {{方案|fāng\'àn|phương án}} xuống bàn và khẽ nói {{谢谢|xièxie|cảm ơn}}.',
-      30: 'Ngoài cửa kính mưa vừa tạnh, Gia Huy cầm bản {{方案|fāng\'àn|phương án}} mỉm cười chào: "{{你好|nǐ hǎo|xin chào}}，{{准备|zhǔnbèi|chuẩn bị}}好了吗？"',
-      50: '{{刚才|gāngcái|vừa nãy}} mưa vừa tạnh, Gia Huy mang theo {{方案|fāng\'àn|phương án}} bước vào {{办公室|bàngōngshì|văn phòng}} và nói: "{{我们|wǒmen|chúng ta}}{{开始|kāishǐ|bắt đầu}}{{吧|ba|nhé}}！"',
-      70: '{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，Gia Huy {{拿着|názhe|cầm theo}}{{方案|fāng\'àn|phương án}}{{走进|zǒujìn|bước vào}}{{会议室|huìyìshì|phòng họp}}，{{轻声|qīngshēng|khẽ giọng}}问："{{现在|xiànzài|bây giờ}}{{可以|kěyǐ|có thể}}{{开始|kāishǐ|bắt đầu}}吗？"',
-      100: '{{外面|wàimiàn|bên ngoài}}的{{雨|yǔ|mưa}}{{刚|gāng|vừa}}{{停|tíng|tạnh}}，{{他|tā|anh ấy}}{{拿着|názhe|cầm}}{{方案|fāng\'àn|phương án}}{{走进|zǒujìn|bước vào}}{{会议室|huìyìshì|phòng họp}}，{{笑着|xiàozhe|cười}}{{说|shuō|nói}}："{{大家|dàjiā|mọi người}}{{好|hǎo|chào}}，{{我们|wǒmen|chúng ta}}{{开始|kāishǐ|bắt đầu}}{{吧|ba|nhé}}！"'
-    },
-    'HSK 3': {
-      10: 'Nhìn ánh mắt điềm tĩnh của đối phương, Gia Huy lập tức {{明白|míngbai|hiểu rõ}} cuộc {{合作|hézuò|hợp tác}} này không hề đơn giản.',
-      30: 'Lâm Vĩ đặt tách trà xuống, giọng trầm xuống khi nhắc tới {{细节|xìjié|chi tiết}}: "{{关于|guānyú|về}} cái {{方案|fāng\'àn|phương án}} này, chúng ta cần bàn lại."',
-      50: 'Nghe Lâm Vĩ nhắc đến {{进度|jìndù|tiến độ}}, Gia Huy {{冷静|lěngjìng|bình tĩnh}} mở sổ ghi chép rồi đáp: "{{其实|qíshí|thật ra}}，{{我|wǒ|tôi}}{{已经|yǐjīng|đã}}{{调整|tiáozhěng|điều chỉnh}}好了。"',
-      70: '{{听完|tīngwán|nghe xong}}{{对方|duìfāng|đối phương}}的{{意见|yìjiàn|ý kiến}}，Gia Huy {{并没有|bìng méiyǒu|không hề}}{{着急|zhāojí|nóng vội}}，而是{{认真|rènzhēn|nghiêm túc}}地回应："{{这个|zhège|cái này}}{{问题|wèntí|vấn đề}}{{完全|wánquán|hoàn toàn}}{{可以|kěyǐ|có thể}}{{解决|jiějué|giải quyết}}。"',
-      100: '{{听完|tīngwán|nghe xong}}{{对方|duìfāng|đối phương}}的{{顾虑|gùlǜ|băn khoăn}}，{{他|tā|anh ấy}}{{并没有|bìng méiyǒu|không hề}}{{慌张|huāngzhāng|luống cuống}}，{{反而|fǎn\'ér|trái lại}}{{冷静|lěngjìng|bình tĩnh}}地{{摊开|tānkāi|trải ra}}{{方案|fāng\'àn|phương án}}："{{只要|zhǐyào|chỉ cần}}{{分工|fēngōng|phân công}}{{明确|míngquè|rõ ràng}}，{{进度|jìndù|tiến độ}}{{绝对|juéduì|chắc chắn}}{{没问题|méi wèntí|không vấn đề}}。"'
-    },
-    'HSK 4': {
-      10: 'Không khí trong phòng họp thoáng chốc {{紧张|jǐnzhāng|căng thẳng}}, buộc Gia Huy phải đưa ra một {{判断|pànduàn|phán đoán}} dứt khoát.',
-      30: 'Giữa lúc hai bên còn {{犹豫|yóuyù|do dự}}, Gia Huy khéo léo chuyển hướng cuộc trò chuyện: "{{与其|yǔqí|thay vì}} tranh cãi, chi bằng xem {{实际|shíjì|thực tế}} số liệu."',
-      50: 'Đối mặt với áp lực {{预算|yùsuàn|ngân sách}}, Gia Huy {{不慌不忙|bù huāng bù máng|bình tĩnh không vội}} phân tích từng {{环节|huánjié|khâu}} rồi đề xuất: "{{咱们|zánmen|chúng ta}}{{先|xiān|trước hết}}{{试运行|shì yùnxíng|chạy thử}}一周。"',
-      70: '{{面对|miànduì|đối mặt}}{{突发|tūfā|đột xuất}}的{{变动|biàndòng|biến động}}，Gia Huy {{迅速|xùnsù|nhanh chóng}}{{理清|lǐqīng|làm rõ}}{{思路|sīlù|mạch suy nghĩ}}，{{诚恳|chéngkěn|chân thành}}地说："{{只要|zhǐyào|chỉ cần}}{{守住|shǒuzhù|giữ vững}}{{底线|dǐxiàn|giới hạn cốt lõi}}，{{风险|fēngxiǎn|rủi ro}}{{是|shì|là}}{{可控|kěkòng|kiểm soát được}}的。"',
-      100: '{{面对|miànduì|đối mặt}}{{突如其来|tūrúqílái|bất ngờ ập đến}}的{{变故|biàngù|biến cố}}，{{他|tā|anh ấy}}{{迅速|xùnsù|nhanh chóng}}{{权衡|quánhéng|cân nhắc}}{{利弊|lìbì|lợi hại}}，{{语气|yǔqì|giọng điệu}}{{沉稳|chénwěn|điềm tĩnh}}地{{开口|kāikǒu|lên tiếng}}："{{既然|jìrán|đã}}选择{{并肩|bìngjiān|sát cánh}}{{合作|hézuò|hợp tác}}，{{我们|wǒmen|chúng ta}}就{{把|bǎ|đem}}{{最难|zuì nán|khó nhất}}的{{环节|huánjié|khâu}}{{先|xiān|trước}}拿下。"'
-    },
-    'HSK 5': {
-      10: 'Ẩn sau nụ cười nhã nhặn ấy là một sự {{试探|shìtàn|thăm dò}} tinh tế, khiến mọi lời đáp đều mang {{分量|fènliàng|sức nặng}}.',
-      30: 'Ánh đèn hắt lên mặt bàn gỗ, Lâm Vĩ khẽ gõ ngón tay đầy {{深意|shēnyì|hàm ý sâu xa}}: "{{机会|jīhuì|cơ hội}} và {{博弈|bóyì|cuộc đấu trí}} vốn luôn đi cùng nhau."',
-      50: 'Trong khoảnh khắc {{沉默|chénmò|im lặng}} ngắn ngủi, Gia Huy nhận ra {{弦外之音|xiánwàizhīyīn|ẩn ý ngoài lời}} nên đáp lại vừa {{得体|détǐ|chừng mực}} vừa sắc bén: "{{这步棋|zhè bù qí|nước cờ này}}，{{我|wǒ|tôi}}{{接下了|jiēxià le|xin nhận lấy}}。"',
-      70: '{{察觉到|chájuédào|nhận ra}}对方话里的{{试探|shìtàn|thăm dò}}，Gia Huy {{不动声色|bù dòng shēngsè|giữ vẻ thản nhiên}}，{{目光|mùguāng|ánh mắt}}{{坦然|tǎnrán|thẳng thắn}}地迎上去："{{与其|yǔqí|thay vì}}{{彼此|bǐcǐ|đôi bên}}{{猜忌|cāijì|nghi kỵ}}，不如{{坦诚相待|tǎnchéng xiāngdài|thẳng thắn với nhau}}。"',
-      100: '{{夜色|yèsè|màn đêm}}{{渐深|jiàn shēn|dần buông}}，{{他|tā|hắn}}{{察觉到|chájuédào|nhận ra}}对方{{言辞|yáncí|lời lẽ}}间的{{试探|shìtàn|thăm dò}}，却{{不动声色|bù dòng shēngsè|chẳng lộ sắc mặt}}，只{{淡然|dànrán|điềm nhiên}}一笑："{{局势|júshì|cục diện}}{{已然|yǐrán|đã}}至此，{{进退|jìntuì|tiến thoái}}之间，{{正见|zhèng jiàn|mới thấy rõ}}{{真心|zhēnxīn|chân tâm}}。"'
-    },
-    'HSK 6': {
-      10: 'Cục diện tưởng chừng êm ả phút chốc hóa thành một ván {{暗流涌动|ànliú yǒngdòng|sóng ngầm cuộn chảy}} đầy {{玄机|xuánjī|huyền cơ}}.',
-      30: 'Chỉ một ánh mắt lướt qua, Gia Huy đã {{洞悉|dòngxī|nhìn thấu}} tâm tư đối phương: "{{风起于青萍之末|fēng qǐ yú qīngpíng zhī mò|gió lớn khởi từ ngọn cỏ nhỏ}}, không thể xem nhẹ."',
-      50: 'Giữa tầng sương lạnh và tiếng gió rít, hắn vẫn giữ nét {{从容不迫|cóngróng bùpò|ung dung không vội}}, khẽ đáp: "{{世事如棋|shìshì rú qí|thế sự như cờ}}，{{落子无悔|luòzǐ wúhuǐ|đã đi không hối hận}}。"',
-      70: '{{听罢|tīngbà|nghe xong}}那番{{滴水不漏|dīshuǐ bùlòu|kín kẽ không kẽ hở}}的说辞，Gia Huy {{眸色|móusè|ánh mắt}}{{微敛|wēiliǎn|hơi thu lại}}，{{神情|shénqíng|thần sắc}}{{波澜不惊|bōlán bùjīng|bình lặng không gợn sóng}}："{{既然|jìrán|đã}}{{势在必行|shìzài bìxíng|tất yếu phải làm}}，何必{{瞻前顾后|zhānqián gùhòu|do dự trước sau}}？"',
-      100: '{{细雨|xìyǔ|mưa bụi}}{{敲窗|qiāochuāng|gõ cửa sổ}}，{{茶烟|cháyān|khói trà}}{{袅袅|niǎoniǎo|lượn lờ}}。{{他|tā|hắn}}{{神色|shénsè|thần sắc}}{{波澜不惊|bōlán bùjīng|lặng như mặt nước}}，{{一语道破|yīyǔ dàopò|một lời vạch trần}}{{症结|zhēngjié|nút thắt}}："{{与其|yǔqí|thay vì}}{{坐以待毙|zuòyǐ dàibì|ngồi chờ bất động}}，不如{{顺势而为|shùnshì érwéi|thuận thế mà hành động}}，{{另辟蹊径|lìngpì xījìng|mở lối đi riêng}}。"'
-    }
+    'HSK 1': '今天下午，我在这里看见老朋友。他笑着说：“你好，请坐，喝点茶吧！”',
+    'HSK 2': '外面的雨刚停，他拿着方案走进会议室，笑着说：“大家好，我们开始吧！”',
+    'HSK 3': '听完对方的顾虑，他并没有慌张，反而冷静地摊开方案：“只要分工明确，进度绝对没问题。”',
+    'HSK 4': '面对突如其来的变故，他迅速权衡利弊，语气沉稳地开口：“既然选择并肩合作，我们就把最难的环节先拿下。”',
+    'HSK 5': '夜色渐深，他察觉到对方言辞间的试探，却不动声色，只淡然一笑：“局势已然至此，进退之间，正见真心。”',
+    'HSK 6': '细雨敲窗，茶烟袅袅。他神色波澜不惊，一语道破症结：“与其坐以待毙，不如顺势而为，另辟蹊径。”'
   };
-  const tier = bank[hsk] || bank['HSK 2'];
-  return tier[normalizeDensity(density)] || tier[30];
+  return bank[hsk] || bank['HSK 2'];
 }
 
 function renderStudioLearningControls() {
   const eff = getEffectiveLearningConfig();
-  document.querySelectorAll('#st-density-pills button').forEach((btn) => {
-    const active = parseInt(btn.dataset.density, 10) === eff.density;
-    btn.className = active
-      ? 'btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold'
-      : 'btn-outline px-3 py-1.5 rounded-xl text-xs font-semibold';
-  });
   document.querySelectorAll('#st-hsk-pills button').forEach((btn) => {
     const active = btn.dataset.hsk === eff.hsk;
     btn.className = active
@@ -11665,39 +11622,37 @@ function renderStudioLearningControls() {
 function updateTypoLivePreview() {
   const eff = getEffectiveLearningConfig();
   const meta = document.getElementById('typo-preview-meta');
-  if (meta) meta.textContent = `${eff.hsk} · Hán ${eff.density}% · ${eff.length}`;
+  if (meta) meta.textContent = `${eff.hsk} · ${eff.length}`;
   const prev = document.getElementById('typo-preview');
   if (prev) {
-    prev.innerHTML = renderRichText(getDynamicPreviewSentence(eff.hsk, eff.density));
+    prev.innerHTML = renderRichText(getDynamicPreviewSentence(eff.hsk));
   }
 }
 
 function setStudioLearningConfig(key, val) {
+  if (key === 'density') return;
   const life = getActiveLife();
   const prevHsk = normalizeHskLevel(life?.config?.hsk || appState.settings.hskLevel || 'HSK 2');
-  const prevDensity = normalizeDensity(life?.config?.density ?? appState.settings.hanDensity ?? 30);
 
-  const cleanVal = key === 'density'
-    ? normalizeDensity(val)
-    : (key === 'hsk'
-        ? normalizeHskLevel(val)
-        : (key === 'length' ? normalizeChapterLength(val) : val));
+  const cleanVal = key === 'hsk'
+    ? normalizeHskLevel(val)
+    : (key === 'length' ? normalizeChapterLength(val) : val);
 
-  if (key === 'density') appState.settings.hanDensity = cleanVal;
   if (key === 'hsk') appState.settings.hskLevel = cleanVal;
   if (key === 'length') appState.settings.chapterLength = cleanVal;
 
   if (life) {
     life.config = life.config || {};
     life.config[key] = cleanVal;
+    life.config.density = 100;
     syncStoryControls();
   }
   saveState(true);
   renderStudioLearningControls();
   updateTypoLivePreview();
   if (currentView === 'home') renderHome();
-  if (currentView === 'story' && life && (key === 'density' || key === 'hsk')) {
-    adaptActiveStoryToConfig({ prevHsk, prevDensity, forceAi: false });
+  if (currentView === 'story' && life && key === 'hsk') {
+    adaptActiveStoryToConfig({ prevHsk, forceAi: false });
   }
 }
 
@@ -12022,7 +11977,7 @@ function renderCustomStoryModalLists() {
         <div class="subtle p-3 flex flex-wrap items-center justify-between gap-2 max-w-full min-w-0">
           <div class="min-w-0 flex-1">
             <div class="font-bold text-xs break-words">${esc(l.title)}</div>
-            <div class="text-[11px] opacity-75">${l.chapters?.length || 0} chương · ${esc(l.config?.hsk || 'HSK 2')} · Hán ${normalizeDensity(l.config?.density ?? 50)}%</div>
+            <div class="text-[11px] opacity-75">${l.chapters?.length || 0} chương · ${esc(l.config?.hsk || 'HSK 2')}</div>
           </div>
           <div class="flex flex-wrap items-center gap-1.5 shrink-0">
             <button type="button" onclick="playUiSfx('tap'); closeModal('modal-custom-story'); enterLife('${esc(l.id)}')" class="btn-primary px-2.5 py-1 rounded-lg text-[11px] font-semibold">Mở đọc</button>
@@ -12169,8 +12124,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v30';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=6', './custom-story-manager.js?v=2', './assistant-chat.js?v=2', './level-adapter.js?v=4', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v32';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=6', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -12421,7 +12376,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=30')
+    navigator.serviceWorker.register('./sw.js?v=32')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
