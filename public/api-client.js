@@ -201,21 +201,26 @@
     fal: {
       id: 'fal',
       label: 'Fal.ai',
-      prefixes: ['key-', 'fal_'],
+      prefixes: ['fal_sk_', 'fal_', 'key-'],
       keyRegex: FAL_UUID_SECRET_RE,
       keywords: ['fal.ai', 'fal.run', 'fal '],
       hostHints: ['fal.run', 'fal.ai'],
       baseUrl: 'https://fal.run/openrouter/router/openai/v1',
-      bigModel: 'google/gemini-2.5-pro',
+      directAnyLlmUrl: 'https://fal.run/fal-ai/any-llm',
+      bigModel: 'anthropic/claude-3.5-sonnet',
       fallbackModel: 'google/gemini-2.5-flash',
       authScheme: 'Key',
       fallbackModels: [
-        'google/gemini-2.5-pro',
-        'google/gemini-2.5-flash'
+        'anthropic/claude-3.5-sonnet',
+        'openai/gpt-4o',
+        'google/gemini-2.5-flash',
+        'openai/gpt-4o-mini'
       ],
       fastModels: [
         'google/gemini-2.5-flash',
-        'google/gemini-2.5-pro'
+        'openai/gpt-4o-mini',
+        'anthropic/claude-3.5-sonnet',
+        'openai/gpt-4o'
       ]
     },
     groq: {
@@ -452,6 +457,7 @@
     deadModels: new Set(),                 // global 404 non-existent Gemini models
     keyModelDead: new Set(),               // `${keyFp}::${model}` dead/403/404 for a specific key
     keyModelNoAudio: new Set(),            // `${keyFp}::${model}` rejects input_audio modality
+    falDirectAnyLlmKeys: new Set(),        // keyFp where fal openrouter/router returned 404 -> use fal-ai/any-llm directly
     keyModelCooldowns: Object.create(null),// `${keyFp}::${model}` -> { until: number, reason: string }
     modelCooldowns: Object.create(null),   // legacy alias kept for compatibility
     logger: null,
@@ -1054,6 +1060,30 @@
 
     const preset = CUSTOM_PROVIDER_PRESETS[resolvedProviderId];
     const presetFallbacks = preset ? [...preset.fallbackModels] : [];
+    const isFalProvider = resolvedProviderId === 'fal' || /fal\.run|fal\.ai/i.test(resolvedBaseUrl);
+
+    // Fal.ai does not expose an OpenAI /models listing endpoint (returns 404); use curated defaults directly
+    if (isFalProvider) {
+      const pinnedModel = String(customKeyObj.customModel || '').trim();
+      const deduped = [
+        ...new Set([
+          ...(pinnedModel && pinnedModel !== 'google/gemini-2.5-pro' ? [pinnedModel] : []),
+          ...presetFallbacks
+        ].filter(Boolean))
+      ];
+      customKeyObj.discoveredModels = deduped;
+      customKeyObj.modelsUpdatedAt = Date.now();
+      runtime.discoveredModels[fp] = { models: deduped, ts: Date.now() };
+      return {
+        ok: true,
+        status: 200,
+        models: deduped,
+        providerId: 'fal',
+        providerLabel: resolvedLabel || 'Fal.ai',
+        baseUrl: resolvedBaseUrl
+      };
+    }
+
     const fetched = await fetchModelsFromEndpoint(resolvedBaseUrl, apiKey, resolvedProviderId, signal, 8000);
 
     const combined = [
@@ -1111,14 +1141,20 @@
       presetClean = presetClean.filter((m) => isFreeOpenRouterModel(m));
     }
 
+    // On Fal.ai, strip deprecated google/gemini-2.5-pro from stale cached lists (causes HTTP 404)
+    if (providerId === 'fal') {
+      discoveredClean = discoveredClean.filter((m) => m !== 'google/gemini-2.5-pro');
+      presetClean = presetClean.filter((m) => m !== 'google/gemini-2.5-pro');
+    }
+
     // For explicit 2-tier providers (Grok xAI, Fal.ai), strictly enforce Big -> Fallback (heavy tasks)
     // and Fallback -> Big (light tasks) right at the front of the queue.
     if (preset && preset.bigModel && preset.fallbackModel && (providerId === 'xai' || providerId === 'fal')) {
       const primaryTier = profile.preferFastCustom
-        ? [preset.fallbackModel, preset.bigModel]
-        : [preset.bigModel, preset.fallbackModel];
+        ? [...(preset.fastModels || [preset.fallbackModel, preset.bigModel])]
+        : [...(preset.fallbackModels || [preset.bigModel, preset.fallbackModel])];
       const extras = [...discoveredClean, ...presetClean].filter((m) => !primaryTier.includes(m));
-      const tieredPool = [...primaryTier, ...extras];
+      const tieredPool = [...new Set([...primaryTier, ...extras])];
       if (pinned) {
         return [pinned, ...tieredPool.filter((m) => m !== pinned)];
       }
@@ -2148,6 +2184,131 @@
     return '';
   }
 
+  const FAL_ANY_LLM_ENDPOINT = 'https://fal.run/fal-ai/any-llm';
+
+  function extractMessageTextPlain(content) {
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) {
+      return content
+        .map((part) => (typeof part === 'string' ? part : (part?.text || '')))
+        .filter(Boolean)
+        .join('\n');
+    }
+    return '';
+  }
+
+  /**
+   * Direct Fal.ai `fal-ai/any-llm` endpoint adapter (used as automatic 404 fallback when
+   * `fal.run/openrouter/router` returns HTTP 404, or when endpoint directly points to `fal-ai/any-llm`).
+   */
+  async function callFalAnyLlmDirect(providerLabel, apiKey, messages, opts = {}) {
+    const {
+      expectJson = false,
+      timeoutMs = 45000,
+      signal = null,
+      onProgress = null,
+      isTest = false,
+      taskType = 'default',
+      model = 'google/gemini-2.5-flash'
+    } = opts;
+
+    const cleanKey = String(apiKey || '').trim();
+    const anyLlmModel = String(model || 'google/gemini-2.5-flash').trim() || 'google/gemini-2.5-flash';
+    const headers = buildOpenAIHeaders(cleanKey, 'fal', FAL_ANY_LLM_ENDPOINT);
+
+    const sysParts = [];
+    const convParts = [];
+    const msgList = Array.isArray(messages) ? messages : [];
+    for (const m of msgList) {
+      if (!m) continue;
+      const role = String(m.role || 'user').toLowerCase();
+      const txt = extractMessageTextPlain(m.content).trim();
+      if (!txt) continue;
+      if (role === 'system') {
+        sysParts.push(txt);
+      } else {
+        convParts.push({ role, text: txt });
+      }
+    }
+
+    const systemPromptText = sysParts.join('\n\n').trim();
+    const promptText =
+      convParts.length === 1 && convParts[0].role === 'user'
+        ? convParts[0].text
+        : convParts.map((c) => `${c.role === 'assistant' ? 'Assistant' : 'User'}: ${c.text}`).join('\n\n');
+
+    const payload = {
+      model: anyLlmModel,
+      prompt: promptText || 'Hi'
+    };
+    if (systemPromptText) {
+      payload.system_prompt = systemPromptText;
+    }
+
+    if (onProgress) {
+      onProgress(`Đang gọi trực tiếp Fal.ai (any-llm · ${anyLlmModel})...`);
+    }
+
+    let res;
+    try {
+      res = await fetchWithTimeout(
+        FAL_ANY_LLM_ENDPOINT,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload)
+        },
+        timeoutMs,
+        signal
+      );
+    } catch (netErr) {
+      if (netErr && netErr.code === 'USER_CANCELLED') throw netErr;
+      const info = classifyError(providerLabel, 0, '', netErr);
+      emitLog('err', providerLabel, `${info.message} [fal-ai/any-llm]`);
+      throw makeTaggedError(info.code, providerLabel, info.message, info.status);
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      let msgRaw = errText;
+      try {
+        const parsed = JSON.parse(errText);
+        msgRaw = parsed?.error?.message || parsed?.detail || parsed?.message || errText;
+      } catch (_) {}
+      const info = classifyError(providerLabel, res.status, msgRaw);
+      const err = makeTaggedError(info.code, providerLabel, info.message, info.status);
+      err.rawMessage = msgRaw;
+      err.response = res;
+      throw err;
+    }
+
+    const data = await res.json();
+    const rawOut =
+      typeof data?.output === 'string' && data.output.trim()
+        ? data.output
+        : (extractOpenAIMessageText(data?.choices?.[0]) || String(data?.text || data?.response || ''));
+    const text = stripReasoningTags(rawOut).trim();
+
+    if (!text) {
+      throw makeTaggedError('EMPTY_RESPONSE', providerLabel, 'Phản hồi rỗng từ Fal.ai (any-llm).', 502);
+    }
+
+    if (expectJson && !isTest) {
+      extractCleanJSON(text);
+    }
+
+    const profile = getTaskProfile(taskType);
+    emitLog('ok', providerLabel, `Thành công · fal-ai/any-llm (${anyLlmModel}) [${profile.label}]`);
+    return {
+      text,
+      model: `fal-ai/any-llm (${anyLlmModel})`,
+      provider: providerLabel,
+      providerId: 'fal',
+      taskType,
+      usedFalAnyLlm: true
+    };
+  }
+
   async function callOpenAICompatible(providerId, providerLabel, endpoint, apiKey, model, systemPrompt, userPrompt, opts = {}) {
     const {
       expectJson = false,
@@ -2162,7 +2323,30 @@
 
     const cleanKey = String(apiKey || '').trim();
     const cleanModel = String(model || '').trim() || PROVIDER_DEFAULTS[providerId]?.defaultModel || '';
-    const normUrls = normalizeOpenAIBaseUrl(endpoint || PROVIDER_DEFAULTS[providerId]?.endpoint || '');
+    const rawEndpointStr = String(endpoint || PROVIDER_DEFAULTS[providerId]?.endpoint || '').trim();
+
+    // Direct call to Fal.ai any-llm if explicitly configured as endpoint
+    if (/fal\.run\/fal-ai\/any-llm/i.test(rawEndpointStr)) {
+      let effSys = systemPrompt || '';
+      if (expectJson && !isTest && !/json/i.test(effSys + ' ' + userPrompt)) {
+        effSys = (effSys ? effSys + '\n' : '') + 'Return ONLY valid JSON without markdown explanation.';
+      }
+      const msgs = [
+        ...(effSys ? [{ role: 'system', content: effSys }] : []),
+        { role: 'user', content: userPrompt }
+      ];
+      return callFalAnyLlmDirect(providerLabel, cleanKey, msgs, {
+        expectJson,
+        timeoutMs,
+        signal,
+        onProgress,
+        isTest,
+        taskType,
+        model: cleanModel === 'google/gemini-2.5-pro' ? 'google/gemini-2.5-flash' : (cleanModel || 'google/gemini-2.5-flash')
+      });
+    }
+
+    const normUrls = normalizeOpenAIBaseUrl(rawEndpointStr);
     const cleanEndpoint = normUrls.chatCompletionsUrl;
 
     if (!cleanKey) {
@@ -2184,7 +2368,7 @@
 
     let allowResponseFormat = !!(expectJson && !isTest);
     let mergeSystemIntoUser = false;
-    let tokenBudget = isTest ? 32 : maxTokens;
+    let tokenBudget = isTest ? 16 : maxTokens;
 
     for (let attempt = 0; attempt < 3; attempt++) {
       if (signal && signal.aborted) {
@@ -2306,7 +2490,9 @@
 
       const data = await res.json();
       const choice = data?.choices?.[0];
-      const rawText = extractOpenAIMessageText(choice);
+      const rawText =
+        (typeof data?.output === 'string' && data.output.trim() ? data.output : '') ||
+        extractOpenAIMessageText(choice);
       const text = stripReasoningTags(rawText).trim();
       const finish = choice?.finish_reason || 'stop';
 
@@ -2393,6 +2579,39 @@
     const activeBrand = customKeyObj.providerLabel || providerBrand;
     const activeTag = customKeyObj.label ? `${activeBrand} (${customKeyObj.label})` : activeBrand;
     const profile = getTaskProfile(taskType);
+    const isFalKeyEarly = activeProviderId === 'fal' || /fal\.run/i.test(baseUrl);
+
+    // If this Fal.ai key previously saw 404 on openrouter/router, route directly to fal-ai/any-llm
+    if (isFalKeyEarly && !audioPart && runtime.falDirectAnyLlmKeys.has(keyFingerprint(apiKey))) {
+      let effSys = systemPrompt || '';
+      if (expectJson && !isTest && !/json/i.test(effSys + ' ' + userPrompt)) {
+        effSys = (effSys ? effSys + '\n' : '') + 'Return ONLY valid JSON without markdown explanation.';
+      }
+      const directMsgs = [
+        ...(effSys ? [{ role: 'system', content: effSys }] : []),
+        { role: 'user', content: userPrompt }
+      ];
+      const directRes = await callFalAnyLlmDirect(activeTag, apiKey, directMsgs, {
+        expectJson,
+        timeoutMs,
+        signal,
+        onProgress,
+        isTest,
+        taskType,
+        model: 'google/gemini-2.5-flash'
+      });
+      updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+        status: 'ok',
+        lastModel: directRes.model,
+        lastError: ''
+      });
+      return {
+        ...directRes,
+        provider: activeTag,
+        providerId: 'fal',
+        customKeyId: customKeyObj.id
+      };
+    }
 
     const candidates = await getCustomCandidateModels(customKeyObj, signal, taskType, !isTest);
     if (!candidates.length) {
@@ -2413,6 +2632,8 @@
     const queue = [...candidates];
     const triedModels = new Set();
     let lastError = null;
+    let saw404OnFalRouter = false;
+    const isFalKey = activeProviderId === 'fal' || /fal\.run/i.test(baseUrl);
     const maxModelsPerKey = isTest ? 5 : (audioPart ? 5 : 10);
 
     emitLog(
@@ -2454,7 +2675,7 @@
         clearKeyModelCooldown(apiKey, model);
         updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
           status: 'ok',
-          lastModel: model,
+          lastModel: res.model || model,
           lastError: ''
         });
         return {
@@ -2538,6 +2759,9 @@
 
         if (e.status === 404 || e.code === 'MODEL_404') {
           runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
+          if (isFalKey && /openrouter\/router/i.test(baseUrl)) {
+            saw404OnFalRouter = true;
+          }
           emitLog(
             'warn',
             `${activeTag}/${model}`,
@@ -2610,6 +2834,53 @@
             reason: e.code || 'Lỗi mạng'
           });
         }
+      }
+    }
+
+    // Automatic Fal.ai direct `fal-ai/any-llm` fallback if `openrouter/router` returned HTTP 404
+    if (isFalKey && saw404OnFalRouter && !audioPart) {
+      emitLog('warn', activeTag, 'Cổng openrouter/router trả về HTTP 404 -> tự động chuyển sang endpoint gốc fal-ai/any-llm.');
+      if (!isTest) {
+        notifyFallback({
+          layer: 'model_downgrade',
+          provider: activeTag,
+          fromModel: 'openrouter/router',
+          toModel: 'fal-ai/any-llm (google/gemini-2.5-flash)',
+          reason: 'HTTP 404'
+        });
+      }
+      try {
+        let effSys = systemPrompt || '';
+        if (expectJson && !isTest && !/json/i.test(effSys + ' ' + userPrompt)) {
+          effSys = (effSys ? effSys + '\n' : '') + 'Return ONLY valid JSON without markdown explanation.';
+        }
+        const directMsgs = [
+          ...(effSys ? [{ role: 'system', content: effSys }] : []),
+          { role: 'user', content: userPrompt }
+        ];
+        const directRes = await callFalAnyLlmDirect(activeTag, apiKey, directMsgs, {
+          expectJson,
+          timeoutMs,
+          signal,
+          onProgress,
+          isTest,
+          taskType,
+          model: 'google/gemini-2.5-flash'
+        });
+        runtime.falDirectAnyLlmKeys.add(keyFingerprint(apiKey));
+        updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
+          status: 'ok',
+          lastModel: directRes.model,
+          lastError: ''
+        });
+        return {
+          ...directRes,
+          provider: activeTag,
+          providerId: 'fal',
+          customKeyId: customKeyObj.id
+        };
+      } catch (directErr) {
+        lastError = directErr;
       }
     }
 
@@ -2727,22 +2998,51 @@
     const timeoutMs = opts.timeoutMs || 18000;
     const onKeyMutate = opts.onKeyMutate || null;
 
-    // Step 1: Discover /models (and auto-probe if unknown)
-    const disc = await discoverCustomModels(customKeyObj, signal, { force: true });
-    if (onKeyMutate) onKeyMutate(customKeyObj);
+    const detected = detectCustomProvider(
+      customKeyObj?.key || '',
+      customKeyObj?.label || '',
+      customKeyObj?.customBaseUrl || customKeyObj?.baseUrl || ''
+    );
+    const isFal =
+      customKeyObj?.providerId === 'fal' ||
+      detected.providerId === 'fal' ||
+      /fal\.run|fal\.ai/i.test(customKeyObj?.customBaseUrl || customKeyObj?.baseUrl || detected.baseUrl || '');
 
-    if (!disc.baseUrl) {
-      const msg = 'Không tự nhận diện được nhà cung cấp. Hãy đặt Tên gợi nhớ (VD: Z.ai, DeepSeek, Mistral) hoặc mở Tùy chọn nâng cao để nhập Base URL.';
-      customKeyObj.status = 'error';
-      customKeyObj.lastError = msg;
+    let resolvedBaseUrl = normalizeOpenAIBaseUrl(
+      customKeyObj?.customBaseUrl || customKeyObj?.baseUrl || detected.baseUrl
+    ).baseUrl;
+
+    if (isFal) {
+      // Skip /models for Fal.ai completely; verify directly with a minimal chat/completions ("Hi") request
+      customKeyObj.providerId = 'fal';
+      customKeyObj.providerLabel = 'Fal.ai';
+      customKeyObj.baseUrl = resolvedBaseUrl || CUSTOM_PROVIDER_PRESETS.fal.baseUrl;
+      const falDefaults = CUSTOM_PROVIDER_PRESETS.fal.fallbackModels;
+      const pinned = String(customKeyObj.customModel || '').trim();
+      customKeyObj.discoveredModels = [
+        ...new Set([...(pinned && pinned !== 'google/gemini-2.5-pro' ? [pinned] : []), ...falDefaults])
+      ];
+      customKeyObj.modelsUpdatedAt = Date.now();
       if (onKeyMutate) onKeyMutate(customKeyObj);
-      throw makeTaggedError('INVALID_ENDPOINT', customKeyObj.label || 'Custom Key', msg, 400);
+    } else {
+      // Step 1: Discover /models (and auto-probe if unknown) for standard OpenAI-compatible providers
+      const disc = await discoverCustomModels(customKeyObj, signal, { force: true });
+      if (onKeyMutate) onKeyMutate(customKeyObj);
+      resolvedBaseUrl = disc.baseUrl || resolvedBaseUrl;
+
+      if (!resolvedBaseUrl) {
+        const msg = 'Không tự nhận diện được nhà cung cấp. Hãy đặt Tên gợi nhớ (VD: Z.ai, DeepSeek, Mistral) hoặc mở Tùy chọn nâng cao để nhập Base URL.';
+        customKeyObj.status = 'error';
+        customKeyObj.lastError = msg;
+        if (onKeyMutate) onKeyMutate(customKeyObj);
+        throw makeTaggedError('INVALID_ENDPOINT', customKeyObj.label || 'Custom Key', msg, 400);
+      }
     }
 
-    // Step 2: Live ping through multi-model fallback ladder
-    const res = await callCustomSingleKey(customKeyObj, '', 'Reply OK only.', {
+    // Step 2: Live minimal ping ("Hi") through chat/completions (with automatic fal-ai/any-llm 404 fallback for Fal.ai)
+    const res = await callCustomSingleKey(customKeyObj, '', 'Hi', {
       expectJson: false,
-      maxTokens: 32,
+      maxTokens: 16,
       timeoutMs,
       signal,
       isTest: true,
@@ -2755,7 +3055,7 @@
       ok: true,
       providerId: customKeyObj.providerId || res.providerId,
       providerLabel: customKeyObj.providerLabel || res.provider,
-      baseUrl: customKeyObj.baseUrl || disc.baseUrl,
+      baseUrl: customKeyObj.baseUrl || resolvedBaseUrl,
       model: res.model,
       modelCount: totalModels,
       latencyMs: Date.now() - start,
@@ -3161,6 +3461,7 @@
     runtime.deadModels.clear();
     runtime.keyModelDead.clear();
     runtime.keyModelNoAudio.clear();
+    runtime.falDirectAnyLlmKeys.clear();
     for (const k in runtime.keyModelCooldowns) delete runtime.keyModelCooldowns[k];
     for (const k in runtime.modelCooldowns) delete runtime.modelCooldowns[k];
     for (const k in runtime.discoveredModels) delete runtime.discoveredModels[k];

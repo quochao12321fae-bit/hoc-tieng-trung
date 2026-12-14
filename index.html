@@ -2309,7 +2309,7 @@
             <div class="flex flex-col sm:flex-row gap-2 min-w-0 max-w-full">
               <input id="api-cu-new-label" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Grok / Fal.ai / Groq 1" oninput="updateCustomDetectPreview()" class="sm:w-1/3 min-w-0 card rounded-lg px-2.5 py-2 text-xs outline-none" />
               <div class="flex gap-2 flex-1 min-w-0">
-                <input id="api-cu-new-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="xai-, key-, fal_, UUID:secret, gsk_, sk-or-..." oninput="updateCustomDetectPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleCustomKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
+                <input id="api-cu-new-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="fal_sk_, fal_, key-, UUID:secret, xai-, gsk_, sk-or-..." oninput="updateCustomDetectPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleCustomKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
                 <button type="button" onclick="addSingleCustomKey()" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0" data-i18n="common.add">Thêm</button>
               </div>
             </div>
@@ -2604,7 +2604,7 @@
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=15"></script>
+<script src="./api-client.js?v=16"></script>
 <script src="./audio-engine.js?v=18"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
 <script src="./pwa-cache-manager.js?v=8"></script>
@@ -5736,7 +5736,7 @@ function updateCustomDetectPreview() {
       : '';
     hintEl.innerHTML = `<div>Nhận diện theo ${esc(srcNote)}: <b>${esc(det.providerLabel)}</b> · <span class="font-mono opacity-80 break-all">${esc(chatEp)}</span></div>${tierInfo}`;
   } else {
-    hintEl.innerHTML = 'Chưa có tiền tố nhận diện riêng — hệ thống sẽ <b>tự dò qua /models</b> khi thêm hoặc bấm <b>Thử</b> (hoặc dán key xai-, key-, fal_, UUID:secret, gsk_, sk-or-).';
+    hintEl.innerHTML = 'Chưa có tiền tố nhận diện riêng — hệ thống sẽ <b>tự dò qua /models</b> khi thêm hoặc bấm <b>Thử</b> (hoặc dán key fal_sk_, fal_, key-, UUID:secret, xai-, gsk_, sk-or-).';
   }
 }
 
@@ -12370,8 +12370,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v34';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=15', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=8', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v35';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=16', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=8', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -12622,7 +12622,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=34')
+    navigator.serviceWorker.register('./sw.js?v=35')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }
