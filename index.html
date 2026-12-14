@@ -1117,7 +1117,7 @@
     </button>
     <button type="button" id="ctrl-vocab-batch-btn" onclick="runActiveChapterVocabBatch({ silent: false })" class="btn-outline px-2 py-1 rounded-lg font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0">
       <svg class="icon-svg" width="13" height="13" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
-      <span data-i18n="story.vocabBatchBtn">Phân tích từ (1 API)</span>
+      <span data-i18n="story.vocabBatchBtn">Phân tích 20 từ</span>
     </button>
     <span id="ctrl-directive-pill" class="hidden accent-soft px-2 py-1 rounded-lg font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0" style="color: var(--accent);" onclick="openAssistantModal()">
       <svg class="icon-svg" width="12" height="12" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
@@ -2307,9 +2307,9 @@
           </summary>
           <div class="space-y-3 pt-3 border-t border-black/10 max-w-full min-w-0">
             <div class="flex flex-col sm:flex-row gap-2 min-w-0 max-w-full">
-              <input id="api-cu-new-label" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Groq 1 / Z.ai GLM" oninput="updateCustomDetectPreview()" class="sm:w-1/3 min-w-0 card rounded-lg px-2.5 py-2 text-xs outline-none" />
+              <input id="api-cu-new-label" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="Grok / Fal.ai / Groq 1" oninput="updateCustomDetectPreview()" class="sm:w-1/3 min-w-0 card rounded-lg px-2.5 py-2 text-xs outline-none" />
               <div class="flex gap-2 flex-1 min-w-0">
-                <input id="api-cu-new-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="gsk_, sk-or-, csk-, nvapi-, hf_..." oninput="updateCustomDetectPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleCustomKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
+                <input id="api-cu-new-key" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-form-type="other" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" placeholder="xai-, key-, fal_, UUID:secret, gsk_, sk-or-..." oninput="updateCustomDetectPreview()" onkeydown="if(event.key==='Enter'){event.preventDefault();addSingleCustomKey();}" class="flex-1 min-w-0 card rounded-lg px-2.5 py-2 font-mono text-xs outline-none api-secret-masked" />
                 <button type="button" onclick="addSingleCustomKey()" class="btn-primary px-3.5 py-2 rounded-xl text-xs font-semibold shrink-0" data-i18n="common.add">Thêm</button>
               </div>
             </div>
@@ -2598,13 +2598,16 @@
   </div>
 </div>
 
+<!-- API FALLBACK STATUS BADGE -->
+<div id="api-fallback-badge" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-[59] px-3.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-semibold shadow-lg pointer-events-none flex items-center gap-1.5 max-w-[92vw]" style="background-color: var(--bg-card); border-color: var(--accent); color: var(--text);"></div>
+
 <!-- TOAST -->
 <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs sm:text-sm font-medium shadow-xl text-center max-w-[92vw]"></div>
 
-<script src="./api-client.js?v=14"></script>
+<script src="./api-client.js?v=15"></script>
 <script src="./audio-engine.js?v=18"></script>
 <script src="./pronunciation-coach.js?v=2"></script>
-<script src="./pwa-cache-manager.js?v=7"></script>
+<script src="./pwa-cache-manager.js?v=8"></script>
 <script src="./custom-story-manager.js?v=3"></script>
 <script src="./assistant-chat.js?v=3"></script>
 <script src="./level-adapter.js?v=5"></script>
@@ -5236,11 +5239,38 @@ function getApiClient() {
   return window.NshnApiClient;
 }
 
+let apiFallbackBadgeTimer = null;
+let lastApiFallbackToastAt = 0;
+
+function handleApiFallbackNotice(detail = {}) {
+  if (!detail || typeof detail !== 'object') return;
+  const msg = String(detail.message || '').trim();
+  if (!msg) return;
+  const badgeEl = document.getElementById('api-fallback-badge');
+  if (badgeEl) {
+    const iconName = detail.layer === 'model_downgrade' ? 'zap' : 'refresh';
+    badgeEl.innerHTML = `<span style="color:var(--accent);" class="shrink-0">${ico(iconName, 13)}</span><span class="truncate">${esc(msg)}</span>`;
+    badgeEl.classList.remove('hidden');
+    clearTimeout(apiFallbackBadgeTimer);
+    apiFallbackBadgeTimer = setTimeout(() => {
+      badgeEl.classList.add('hidden');
+    }, 4800);
+  }
+  const now = Date.now();
+  if (now - lastApiFallbackToastAt >= 1800) {
+    lastApiFallbackToastAt = now;
+    showToast(msg, 3400);
+  }
+}
+
 function ensureProviderConfig() {
   const client = getApiClient();
   if (!providerConfig) {
     providerConfig = client.loadConfig(appState.settings.api);
     client.setLogger(logApi);
+    if (typeof client.setFallbackNotifier === 'function') {
+      client.setFallbackNotifier(handleApiFallbackNotice);
+    }
   }
   return providerConfig;
 }
@@ -5695,10 +5725,18 @@ function updateCustomDetectPreview() {
   const det = client.detectCustomProvider(key, label, url);
   hintEl.classList.remove('hidden');
   if (det.baseUrl) {
-    const srcNote = det.source === 'url' ? 'URL tùy chỉnh' : (det.source === 'prefix' ? 'tiền tố Key' : 'Tên gợi nhớ');
-    hintEl.innerHTML = `Nhận diện theo ${esc(srcNote)}: <b>${esc(det.providerLabel)}</b> · <span class="font-mono opacity-80">${esc(det.baseUrl)}</span>`;
+    const srcNote = det.source === 'url' ? 'URL tùy chỉnh' : (det.source === 'prefix' ? 'tiền tố / định dạng Key' : 'Tên gợi nhớ');
+    const chatEp = det.baseUrl.endsWith('/chat/completions')
+      ? det.baseUrl
+      : `${det.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+    const isFalAuth = det.providerId === 'fal' || det.authScheme === 'Key' || /fal\.run/i.test(chatEp);
+    const authLabel = isFalAuth ? 'Authorization: Key <key>' : 'Authorization: Bearer <key>';
+    const tierInfo = det.bigModel && det.fallbackModel
+      ? `<div class="mt-0.5 text-[10.5px] opacity-85">Model lớn: <span class="font-mono font-semibold">${esc(det.bigModel)}</span> → Hạ cấp: <span class="font-mono font-semibold">${esc(det.fallbackModel)}</span> · <span class="font-mono">${esc(authLabel)}</span></div>`
+      : '';
+    hintEl.innerHTML = `<div>Nhận diện theo ${esc(srcNote)}: <b>${esc(det.providerLabel)}</b> · <span class="font-mono opacity-80 break-all">${esc(chatEp)}</span></div>${tierInfo}`;
   } else {
-    hintEl.innerHTML = 'Chưa có tiền tố nhận diện riêng — hệ thống sẽ <b>tự dò qua /models</b> khi thêm hoặc bấm <b>Thử</b> (hoặc đặt tên như Z.ai, DeepSeek, Mistral).';
+    hintEl.innerHTML = 'Chưa có tiền tố nhận diện riêng — hệ thống sẽ <b>tự dò qua /models</b> khi thêm hoặc bấm <b>Thử</b> (hoặc dán key xai-, key-, fal_, UUID:secret, gsk_, sk-or-).';
   }
 }
 
@@ -5909,7 +5947,7 @@ function renderCustomKeyList() {
   if (!listEl) return;
 
   if (!keys.length) {
-    listEl.innerHTML = `<div class="card p-2.5 text-[11px] opacity-70 text-center">Chưa có Custom API Key nào. Thêm key Groq, OpenRouter, Cerebras, NVIDIA, Hugging Face, Z.ai, DeepSeek hoặc Mistral để dùng chung cùng Gemini.</div>`;
+    listEl.innerHTML = `<div class="card p-2.5 text-[11px] opacity-70 text-center">Chưa có Custom API Key nào. Thêm key Grok (xAI), Fal.ai, Groq, OpenRouter, Cerebras, NVIDIA, Hugging Face, Z.ai, DeepSeek hoặc Mistral để dùng chung và dự phòng cùng Gemini.</div>`;
     return;
   }
 
@@ -7896,6 +7934,7 @@ function highlightChapterNavigatorItem(idx) {
     if (headRow) headRow.style.color = isAct ? 'var(--accent)' : 'var(--text-muted)';
   });
   syncAudioPlayerToActiveChapter();
+  syncVocabBatchButtonState();
 }
 
 function jumpToStoryChapter(chapterIdx) {
@@ -8241,6 +8280,83 @@ function renderStoryFeed(scrollOptions = {}) {
       </div>
     ` : '';
 
+    const batchProgress = window.NshnPwaCache?.getChapterVocabProgress
+      ? window.NshnPwaCache.getChapterVocabProgress(ch, {
+          life,
+          chapterIdx: idx,
+          offlineDictMap: offlineHskDictMap
+        })
+      : null;
+
+    let chapterVocabBatchesBox = '';
+    if (batchProgress && batchProgress.hasBatches) {
+      const batches = batchProgress.batches || [];
+      const activeBIdx = batchProgress.activeBatchIndex;
+      const showingAll = activeBIdx === -1;
+      const visibleItems = showingAll
+        ? batches.flatMap((b) => b.items || [])
+        : (batches[activeBIdx]?.items || batches[batches.length - 1]?.items || []);
+      const totalAnalyzedBatchesWords = batches.reduce((acc, b) => acc + (b.items?.length || 0), 0);
+
+      chapterVocabBatchesBox = `
+      <div class="subtle p-3 text-xs space-y-2.5 min-w-0 border" style="border-color: var(--accent);">
+        <div class="flex flex-wrap items-center justify-between gap-2 min-w-0">
+          <div class="font-bold section-heading min-w-0" style="color:var(--accent);">
+            ${ico('sparkles', 14)}
+            <span class="truncate">Phân tích chữ Hán (${batchProgress.analyzedCount}/${batchProgress.totalWords} từ)</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${batchProgress.remainingCount > 0 ? `
+              <button type="button" onclick="runActiveChapterVocabBatch({ chapterIdx: ${idx}, silent: false })" class="btn-primary px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+                ${ico('sparkles', 12)}
+                <span>Phân tích ${batchProgress.nextBatchSize} từ khác (còn ${batchProgress.remainingCount} từ)</span>
+              </button>
+            ` : `
+              <span class="text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1">${ico('check', 12)}<span>Đã phân tích hết từ trong bài</span></span>
+              <button type="button" onclick="runActiveChapterVocabBatch({ chapterIdx: ${idx}, reset: true, silent: false })" class="btn-outline px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+                ${ico('refresh', 12)}
+                <span>Phân tích lại từ đầu</span>
+              </button>
+            `}
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          ${batches.map((b, bIdx) => {
+            const isAct = !showingAll && activeBIdx === bIdx;
+            return `<button type="button" onclick="selectChapterVocabBatchTab(${idx}, ${bIdx})" class="${isAct ? 'btn-primary' : 'btn-outline'} px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0">Lô ${b.batchNumber || (bIdx + 1)} (${(b.items || []).length})</button>`;
+          }).join('')}
+          ${batches.length > 1 ? `
+            <button type="button" onclick="selectChapterVocabBatchTab(${idx}, -1)" class="${showingAll ? 'btn-primary' : 'btn-outline'} px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0">Tất cả (${totalAnalyzedBatchesWords})</button>
+          ` : ''}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
+          ${visibleItems.map((w) => {
+            const saved = isWordSaved(w.zh);
+            const localizedMeaning = uiPickMeaning(w, 'vi');
+            const safeZh = String(w.zh || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safePy = String(w.py || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const safeVi = String(localizedMeaning || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            return `
+            <div class="card p-2.5 flex items-center justify-between gap-2 min-w-0">
+              <div class="min-w-0 flex-1 cursor-pointer" onclick="inspectWord('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')">
+                <div class="flex items-baseline gap-1.5 flex-wrap">
+                  <span class="zh-font text-base font-bold leading-snug" style="color:var(--zh-color);">${esc(w.zh)}</span>
+                  ${w.hsk ? `<span class="text-[10.5px] opacity-60 tabular-nums">· HSK ${w.hsk}</span>` : ''}
+                </div>
+                <div class="text-[11px] opacity-80 break-words">${esc(w.py || '')}${w.py && localizedMeaning ? ' — ' : ''}${esc(localizedMeaning || '')}</div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="speakZh('${esc(safeZh)}', appState.settings.audio.rate || 1.0, '', { context: 'vocab' })" class="icon-btn-sm min-w-[36px] min-h-[36px]" title="${esc(uiT('common.playNormal', 'Nghe chuẩn 1.0×'))}" aria-label="${esc(uiT('common.playNormal', 'Nghe chuẩn 1.0×'))}">${ico('volume', 14)}</button>
+                <button type="button" onclick="saveBatchVocabWord('${esc(safeZh)}','${esc(safePy)}','${esc(safeVi)}')" class="${saved ? 'btn-outline opacity-75' : 'btn-primary'} px-2 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 min-h-[36px] whitespace-nowrap">
+                  ${ico(saved ? 'check' : 'plus', 12)}<span>${esc(saved ? uiT('common.saved', 'Đã lưu') : uiT('common.save', 'Lưu'))}</span>
+                </button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }
+
     const titleSpeechZh = window.NshnPwaCache?.extractChineseOnlyForTts
       ? window.NshnPwaCache.extractChineseOnlyForTts(ch.title || '')
       : stripRichMarkup(ch.title || '');
@@ -8274,6 +8390,7 @@ function renderStoryFeed(scrollOptions = {}) {
           <div class="space-y-3 min-w-0">${blocksHtml}</div>
           ${causalBox}
           ${framesBox}
+          ${chapterVocabBatchesBox}
           ${chapterVocabSummaryBox}
         </div>
       </article>
@@ -8286,6 +8403,7 @@ function renderStoryFeed(scrollOptions = {}) {
   const isChapterChanged = chapterKey !== lastAnchoredChapterKey;
   lastAnchoredChapterKey = chapterKey;
   renderChapterNavigator(isChapterChanged ? lastIdx : activeNavChapterIdx);
+  syncVocabBatchButtonState();
 
   const requestedMode = scrollOptions?.mode || (isChapterChanged ? 'chapter_start' : 'preserve');
   if (requestedMode === 'chapter_start') {
@@ -10010,9 +10128,79 @@ function enrichChapterWithVocabEntries(chapter, entriesMap) {
   return updatedCount;
 }
 
+function syncVocabBatchButtonState() {
+  const btn = document.getElementById('ctrl-vocab-batch-btn');
+  if (!btn || chapterBatchBusy) return;
+  const cache = window.NshnPwaCache;
+  const pair = getActiveViewingChapterPair();
+  if (!pair || !cache?.getChapterVocabProgress) {
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Phân tích 20 từ</span>`;
+    return;
+  }
+  const prog = cache.getChapterVocabProgress(pair.chapter, {
+    life: pair.life,
+    chapterIdx: pair.idx,
+    offlineDictMap: offlineHskDictMap
+  });
+  if (!prog.totalWords) {
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Phân tích 20 từ</span>`;
+  } else if (prog.allDone) {
+    btn.innerHTML = `${ico('refresh', 13)}<span>Đã phân tích hết · Phân tích lại</span>`;
+  } else if (prog.analyzedCount > 0) {
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Phân tích ${prog.nextBatchSize} từ khác (còn ${prog.remainingCount} từ)</span>`;
+  } else {
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Phân tích ${prog.nextBatchSize} từ (còn ${prog.remainingCount} từ)</span>`;
+  }
+}
+
+function selectChapterVocabBatchTab(chapterIdx, batchIdx) {
+  const life = getActiveLife();
+  const ch = life?.chapters?.[chapterIdx];
+  const cache = window.NshnPwaCache;
+  if (!life || !ch || !cache?.makeChapterVocabTrackerKey || !cache?.setChapterActiveBatchIndex) return;
+  const chKey = cache.makeChapterVocabTrackerKey(life, ch, chapterIdx);
+  cache.setChapterActiveBatchIndex(chKey, batchIdx);
+  if (currentView === 'story') {
+    renderStoryFeed({ mode: 'preserve' });
+  }
+}
+
+function saveBatchVocabWord(zh, py = '', vi = '') {
+  const life = getActiveLife();
+  const cleanZh = stripRichMarkup(zh || '').replace(/[^\u4e00-\u9fff]/g, '');
+  if (!life || !cleanZh) return;
+  if (isWordSaved(cleanZh)) {
+    showToast(`"${cleanZh}" đã có sẵn trong Sổ Tay.`);
+    return;
+  }
+  life.vocab = Array.isArray(life.vocab) ? life.vocab : [];
+  const now = Date.now();
+  life.vocab.unshift({
+    zh: cleanZh,
+    py: String(py || lookupUniformPinyin(cleanZh) || '').trim(),
+    vi: String(vi || '').trim(),
+    srsLevel: 'new',
+    contextSentence: null,
+    savedAt: now,
+    nextReviewAt: now,
+    hardCount: 0,
+    reviewStreak: 0
+  });
+  saveState();
+  playUiSfx('chime');
+  showToast(`Đã lưu "${cleanZh}" vào Sổ Tay SRS.`);
+  renderNotebook();
+  if (currentView === 'story') {
+    renderStoryFeed({ mode: 'preserve' });
+  }
+}
+
 async function runActiveChapterVocabBatch(opts = {}) {
   const silent = Boolean(opts.silent);
-  const pair = getActiveViewingChapterPair();
+  const activeLife = getActiveLife();
+  const pair = Number.isInteger(opts.chapterIdx) && activeLife?.chapters?.[opts.chapterIdx]
+    ? { life: activeLife, chapter: activeLife.chapters[opts.chapterIdx], idx: opts.chapterIdx }
+    : getActiveViewingChapterPair();
   const cache = window.NshnPwaCache;
   if (!pair || !cache?.analyzeChapterVocabBatch) {
     if (!silent) showToast('Chưa có chương truyện để phân tích từ vựng.');
@@ -10026,11 +10214,23 @@ async function runActiveChapterVocabBatch(opts = {}) {
   // Ensure offline hsk-dict.json is loaded before filtering so we never waste API tokens on known HSK words
   await loadOfflineHskDict().catch(() => {});
 
+  const preProgress = cache.getChapterVocabProgress
+    ? cache.getChapterVocabProgress(pair.chapter, {
+        life: pair.life,
+        chapterIdx: pair.idx,
+        offlineDictMap: offlineHskDictMap
+      })
+    : null;
+  let shouldReset = Boolean(opts.reset);
+  if (!shouldReset && !silent && preProgress?.allDone) {
+    shouldReset = true;
+  }
+
   const btn = document.getElementById('ctrl-vocab-batch-btn');
   chapterBatchBusy = true;
   if (btn && !silent) {
     btn.disabled = true;
-    btn.innerHTML = `${ico('sparkles', 13)}<span>Đang quét từ...</span>`;
+    btn.innerHTML = `${ico('sparkles', 13)}<span>Đang quét 20 từ...</span>`;
   }
 
   try {
@@ -10053,6 +10253,8 @@ async function runActiveChapterVocabBatch(opts = {}) {
     const out = await cache.analyzeChapterVocabBatch({
       chapter: pair.chapter,
       life: pair.life,
+      chapterIdx: pair.idx,
+      reset: shouldReset,
       hsk: effHsk,
       apiConfig: apiCfg,
       legacyApi: appState.settings.api,
@@ -10060,7 +10262,7 @@ async function runActiveChapterVocabBatch(opts = {}) {
       savedVocabMap,
       appWordCache: appState.wordCache,
       hasApi: hasAnyConfiguredApi(),
-      timeoutMs: 20000,
+      timeoutMs: 30000,
       onUnknownFound: (unknownCount) => {
         if (!silent) {
           if (btn) btn.innerHTML = `${ico('sparkles', 13)}<span>Đang phân tích ${unknownCount} từ mới...</span>`;
@@ -10097,11 +10299,13 @@ async function runActiveChapterVocabBatch(opts = {}) {
     }
     refreshPwaStorageStats();
     if (!silent) {
-      if (out.unknownCount === 0 || out.analyzed === 0) {
-        showToast('Toàn bộ từ trong chương đã có sẵn trong từ điển cục bộ (0 tốn API)!', 3600);
+      if (out.skipped) {
+        showToast('Chưa tìm thấy chữ Hán hợp lệ để phân tích trong chương này.', 3200);
+      } else if (out.allDone) {
+        showToast(`Lô ${out.batchNumber}: đã phân tích ${out.analyzed} từ. Đã phân tích hết toàn bộ ${out.totalChapterWords} từ trong bài!`, 4200);
       } else {
-        const reusedNote = out.fromCache > 0 ? ` (tái sử dụng ${out.fromCache} từ cục bộ)` : '';
-        showToast(`Đã phân tích ${out.analyzed} từ mới đắt giá${reusedNote} và lưu vào kho cục bộ!`, 4200);
+        const apiNote = out.apiCalled ? `${out.aiAnalyzed} từ qua AI` : '0 tốn API (kho cục bộ)';
+        showToast(`Lô ${out.batchNumber}: đã phân tích ${out.analyzed} từ (${apiNote}) · còn ${out.remainingInChapter} từ trong bài.`, 4200);
       }
     }
   } catch (err) {
@@ -10112,7 +10316,7 @@ async function runActiveChapterVocabBatch(opts = {}) {
         err?.code === 'TIMEOUT' ||
         /timeout|quá thời gian|mạng|network|failed to fetch|aborted/i.test(String(err?.message || ''));
       if (isTimeoutOrNet) {
-        showToast('Quá thời gian chờ (20s) hoặc mạng yếu khi phân tích từ. Vui lòng bấm thử lại!', 4500);
+        showToast('Quá thời gian chờ (30s) hoặc mạng yếu khi phân tích từ. Vui lòng bấm thử lại!', 4500);
       } else {
         showGlobalError('Lỗi phân tích từ vựng chương', err, {
           showApiBtn: err?.code === 'NO_API_KEY' || err?.status === 429 || err?.code === 'ALL_KEYS_429'
@@ -10121,10 +10325,8 @@ async function runActiveChapterVocabBatch(opts = {}) {
     }
   } finally {
     chapterBatchBusy = false;
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = `${ico('sparkles', 13)}<span data-i18n="story.vocabBatchBtn">${esc(uiT('story.vocabBatchBtn', 'Phân tích từ (1 API)'))}</span>`;
-    }
+    if (btn) btn.disabled = false;
+    syncVocabBatchButtonState();
   }
 }
 
@@ -12168,8 +12370,8 @@ function downloadPwaFile(filename) {
     }, null, 2);
   } else {
     mime = 'application/javascript';
-    content = `const CACHE_NAME = 'nshn-pwa-v33';
-const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=14', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=7', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
+    content = `const CACHE_NAME = 'nshn-pwa-v34';
+const PRECACHE_URLS = ['./', './index.html', './api-client.js?v=15', './audio-engine.js?v=18', './pronunciation-coach.js?v=2', './pwa-cache-manager.js?v=8', './custom-story-manager.js?v=3', './assistant-chat.js?v=3', './level-adapter.js?v=5', './hanzi-writer-studio.js?v=4', './hanli-demo.js?v=1', './hsk-curriculum-data.js?v=1', './hsk-course-ui.js?v=3', './hsk-dict.json?v=1', './manifest.json?v=7', './icon-192.png?v=7', './icon-512.png?v=7'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE_URLS).catch(() => {})));
   self.skipWaiting();
@@ -12420,7 +12622,7 @@ async function initApp() {
 
   // Register Service Worker quietly on HTTPS / localhost and check for updates
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js?v=33')
+    navigator.serviceWorker.register('./sw.js?v=34')
       .then((reg) => reg.update().catch(() => {}))
       .catch(() => {});
   }

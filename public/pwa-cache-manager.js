@@ -16,13 +16,16 @@
   const DEFAULT_CHAPTER_AUDIO_LIMIT = 50;
   const VALID_AUDIO_LIMITS = [25, 50, 100];
   const VOCAB_BATCH_LRU_LIMIT = 1500;
-  const MAX_BATCH_WORDS_PER_CALL = 12;
-  const VOCAB_BATCH_TIMEOUT_MS = 20000;
+  const MAX_BATCH_WORDS_PER_CALL = 20;
+  const VOCAB_BATCH_TIMEOUT_MS = 30000;
   const MAX_CHAPTER_TTS_CHARS = 5600;
   const ANALYZED_WORDS_LS_KEY = 'analyzed_words_cache';
   const ANALYZED_WORDS_MAX_ENTRIES = 2500;
+  const CHAPTER_BATCHES_LS_KEY = 'nshn_chapter_vocab_batches_v1';
+  const CHAPTER_BATCHES_MAX_CHAPTERS = 80;
 
   let analyzedWordsMemoryCache = null;
+  let chapterVocabBatchesMemory = null;
 
   let cacheDbPromise = null;
   let chapterAudioLimit = DEFAULT_CHAPTER_AUDIO_LIMIT;
@@ -325,6 +328,7 @@
 
   async function clearVocabBatchCache() {
     clearAnalyzedWordsCache();
+    clearAllChapterVocabTrackers();
     return idbClearStore(STORE_VOCAB_BATCH);
   }
 
@@ -966,13 +970,155 @@
     return records.length;
   }
 
+  /* ==================== PER-CHAPTER 20-WORD BATCH TRACKING ==================== */
+
+  function makeChapterVocabTrackerKey(life, chapter, chapterIdx = 0) {
+    const lifeId = String(life?.id || 'life').trim();
+    const chId = String(chapter?.id || `ch_${chapter?.number || (Number(chapterIdx) + 1)}`).trim();
+    return `${lifeId}:${chId}`;
+  }
+
+  function loadChapterVocabTrackers() {
+    if (chapterVocabBatchesMemory && typeof chapterVocabBatchesMemory === 'object') {
+      return chapterVocabBatchesMemory;
+    }
+    const store = {};
+    try {
+      const raw = global.localStorage ? global.localStorage.getItem(CHAPTER_BATCHES_LS_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          for (const [k, v] of Object.entries(parsed)) {
+            if (!v || typeof v !== 'object') continue;
+            const analyzedWords = Array.isArray(v.analyzedWords)
+              ? Array.from(new Set(v.analyzedWords.map((w) => makeUniversalVocabKey(w)).filter(Boolean)))
+              : [];
+            const batches = Array.isArray(v.batches)
+              ? v.batches
+                  .filter((b) => b && Array.isArray(b.items) && b.items.length)
+                  .map((b, i) => ({
+                    batchNumber: Number(b.batchNumber) || (i + 1),
+                    createdAt: Number(b.createdAt) || Date.now(),
+                    provider: String(b.provider || ''),
+                    model: String(b.model || ''),
+                    apiCalled: Boolean(b.apiCalled),
+                    items: b.items
+                      .map((it) => normalizeAnalyzedWordEntry(it))
+                      .filter((it) => it && it.zh)
+                  }))
+                  .filter((b) => b.items.length > 0)
+              : [];
+            store[k] = {
+              analyzedWords,
+              batches,
+              activeBatchIndex: Number.isInteger(v.activeBatchIndex) ? v.activeBatchIndex : Math.max(0, batches.length - 1),
+              updatedAt: Number(v.updatedAt) || Date.now()
+            };
+          }
+        }
+      }
+    } catch (_) {}
+    chapterVocabBatchesMemory = store;
+    return chapterVocabBatchesMemory;
+  }
+
+  function persistChapterVocabTrackers(store) {
+    if (!global.localStorage || !store) return false;
+    try {
+      const keys = Object.keys(store);
+      if (keys.length > CHAPTER_BATCHES_MAX_CHAPTERS) {
+        keys.sort((a, b) => (store[a]?.updatedAt || 0) - (store[b]?.updatedAt || 0));
+        const excess = keys.length - CHAPTER_BATCHES_MAX_CHAPTERS;
+        for (let i = 0; i < excess; i++) delete store[keys[i]];
+      }
+      global.localStorage.setItem(CHAPTER_BATCHES_LS_KEY, JSON.stringify(store));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function clearAllChapterVocabTrackers() {
+    chapterVocabBatchesMemory = {};
+    try {
+      global.localStorage?.removeItem(CHAPTER_BATCHES_LS_KEY);
+    } catch (_) {}
+  }
+
+  function resetChapterVocabProgress(chapterKey) {
+    if (!chapterKey) return false;
+    const store = loadChapterVocabTrackers();
+    if (store[chapterKey]) {
+      delete store[chapterKey];
+      persistChapterVocabTrackers(store);
+      return true;
+    }
+    return false;
+  }
+
+  function setChapterActiveBatchIndex(chapterKey, batchIdx) {
+    if (!chapterKey) return;
+    const store = loadChapterVocabTrackers();
+    const rec = store[chapterKey];
+    if (!rec) return;
+    const idx = Number(batchIdx);
+    // -1 represents "Tất cả" view
+    if (idx === -1 || (Number.isInteger(idx) && idx >= 0 && idx < rec.batches.length)) {
+      rec.activeBatchIndex = idx;
+      rec.updatedAt = Date.now();
+      persistChapterVocabTrackers(store);
+    }
+  }
+
+  function getChapterVocabProgress(chapter, opts = {}) {
+    const chapterKey = opts.chapterKey || makeChapterVocabTrackerKey(opts.life || null, chapter, opts.chapterIdx || 0);
+    const words = Array.isArray(opts.preExtractedWords)
+      ? opts.preExtractedWords
+      : extractChapterUniqueWords(chapter, {
+          life: opts.life || null,
+          properNames: opts.properNames || [],
+          offlineDictMap: opts.offlineDictMap || null,
+          savedVocabMap: opts.savedVocabMap || null
+        });
+    const store = loadChapterVocabTrackers();
+    const rec = store[chapterKey] || { analyzedWords: [], batches: [], activeBatchIndex: 0, updatedAt: 0 };
+    const chapterWordSet = new Set(words.map((w) => w.zh));
+    const analyzedInChapterSet = new Set(
+      (rec.analyzedWords || []).filter((zh) => chapterWordSet.has(zh))
+    );
+    const remainingWords = words.filter((w) => !analyzedInChapterSet.has(w.zh));
+    const totalWords = words.length;
+    const analyzedCount = analyzedInChapterSet.size;
+    const remainingCount = remainingWords.length;
+    const nextBatchSize = Math.min(MAX_BATCH_WORDS_PER_CALL, remainingCount);
+    const batches = Array.isArray(rec.batches) ? rec.batches : [];
+    const activeBatchIndex =
+      rec.activeBatchIndex === -1
+        ? -1
+        : Math.min(Math.max(0, Number(rec.activeBatchIndex) || 0), Math.max(0, batches.length - 1));
+
+    return {
+      chapterKey,
+      totalWords,
+      analyzedCount,
+      remainingCount,
+      nextBatchSize,
+      allDone: totalWords > 0 && remainingCount === 0,
+      hasBatches: batches.length > 0,
+      batches,
+      activeBatchIndex,
+      analyzedWords: Array.from(analyzedInChapterSet)
+    };
+  }
+
   /**
-   * Smart Delta Chapter Vocabulary Analysis:
-   * 1. Scan chapter with Intl.Segmenter + Mandarin grammar boundary rules (masking proper names & interjections).
-   * 2. Cross-check against offline HSK 1–6 dict, analyzed_words_cache, IndexedDB, and Sổ Tay (0 API for known words).
-   * 3. Select at most 12 highest-value unknown words -> 1 ultra-compact Gemini API call returning [{w, p, m}].
-   * 4. Hard 20,000ms timeout (AbortController + Promise.race) so the button never hangs.
-   * 5. Auto-save to IndexedDB + analyzed_words_cache + offlineDictMap for instant 0-API reuse in future chapters.
+   * 20-Word Progressive Chapter Vocabulary Analysis (Per-Chapter Batch Tracker + Multi-API Fallback):
+   * 1. Scans chapter with Intl.Segmenter + Mandarin grammar rules (masking proper names, digits, Latin, interjections).
+   * 2. Excludes words already analyzed in previous batches of THIS chapter (unless `reset: true`).
+   * 3. Picks up to 20 unanalyzed words (prioritizing words not yet in local dicts/cache, then remaining unanalyzed chapter words).
+   * 4. Resolves locally-known words in that 20-word batch at 0 API cost and sends ONLY missing words (up to 20, numbered 1..N)
+   *    in ONE API call (`maxTokens: 2048`, `taskType: 'vocab_batch'`) through the Multi-API 2-layer fallback router.
+   * 5. Appends the newly analyzed batch (`Lô K`) to the chapter's persistent tracker + global cache + IndexedDB.
    */
   async function analyzeChapterVocabBatch(params = {}) {
     if (activeVocabBatchPromise) {
@@ -983,6 +1129,9 @@
       const {
         chapter,
         life = null,
+        chapterIdx = 0,
+        chapterKey: explicitChapterKey = '',
+        reset = false,
         properNames = [],
         hsk = 'HSK 2',
         apiConfig,
@@ -998,6 +1147,11 @@
         onKeyMutate = null
       } = params;
 
+      const chapterKey = explicitChapterKey || makeChapterVocabTrackerKey(life, chapter, chapterIdx);
+      if (reset) {
+        resetChapterVocabProgress(chapterKey);
+      }
+
       const words = extractChapterUniqueWords(chapter, {
         life,
         properNames,
@@ -1005,15 +1159,62 @@
         savedVocabMap
       });
       if (!words.length) {
-        return { total: 0, fromCache: 0, unknownCount: 0, analyzed: 0, entries: {}, newEntries: [], apiCalled: false, skipped: true };
+        return {
+          chapterKey,
+          total: 0,
+          fromCache: 0,
+          unknownCount: 0,
+          analyzed: 0,
+          batchNumber: 0,
+          batchItems: [],
+          totalChapterWords: 0,
+          analyzedInChapter: 0,
+          remainingInChapter: 0,
+          allDone: true,
+          entries: {},
+          newEntries: [],
+          apiCalled: false,
+          skipped: true
+        };
+      }
+
+      const store = loadChapterVocabTrackers();
+      const tracker = store[chapterKey] || {
+        analyzedWords: [],
+        batches: [],
+        activeBatchIndex: 0,
+        updatedAt: Date.now()
+      };
+      const prevAnalyzedSet = new Set(Array.isArray(tracker.analyzedWords) ? tracker.analyzedWords : []);
+      const unanalyzedChapterWords = words.filter((w) => !prevAnalyzedSet.has(w.zh));
+
+      if (!unanalyzedChapterWords.length) {
+        return {
+          chapterKey,
+          total: words.length,
+          fromCache: words.length,
+          unknownCount: 0,
+          analyzed: 0,
+          batchNumber: tracker.batches.length,
+          batchItems: [],
+          totalChapterWords: words.length,
+          analyzedInChapter: words.length,
+          remainingInChapter: 0,
+          allDone: true,
+          entries: {},
+          newEntries: [],
+          apiCalled: false,
+          skipped: false
+        };
       }
 
       const cleanHsk = String(hsk || 'HSK 2').trim().toUpperCase();
       const analyzedCache = loadAnalyzedWordsCache();
       const entriesMap = {};
-      const unknownWords = [];
+      const localKnownCandidates = [];
+      const unknownCandidates = [];
 
-      for (const w of words) {
+      for (const w of unanalyzedChapterWords) {
         const dictHit = lookupKnownInMap(offlineDictMap, w.zh);
         const globalHit = analyzedCache[w.zh] || null;
         const savedHit = lookupKnownInMap(savedVocabMap, w.zh);
@@ -1027,203 +1228,253 @@
 
         const bestLocal = [dictHit, globalHit, savedHit, appCacheHit, idbHit].find((e) => hasCompleteMeaning(e)) || null;
         if (bestLocal) {
-          entriesMap[w.zh] = {
+          const resolved = {
             zh: w.zh,
-            py: String(bestLocal.py || w.py || '').trim(),
+            py: String(bestLocal.py || w.py || '').trim() || (global.NshnPinyin?.toPinyin ? global.NshnPinyin.toPinyin(w.zh) : ''),
             hv: String(bestLocal.hv || '').trim(),
             vi: String(bestLocal.vi || w.vi || '').trim(),
             pos: String(bestLocal.pos || '').trim(),
             hsk: bestLocal.hsk || null,
             nuance: String(bestLocal.nuance || '').trim(),
-            contexts: Array.isArray(bestLocal.contexts) ? bestLocal.contexts : []
+            contexts: Array.isArray(bestLocal.contexts) ? bestLocal.contexts : [],
+            updatedAt: Date.now()
           };
+          entriesMap[w.zh] = resolved;
           if (!globalHit && (idbHit || appCacheHit)) {
-            saveAnalyzedWordsCache([entriesMap[w.zh]]);
+            saveAnalyzedWordsCache([resolved]);
           }
           if (offlineDictMap && typeof offlineDictMap.set === 'function' && !offlineDictMap.has(w.zh)) {
             offlineDictMap.set(w.zh, {
               zh: w.zh,
-              py: entriesMap[w.zh].py,
-              vi: entriesMap[w.zh].vi,
-              hsk: entriesMap[w.zh].hsk || 4,
+              py: resolved.py,
+              vi: resolved.vi,
+              hsk: resolved.hsk || 4,
               fromAiCache: true
             });
           }
+          localKnownCandidates.push({ word: w, entry: resolved });
         } else {
-          unknownWords.push(w);
+          unknownCandidates.push(w);
         }
       }
 
-      // Prefer 2–4 character practical terms/idioms; only include single chars if fewer than 10 multi-char words exist
-      const multiCharUnknown = unknownWords.filter((w) => w.zh.length >= 2);
-      const singleCharUnknown = unknownWords.filter((w) => w.zh.length === 1);
-      const prioritizedUnknown =
-        multiCharUnknown.length >= 10
-          ? multiCharUnknown
-          : [...multiCharUnknown, ...singleCharUnknown.slice(0, Math.max(0, 10 - multiCharUnknown.length))];
+      // Prioritize multi-char unknown words first, then single-char unknown words, then locally-known unanalyzed chapter words
+      const multiUnknown = unknownCandidates.filter((w) => w.zh.length >= 2);
+      const singleUnknown = unknownCandidates.filter((w) => w.zh.length === 1);
+      const orderedUnknown = [...multiUnknown, ...singleUnknown];
 
-      // Hard cap: max 12 highest-value words per chapter
-      const batchUnknown = prioritizedUnknown.slice(0, MAX_BATCH_WORDS_PER_CALL);
+      const selectedApiWords = orderedUnknown.slice(0, MAX_BATCH_WORDS_PER_CALL);
+      const remainingSlots = Math.max(0, MAX_BATCH_WORDS_PER_CALL - selectedApiWords.length);
+      const selectedLocalKnown = remainingSlots > 0 ? localKnownCandidates.slice(0, remainingSlots) : [];
 
-      if (!batchUnknown.length) {
-        return {
-          total: words.length,
-          fromCache: words.length,
-          unknownCount: 0,
-          analyzed: 0,
-          entries: entriesMap,
-          newEntries: [],
-          apiCalled: false,
-          skipped: false
-        };
-      }
+      const batchItems = [];
+      const newlyAnalyzedAi = [];
+      let apiCalled = false;
+      let usedModel = '';
+      let usedProvider = '';
 
-      if (!hasApi) {
-        const noKeyErr = new Error(`Còn ${batchUnknown.length} từ mới chưa có dữ liệu cục bộ, nhưng bạn chưa cấu hình API Key.`);
-        noKeyErr.code = 'NO_API_KEY';
-        noKeyErr.unknownCount = batchUnknown.length;
-        throw noKeyErr;
-      }
+      if (selectedApiWords.length > 0) {
+        if (!hasApi) {
+          if (selectedLocalKnown.length === 0) {
+            const noKeyErr = new Error(`Còn ${selectedApiWords.length} từ mới chưa có dữ liệu cục bộ, nhưng bạn chưa cấu hình API Key.`);
+            noKeyErr.code = 'NO_API_KEY';
+            noKeyErr.unknownCount = selectedApiWords.length;
+            throw noKeyErr;
+          }
+        } else {
+          if (typeof onUnknownFound === 'function') {
+            onUnknownFound(selectedApiWords.length, selectedLocalKnown.length, selectedApiWords);
+          }
 
-      if (typeof onUnknownFound === 'function') {
-        onUnknownFound(batchUnknown.length, words.length - batchUnknown.length, batchUnknown);
-      }
+          const apiClient = global.NshnApiClient;
+          if (!apiClient || typeof apiClient.generate !== 'function') {
+            throw new Error('Chưa tải được bộ điều phối API (api-client.js).');
+          }
 
-      const apiClient = global.NshnApiClient;
-      if (!apiClient || typeof apiClient.generate !== 'function') {
-        throw new Error('Chưa tải được bộ điều phối API (api-client.js).');
-      }
+          if (typeof onProgress === 'function') {
+            onProgress(`Đang phân tích ${selectedApiWords.length} từ mới...`);
+          }
 
-      if (typeof onProgress === 'function') {
-        onProgress(`Đang phân tích ${batchUnknown.length} từ mới...`);
-      }
+          const wordListLines = selectedApiWords
+            .map((w, i) => `${i + 1}. ${w.zh}${w.sentence ? ` | "${w.sentence}"` : ''}`)
+            .join('\n');
 
-      const wordListLines = batchUnknown
-        .map((w, i) => `${i + 1}. ${w.zh}${w.sentence ? ` | "${w.sentence}"` : ''}`)
-        .join('\n');
+          const sys = `Từ điển Trung-Việt chính xác, siêu gọn (${cleanHsk}). BẮT BUỘC phân tích ĐẦY ĐỦ TẤT CẢ ${selectedApiWords.length} từ được liệt kê, KHÔNG ĐƯỢC cắt bớt hay bỏ sót bất kỳ từ nào. Chỉ trả về MỘT mảng JSON hợp lệ gồm đúng 3 trường ngắn: w (từ Hán gốc), p (pinyin có dấu thanh chuẩn), m (nghĩa tiếng Việt ngắn gọn sát ngữ cảnh). Không markdown, không giải thích thêm.`;
+          const usr = `Phân tích ĐỦ CẢ ${selectedApiWords.length} từ sau theo đúng danh sách (không bỏ sót):\n${wordListLines}\n\nĐịnh dạng JSON bắt buộc (đủ ${selectedApiWords.length} phần tử):\n[{"w":"蓝屏","p":"lán píng","m":"màn hình xanh (lỗi máy tính)"}]`;
 
-      const sys = `Từ điển Trung-Việt siêu gọn (${cleanHsk}). Chỉ trả về MỘT mảng JSON hợp lệ gồm đúng 3 trường ngắn: w (từ Hán), p (pinyin có dấu thanh), m (nghĩa tiếng Việt ngắn gọn sát ngữ cảnh). Không markdown, không giải thích.`;
-      const usr = `Phân tích ${batchUnknown.length} từ sau theo ngữ cảnh:\n${wordListLines}\n\nĐịnh dạng JSON bắt buộc:\n[{"w":"蓝屏","p":"lán píng","m":"màn hình xanh (lỗi máy tính)"}]`;
+          const effectiveTimeout = Math.max(8000, Number(timeoutMs) || VOCAB_BATCH_TIMEOUT_MS);
+          const timeoutCtrl = new AbortController();
+          let timedOut = false;
+          const onExternalAbort = () => {
+            try { timeoutCtrl.abort(); } catch (_) {}
+          };
+          if (signal) {
+            if (signal.aborted) {
+              onExternalAbort();
+            } else if (typeof signal.addEventListener === 'function') {
+              signal.addEventListener('abort', onExternalAbort, { once: true });
+            }
+          }
 
-      const effectiveTimeout = Math.max(5000, Number(timeoutMs) || VOCAB_BATCH_TIMEOUT_MS);
-      const timeoutCtrl = new AbortController();
-      let timedOut = false;
-      const onExternalAbort = () => {
-        try { timeoutCtrl.abort(); } catch (_) {}
-      };
-      if (signal) {
-        if (signal.aborted) {
-          onExternalAbort();
-        } else if (typeof signal.addEventListener === 'function') {
-          signal.addEventListener('abort', onExternalAbort, { once: true });
-        }
-      }
-
-      let timerId = null;
-      const hardTimeoutPromise = new Promise((_, reject) => {
-        timerId = setTimeout(() => {
-          timedOut = true;
-          try { timeoutCtrl.abort(); } catch (_) {}
-          const err = new Error('Quá thời gian chờ (20 giây) khi phân tích từ mới. Vui lòng thử lại!');
-          err.code = 'VOCAB_BATCH_TIMEOUT';
-          reject(err);
-        }, effectiveTimeout);
-      });
-
-      let res;
-      try {
-        const apiPromise = apiClient.generate(apiConfig, legacyApi, sys, usr, {
-          taskType: 'vocab_batch',
-          expectJson: true,
-          maxTokens: 1024,
-          timeoutMs: effectiveTimeout,
-          signal: timeoutCtrl.signal,
-          onProgress,
-          onKeyMutate
-        });
-        res = await Promise.race([apiPromise, hardTimeoutPromise]);
-      } catch (err) {
-        if (timedOut || err?.code === 'VOCAB_BATCH_TIMEOUT') {
-          const tErr = new Error('Quá thời gian chờ (20 giây) khi phân tích từ mới. Vui lòng thử lại!');
-          tErr.code = 'VOCAB_BATCH_TIMEOUT';
-          throw tErr;
-        }
-        throw err;
-      } finally {
-        if (timerId) clearTimeout(timerId);
-        if (signal && typeof signal.removeEventListener === 'function') {
-          signal.removeEventListener('abort', onExternalAbort);
-        }
-      }
-
-      const parsed = apiClient.extractCleanJSON(res.text);
-      const rawList = Array.isArray(parsed)
-        ? parsed
-        : (Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed?.words) ? parsed.words : []));
-
-      const normalizedList = [];
-      for (const item of rawList) {
-        if (!item || typeof item !== 'object') continue;
-        const rawW = item.w ?? item.zh ?? item.word ?? '';
-        const zh = makeUniversalVocabKey(rawW);
-        if (!zh) continue;
-        const orig = batchUnknown.find((m) => m.zh === zh);
-        const py =
-          String(item.p ?? item.py ?? orig?.py ?? '').trim() ||
-          (global.NshnPinyin?.toPinyin ? global.NshnPinyin.toPinyin(zh) : '');
-        const vi = String(item.m ?? item.vi ?? item.meaning ?? orig?.vi ?? '').trim();
-        if (!vi) continue;
-
-        let hskNum = null;
-        if (typeof item.hsk === 'number' && item.hsk >= 1 && item.hsk <= 6) hskNum = Math.round(item.hsk);
-        else {
-          const hm = cleanHsk.match(/([1-6])/);
-          if (hm) hskNum = Number(hm[1]);
-        }
-
-        const entry = {
-          zh,
-          py,
-          hv: String(item.hv || item.hanViet || '').trim(),
-          vi,
-          pos: String(item.pos || item.partOfSpeech || '').trim(),
-          hsk: hskNum,
-          nuance: String(item.nuance || '').trim(),
-          contexts: Array.isArray(item.contexts) ? item.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4) : [],
-          updatedAt: Date.now()
-        };
-        normalizedList.push(entry);
-        entriesMap[zh] = entry;
-
-        // Immediately inject into local offline dictionary so future chapters recognize it at 0 API cost
-        if (offlineDictMap && typeof offlineDictMap.set === 'function') {
-          offlineDictMap.set(zh, {
-            zh,
-            py,
-            vi,
-            hsk: hskNum || 4,
-            fromAiCache: true
+          let timerId = null;
+          const hardTimeoutPromise = new Promise((_, reject) => {
+            timerId = setTimeout(() => {
+              timedOut = true;
+              try { timeoutCtrl.abort(); } catch (_) {}
+              const sec = Math.round(effectiveTimeout / 1000);
+              const err = new Error(`Quá thời gian chờ (${sec} giây) khi phân tích từ mới. Vui lòng thử lại!`);
+              err.code = 'VOCAB_BATCH_TIMEOUT';
+              reject(err);
+            }, effectiveTimeout);
           });
+
+          let res;
+          try {
+            const apiPromise = apiClient.generate(apiConfig, legacyApi, sys, usr, {
+              taskType: 'vocab_batch',
+              expectJson: true,
+              maxTokens: 2048,
+              timeoutMs: effectiveTimeout,
+              signal: timeoutCtrl.signal,
+              onProgress,
+              onKeyMutate
+            });
+            res = await Promise.race([apiPromise, hardTimeoutPromise]);
+          } catch (err) {
+            if (timedOut || err?.code === 'VOCAB_BATCH_TIMEOUT') {
+              const sec = Math.round(effectiveTimeout / 1000);
+              const tErr = new Error(`Quá thời gian chờ (${sec} giây) khi phân tích từ mới. Vui lòng thử lại!`);
+              tErr.code = 'VOCAB_BATCH_TIMEOUT';
+              throw tErr;
+            }
+            throw err;
+          } finally {
+            if (timerId) clearTimeout(timerId);
+            if (signal && typeof signal.removeEventListener === 'function') {
+              signal.removeEventListener('abort', onExternalAbort);
+            }
+          }
+
+          apiCalled = true;
+          usedModel = res.model || '';
+          usedProvider = res.provider || '';
+
+          const parsed = apiClient.extractCleanJSON(res.text);
+          const rawList = Array.isArray(parsed)
+            ? parsed
+            : (Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed?.words) ? parsed.words : []));
+
+          const seenAiZh = new Set();
+          for (const item of rawList) {
+            if (!item || typeof item !== 'object') continue;
+            const rawW = item.w ?? item.zh ?? item.word ?? '';
+            const zh = makeUniversalVocabKey(rawW);
+            if (!zh || seenAiZh.has(zh)) continue;
+            const orig = selectedApiWords.find((m) => m.zh === zh);
+            const py =
+              String(item.p ?? item.py ?? orig?.py ?? '').trim() ||
+              (global.NshnPinyin?.toPinyin ? global.NshnPinyin.toPinyin(zh) : '');
+            const vi = String(item.m ?? item.vi ?? item.meaning ?? orig?.vi ?? '').trim();
+            if (!vi) continue;
+
+            let hskNum = null;
+            if (typeof item.hsk === 'number' && item.hsk >= 1 && item.hsk <= 6) hskNum = Math.round(item.hsk);
+            else {
+              const hm = cleanHsk.match(/([1-6])/);
+              if (hm) hskNum = Number(hm[1]);
+            }
+
+            const entry = {
+              zh,
+              py,
+              hv: String(item.hv || item.hanViet || '').trim(),
+              vi,
+              pos: String(item.pos || item.partOfSpeech || '').trim(),
+              hsk: hskNum,
+              nuance: String(item.nuance || '').trim(),
+              contexts: Array.isArray(item.contexts) ? item.contexts.filter((c) => c && (c.zh || c.vi)).slice(0, 4) : [],
+              updatedAt: Date.now()
+            };
+            seenAiZh.add(zh);
+            newlyAnalyzedAi.push(entry);
+            batchItems.push(entry);
+            entriesMap[zh] = entry;
+
+            if (offlineDictMap && typeof offlineDictMap.set === 'function') {
+              offlineDictMap.set(zh, {
+                zh,
+                py,
+                vi,
+                hsk: hskNum || 4,
+                fromAiCache: true
+              });
+            }
+          }
+
+          if (!newlyAnalyzedAi.length && !selectedLocalKnown.length) {
+            throw new Error('AI trả về dữ liệu phân tích rỗng hoặc chưa đúng định dạng JSON. Vui lòng thử lại.');
+          }
+
+          if (newlyAnalyzedAi.length) {
+            await putVocabBatchEntries(newlyAnalyzedAi, cleanHsk);
+          }
         }
       }
 
-      if (!normalizedList.length) {
-        throw new Error('AI trả về dữ liệu phân tích rỗng hoặc chưa đúng định dạng JSON. Vui lòng thử lại.');
+      // Append locally-known unanalyzed chapter words to complete this 20-word batch
+      const batchZhSet = new Set(batchItems.map((it) => it.zh));
+      for (const localObj of selectedLocalKnown) {
+        if (!batchZhSet.has(localObj.entry.zh)) {
+          batchItems.push(localObj.entry);
+          batchZhSet.add(localObj.entry.zh);
+        }
       }
 
-      await putVocabBatchEntries(normalizedList, cleanHsk);
+      // Persist newly analyzed batch in chapter tracker
+      for (const item of batchItems) {
+        prevAnalyzedSet.add(item.zh);
+      }
+      const nextBatchNumber = tracker.batches.length + 1;
+      if (batchItems.length > 0) {
+        tracker.batches.push({
+          batchNumber: nextBatchNumber,
+          createdAt: Date.now(),
+          provider: usedProvider,
+          model: usedModel,
+          apiCalled,
+          items: batchItems
+        });
+        tracker.analyzedWords = Array.from(prevAnalyzedSet);
+        tracker.activeBatchIndex = tracker.batches.length - 1;
+        tracker.updatedAt = Date.now();
+        store[chapterKey] = tracker;
+        persistChapterVocabTrackers(store);
+      }
+
+      const chapterWordSet = new Set(words.map((w) => w.zh));
+      const analyzedInChapter = Array.from(prevAnalyzedSet).filter((zh) => chapterWordSet.has(zh)).length;
+      const remainingInChapter = Math.max(0, words.length - analyzedInChapter);
 
       return {
+        chapterKey,
         total: words.length,
-        fromCache: words.length - batchUnknown.length,
-        unknownCount: batchUnknown.length,
-        remainingUnknown: Math.max(0, prioritizedUnknown.length - batchUnknown.length),
-        analyzed: normalizedList.length,
+        fromCache: selectedLocalKnown.length,
+        unknownCount: selectedApiWords.length,
+        remainingUnknown: Math.max(0, orderedUnknown.length - newlyAnalyzedAi.length),
+        analyzed: batchItems.length,
+        aiAnalyzed: newlyAnalyzedAi.length,
+        batchNumber: tracker.batches.length,
+        batchItems,
+        batches: tracker.batches,
+        totalChapterWords: words.length,
+        analyzedInChapter,
+        remainingInChapter,
+        allDone: remainingInChapter === 0,
         entries: entriesMap,
-        newEntries: normalizedList,
-        apiCalled: true,
-        model: res.model || '',
-        provider: res.provider || ''
+        newEntries: newlyAnalyzedAi,
+        apiCalled,
+        model: usedModel,
+        provider: usedProvider
       };
     })();
 
@@ -2777,6 +3028,7 @@
     clearVocabBatchCache,
     formatBytes,
     ANALYZED_WORDS_LS_KEY,
+    CHAPTER_BATCHES_LS_KEY,
     MAX_BATCH_WORDS_PER_CALL,
     VOCAB_BATCH_TIMEOUT_MS,
     loadAnalyzedWordsCache,
@@ -2785,6 +3037,11 @@
     getAnalyzedWordEntry,
     getAnalyzedWordsCount,
     clearAnalyzedWordsCache,
+    makeChapterVocabTrackerKey,
+    getChapterVocabProgress,
+    setChapterActiveBatchIndex,
+    resetChapterVocabProgress,
+    clearAllChapterVocabTrackers,
     makeVocabBatchKey,
     segmentHanziRunAccurate,
     extractChapterUniqueWords,

@@ -119,16 +119,40 @@
       maxKeysToTry: 3
     },
     vocab_batch: {
-      label: 'Phân tích từ vựng cả chương',
+      label: 'Phân tích 20 từ vựng chương',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
+      maxKeysToTry: 4
+    },
+    grammar_deep: {
+      label: 'Phân tích ngữ pháp sâu',
+      models: [
+        'gemini-2.5-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite'
+      ],
+      upgradeOrder: ['gemini-2.5-flash', 'gemini-4-hydrogen'],
+      preferFastCustom: false,
+      maxKeysToTry: 3
+    },
+    short_qa: {
+      label: 'Hỏi đáp nhanh',
       models: [
         'gemini-3.1-flash-lite',
-        'gemini-4-hydrogen',
         'gemini-2.5-flash-lite',
+        'gemini-4-hydrogen',
         'gemini-2.5-flash'
       ],
       upgradeOrder: ['gemini-4-hydrogen', 'gemini-2.5-flash'],
       preferFastCustom: true,
-      maxKeysToTry: 3
+      maxKeysToTry: 2
     },
     hsk_lesson: {
       label: 'Tạo bài học HSK chi tiết',
@@ -151,8 +175,49 @@
     }
   };
 
-  // Curated OpenAI-compatible provider registry for automatic detection & model fallback
+  const FAL_UUID_SECRET_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:.+$/i;
+
+  // Curated OpenAI-compatible provider registry for automatic detection & 2-layer model fallback
   const CUSTOM_PROVIDER_PRESETS = {
+    xai: {
+      id: 'xai',
+      label: 'Grok (xAI)',
+      prefixes: ['xai-'],
+      keywords: ['grok', 'xai', 'x.ai'],
+      hostHints: ['api.x.ai'],
+      baseUrl: 'https://api.x.ai/v1',
+      bigModel: 'grok-4.7',
+      fallbackModel: 'grok-4.3',
+      authScheme: 'Bearer',
+      fallbackModels: [
+        'grok-4.7',
+        'grok-4.3'
+      ],
+      fastModels: [
+        'grok-4.3',
+        'grok-4.7'
+      ]
+    },
+    fal: {
+      id: 'fal',
+      label: 'Fal.ai',
+      prefixes: ['key-', 'fal_'],
+      keyRegex: FAL_UUID_SECRET_RE,
+      keywords: ['fal.ai', 'fal.run', 'fal '],
+      hostHints: ['fal.run', 'fal.ai'],
+      baseUrl: 'https://fal.run/openrouter/router/openai/v1',
+      bigModel: 'google/gemini-2.5-pro',
+      fallbackModel: 'google/gemini-2.5-flash',
+      authScheme: 'Key',
+      fallbackModels: [
+        'google/gemini-2.5-pro',
+        'google/gemini-2.5-flash'
+      ],
+      fastModels: [
+        'google/gemini-2.5-flash',
+        'google/gemini-2.5-pro'
+      ]
+    },
     groq: {
       id: 'groq',
       label: 'Groq',
@@ -160,6 +225,9 @@
       keywords: ['groq'],
       hostHints: ['api.groq.com'],
       baseUrl: 'https://api.groq.com/openai/v1',
+      bigModel: 'llama-3.3-70b-versatile',
+      fallbackModel: 'llama-3.1-8b-instant',
+      authScheme: 'Bearer',
       fallbackModels: [
         'llama-3.3-70b-versatile',
         'qwen/qwen3-32b',
@@ -386,8 +454,26 @@
     keyModelNoAudio: new Set(),            // `${keyFp}::${model}` rejects input_audio modality
     keyModelCooldowns: Object.create(null),// `${keyFp}::${model}` -> { until: number, reason: string }
     modelCooldowns: Object.create(null),   // legacy alias kept for compatibility
-    logger: null
+    logger: null,
+    fallbackNotifier: null
   };
+
+  function setFallbackNotifier(fn) {
+    runtime.fallbackNotifier = typeof fn === 'function' ? fn : null;
+  }
+
+  function notifyFallback(detail) {
+    if (!detail || typeof detail !== 'object') return;
+    const payload = { ts: Date.now(), ...detail };
+    if (typeof runtime.fallbackNotifier === 'function') {
+      try { runtime.fallbackNotifier(payload); } catch (_) {}
+    }
+    try {
+      if (global && typeof global.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        global.dispatchEvent(new CustomEvent('nshn-api-fallback', { detail: payload }));
+      }
+    } catch (_) {}
+  }
 
   // Restore unexpired Key+Model cooldowns within current tab session so quick reloads respect 429 backoff
   (function hydrateSessionCooldowns() {
@@ -606,57 +692,50 @@
     const lowerLabel = cleanLabel.toLowerCase();
     const normalizedExplicit = normalizeOpenAIBaseUrl(explicitBaseUrl);
 
+    const buildDetected = (preset, urls, source) => {
+      const urlLower = String(urls.chatCompletionsUrl || urls.baseUrl || '').toLowerCase();
+      const authScheme = (preset && preset.authScheme) || (urlLower.includes('fal.run') ? 'Key' : 'Bearer');
+      return {
+        providerId: preset ? preset.id : 'custom',
+        providerLabel: preset ? preset.label : 'Custom Server',
+        baseUrl: urls.baseUrl,
+        chatCompletionsUrl: urls.chatCompletionsUrl,
+        modelsUrl: urls.modelsUrl,
+        bigModel: preset?.bigModel || preset?.fallbackModels?.[0] || '',
+        fallbackModel: preset?.fallbackModel || preset?.fastModels?.[0] || '',
+        authScheme,
+        fallbackModels: preset ? [...preset.fallbackModels] : [],
+        fastModels: preset ? [...preset.fastModels] : [],
+        source,
+        needsProbe: false
+      };
+    };
+
     // 1. Explicit Base URL wins for endpoint, while still identifying known brand if possible
     if (normalizedExplicit.baseUrl) {
       const hostLower = normalizedExplicit.baseUrl.toLowerCase();
       for (const preset of Object.values(CUSTOM_PROVIDER_PRESETS)) {
         if ((preset.hostHints || []).some((h) => hostLower.includes(h))) {
-          return {
-            providerId: preset.id,
-            providerLabel: preset.label,
-            baseUrl: normalizedExplicit.baseUrl,
-            chatCompletionsUrl: normalizedExplicit.chatCompletionsUrl,
-            modelsUrl: normalizedExplicit.modelsUrl,
-            fallbackModels: [...preset.fallbackModels],
-            fastModels: [...preset.fastModels],
-            source: 'url',
-            needsProbe: false
-          };
+          return buildDetected(preset, normalizedExplicit, 'url');
         }
       }
       let hostLabel = 'Custom Server';
       try {
         hostLabel = new URL(normalizedExplicit.baseUrl).hostname;
       } catch (_) {}
-      return {
-        providerId: 'custom',
-        providerLabel: hostLabel,
-        baseUrl: normalizedExplicit.baseUrl,
-        chatCompletionsUrl: normalizedExplicit.chatCompletionsUrl,
-        modelsUrl: normalizedExplicit.modelsUrl,
-        fallbackModels: [],
-        fastModels: [],
-        source: 'url',
-        needsProbe: false
-      };
+      const customOut = buildDetected(null, normalizedExplicit, 'url');
+      customOut.providerLabel = hostLabel;
+      return customOut;
     }
 
-    // 2. Prefix match on API key
+    // 2. Prefix or Regex match on API key (e.g. xai-, key-, fal_, UUID:secret, gsk_, sk-or-, csk-, nvapi-, hf_)
     if (cleanKey) {
       for (const preset of Object.values(CUSTOM_PROVIDER_PRESETS)) {
-        if ((preset.prefixes || []).some((pf) => cleanKey.startsWith(pf))) {
+        const hitPrefix = (preset.prefixes || []).some((pf) => cleanKey.startsWith(pf));
+        const hitRegex = preset.keyRegex instanceof RegExp && preset.keyRegex.test(cleanKey);
+        if (hitPrefix || hitRegex) {
           const urls = normalizeOpenAIBaseUrl(preset.baseUrl);
-          return {
-            providerId: preset.id,
-            providerLabel: preset.label,
-            baseUrl: urls.baseUrl,
-            chatCompletionsUrl: urls.chatCompletionsUrl,
-            modelsUrl: urls.modelsUrl,
-            fallbackModels: [...preset.fallbackModels],
-            fastModels: [...preset.fastModels],
-            source: 'prefix',
-            needsProbe: false
-          };
+          return buildDetected(preset, urls, hitRegex && !hitPrefix ? 'regex' : 'prefix');
         }
       }
     }
@@ -664,19 +743,12 @@
     // 3. Keyword match on user label
     if (lowerLabel) {
       for (const preset of Object.values(CUSTOM_PROVIDER_PRESETS)) {
-        if ((preset.keywords || []).some((kw) => lowerLabel.includes(kw))) {
+        const hitKw =
+          (preset.keywords || []).some((kw) => lowerLabel.includes(kw)) ||
+          (preset.id === 'fal' && lowerLabel === 'fal');
+        if (hitKw) {
           const urls = normalizeOpenAIBaseUrl(preset.baseUrl);
-          return {
-            providerId: preset.id,
-            providerLabel: preset.label,
-            baseUrl: urls.baseUrl,
-            chatCompletionsUrl: urls.chatCompletionsUrl,
-            modelsUrl: urls.modelsUrl,
-            fallbackModels: [...preset.fallbackModels],
-            fastModels: [...preset.fastModels],
-            source: 'label',
-            needsProbe: false
-          };
+          return buildDetected(preset, urls, 'label');
         }
       }
     }
@@ -688,6 +760,9 @@
       baseUrl: '',
       chatCompletionsUrl: '',
       modelsUrl: '',
+      bigModel: '',
+      fallbackModel: '',
+      authScheme: 'Bearer',
       fallbackModels: [],
       fastModels: [],
       source: 'probe',
@@ -823,11 +898,13 @@
   }
 
   function buildOpenAIHeaders(apiKey, providerId, endpointUrl) {
+    const cleanKey = String(apiKey || '').trim();
+    const urlLower = String(endpointUrl || '').toLowerCase();
+    const isFal = providerId === 'fal' || urlLower.includes('fal.run');
     const headers = {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${String(apiKey || '').trim()}`
+      'Authorization': isFal ? `Key ${cleanKey}` : `Bearer ${cleanKey}`
     };
-    const urlLower = String(endpointUrl || '').toLowerCase();
     if (providerId === 'openrouter' || urlLower.includes('openrouter.ai')) {
       const originPath = (global.location?.origin || 'https://github.io') + (global.location?.pathname || '/');
       headers['HTTP-Referer'] = originPath;
@@ -1032,6 +1109,20 @@
         discoveredClean = freeDisc;
       }
       presetClean = presetClean.filter((m) => isFreeOpenRouterModel(m));
+    }
+
+    // For explicit 2-tier providers (Grok xAI, Fal.ai), strictly enforce Big -> Fallback (heavy tasks)
+    // and Fallback -> Big (light tasks) right at the front of the queue.
+    if (preset && preset.bigModel && preset.fallbackModel && (providerId === 'xai' || providerId === 'fal')) {
+      const primaryTier = profile.preferFastCustom
+        ? [preset.fallbackModel, preset.bigModel]
+        : [preset.bigModel, preset.fallbackModel];
+      const extras = [...discoveredClean, ...presetClean].filter((m) => !primaryTier.includes(m));
+      const tieredPool = [...primaryTier, ...extras];
+      if (pinned) {
+        return [pinned, ...tieredPool.filter((m) => m !== pinned)];
+      }
+      return tieredPool;
     }
 
     // Prioritize live /models discovered on this key ahead of unverified static preset fallbacks
@@ -1497,10 +1588,11 @@
       // continue
     }
 
-    const firstBrace = cleaned.indexOf('{');
-    const lastBrace = cleaned.lastIndexOf('}');
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      const slice = cleaned.slice(firstBrace, lastBrace + 1);
+    const tryParseSlice = (openCh, closeCh) => {
+      const first = cleaned.indexOf(openCh);
+      const last = cleaned.lastIndexOf(closeCh);
+      if (first === -1 || last <= first) return null;
+      const slice = cleaned.slice(first, last + 1);
       try {
         return JSON.parse(slice);
       } catch (_) {
@@ -1508,9 +1600,19 @@
         try {
           return JSON.parse(noTrailing);
         } catch (_) {
-          // fall through
+          return null;
         }
       }
+    };
+
+    const firstArr = cleaned.indexOf('[');
+    const firstObj = cleaned.indexOf('{');
+    const order = firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)
+      ? [['[', ']'], ['{', '}']]
+      : [['{', '}'], ['[', ']']];
+    for (const [o, c] of order) {
+      const parsed = tryParseSlice(o, c);
+      if (parsed !== null) return parsed;
     }
 
     const err = new Error('JSON_ERROR: Phản hồi AI chưa đúng cấu trúc JSON hoặc bị cắt giữa chừng.');
@@ -1852,6 +1954,16 @@
           if (netErr && netErr.code === 'USER_CANCELLED') throw netErr;
           const info = classifyError(providerTag, 0, '', netErr);
           emitLog('err', providerTag, `${info.message} [${model}]`);
+          const remNet = queue.filter((m) => !triedModels.has(m) && !isKeyModelCoolingDown(apiKey, m));
+          if (remNet.length > 0 && !isTest) {
+            notifyFallback({
+              layer: 'model_downgrade',
+              provider: providerTag,
+              fromModel: model,
+              toModel: remNet[0],
+              reason: info.code === 'TIMEOUT' ? 'Timeout' : 'Lỗi mạng'
+            });
+          }
           lastError = makeTaggedError(info.code, providerTag, info.message, info.status);
           break;
         }
@@ -1881,7 +1993,17 @@
 
           if (res.status === 500 || res.status === 502 || res.status === 503 || res.status === 504) {
             markKeyModelCooldown(apiKey, model, 45000, `HTTP ${res.status}`);
+            const rem5xx = queue.filter((m) => !triedModels.has(m) && !isKeyModelCoolingDown(apiKey, m));
             emitLog('warn', `${providerTag}/${model}`, `HTTP ${res.status} quá tải -> tạm né cặp Key+Model 45s, chuyển model kế tiếp.`);
+            if (rem5xx.length > 0 && !isTest) {
+              notifyFallback({
+                layer: 'model_downgrade',
+                provider: providerTag,
+                fromModel: model,
+                toModel: rem5xx[0],
+                reason: `HTTP ${res.status}`
+              });
+            }
             lastError = makeTaggedError(info.code, providerTag, info.message, res.status);
             break;
           }
@@ -1898,6 +2020,15 @@
                 ? `HTTP 429 -> cooldown riêng [${model}] ${sec}s, chuyển ngay sang ${remaining[0]} trên cùng Key.`
                 : `HTTP 429 -> cooldown riêng [${model}] ${sec}s, đã hết model dự phòng trên Key này.`
             );
+            if (remaining.length > 0 && !isTest) {
+              notifyFallback({
+                layer: 'model_downgrade',
+                provider: providerTag,
+                fromModel: model,
+                toModel: remaining[0],
+                reason: 'HTTP 429'
+              });
+            }
             updateKeyUiStatus(keyObj, apiKey, taskType, onKeyMutate, {
               lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã chuyển ${remaining[0]})` : ''}`
             });
@@ -2358,62 +2489,108 @@
               : `HTTP 429 -> cooldown riêng [${model}] ${sec}s, đã hết model dự phòng trên Key này.`
           );
           updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
-            lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã chuyển ${remaining[0]})` : ''}`
+            lastError: `${model} nghỉ ${sec}s${remaining.length ? ` (đã hạ xuống ${remaining[0]})` : ''}`
           });
+          if (remaining.length > 0 && opts.autoFallback !== false && !isTest) {
+            notifyFallback({
+              layer: 'model_downgrade',
+              provider: activeTag,
+              fromModel: model,
+              toModel: remaining[0],
+              reason: 'HTTP 429'
+            });
+          }
+          if (opts.autoFallback === false && !isTest) throw e;
           continue;
+        }
+
+        if (e.status === 401 || e.code === 'AUTH_401' || e.status === 403 || e.code === 'AUTH_403') {
+          customKeyObj.status = 'error';
+          customKeyObj.lastError = e.message;
+          if (onKeyMutate) onKeyMutate(customKeyObj);
+          emitLog('err', activeTag, `Lỗi xác thực/quyền truy cập (HTTP ${e.status || 401}) -> chuyển sang nhà cung cấp dự phòng.`);
+          throw e;
         }
 
         if (e.status === 402 || e.code === 'PAYMENT_402') {
           runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
           markKeyModelCooldown(apiKey, model, 30 * 60 * 1000, 'HTTP 402');
-          emitLog(
-            'warn',
-            `${activeTag}/${model}`,
-            remaining.length > 0
-              ? `HTTP 402 (model trả phí/thiếu credit) -> khóa riêng [${model}], chuyển ngay sang ${remaining[0]} trên cùng Key.`
-              : `HTTP 402 (model trả phí/thiếu credit) -> khóa riêng [${model}], chuyển Key dự phòng kế tiếp.`
-          );
-          updateCustomKeyUiStatus(customKeyObj, taskType, onKeyMutate, {
-            lastError: remaining.length ? `${model} báo 402 (đã chuyển ${remaining[0]})` : `${model} yêu cầu trả phí (HTTP 402)`
-          });
+          const hasFreeNext = activeProviderId === 'openrouter' && remaining.some((m) => isFreeOpenRouterModel(m));
+          if (!hasFreeNext) {
+            customKeyObj.status = 'error';
+            customKeyObj.lastError = `Hết hạn mức/cần thanh toán (HTTP 402)`;
+            if (onKeyMutate) onKeyMutate(customKeyObj);
+            emitLog('warn', `${activeTag}/${model}`, `HTTP 402 (hết hạn mức) -> chuyển ngay sang nhà cung cấp dự phòng kế tiếp.`);
+            throw e;
+          }
+          emitLog('warn', `${activeTag}/${model}`, `HTTP 402 (model trả phí) -> chuyển sang model miễn phí ${remaining[0]}.`);
+          if (!isTest) {
+            notifyFallback({
+              layer: 'model_downgrade',
+              provider: activeTag,
+              fromModel: model,
+              toModel: remaining[0],
+              reason: 'HTTP 402'
+            });
+          }
           continue;
         }
 
-        if (e.status === 401 || e.code === 'AUTH_401') {
-          customKeyObj.status = 'error';
-          customKeyObj.lastError = e.message;
-          if (onKeyMutate) onKeyMutate(customKeyObj);
-          emitLog('err', activeTag, `${e.message} [${model}]`);
-          throw e;
-        }
-
-        if (e.status === 404 || e.status === 403 || e.code === 'MODEL_404' || e.code === 'AUTH_403') {
+        if (e.status === 404 || e.code === 'MODEL_404') {
           runtime.keyModelDead.add(makeKeyModelPair(apiKey, model));
           emitLog(
             'warn',
             `${activeTag}/${model}`,
             remaining.length > 0
-              ? `HTTP ${e.status || 404} -> bỏ qua [${model}] trên Key, chuyển sang ${remaining[0]}.`
-              : `HTTP ${e.status || 404} -> bỏ qua [${model}] trên Key.`
+              ? `HTTP 404 -> bỏ qua [${model}] trên Key, chuyển sang ${remaining[0]}.`
+              : `HTTP 404 -> bỏ qua [${model}] trên Key.`
           );
+          if (remaining.length > 0 && opts.autoFallback !== false && !isTest) {
+            notifyFallback({
+              layer: 'model_downgrade',
+              provider: activeTag,
+              fromModel: model,
+              toModel: remaining[0],
+              reason: 'HTTP 404'
+            });
+          }
           continue;
         }
 
         if (e.code === 'EMPTY_RESPONSE' || e.code === 'JSON_ERROR' || e.code === 'MAX_TOKENS') {
-          emitLog('warn', `${activeTag}/${model}`, `${e.message} -> tự nâng/chuyển model dự phòng.`);
+          emitLog('warn', `${activeTag}/${model}`, `${e.message} -> tự chuyển model dự phòng.`);
           promoteCustomHigherTier(queue, triedModels, customKeyObj, model);
           continue;
         }
 
-        if (e.status >= 500 || e.code === 'OVERLOAD_5XX') {
-          markKeyModelCooldown(apiKey, model, 45000, `HTTP ${e.status || 503}`);
+        const isServerOrTimeout =
+          e.status === 500 ||
+          e.status === 502 ||
+          e.status === 503 ||
+          e.status >= 500 ||
+          e.status === 408 ||
+          e.code === 'OVERLOAD_5XX' ||
+          e.code === 'TIMEOUT';
+        if (isServerOrTimeout) {
+          const reasonLabel = e.code === 'TIMEOUT' || e.status === 408 ? 'Timeout' : `HTTP ${e.status || 503}`;
+          markKeyModelCooldown(apiKey, model, 45000, reasonLabel);
           emitLog(
             'warn',
             `${activeTag}/${model}`,
             remaining.length > 0
-              ? `Quá tải (HTTP ${e.status || 503}) -> cooldown riêng [${model}] 45s, chuyển ngay sang ${remaining[0]}.`
-              : `Quá tải (HTTP ${e.status || 503}) -> cooldown riêng [${model}] 45s.`
+              ? `${reasonLabel} -> hạ cấp ngay từ [${model}] xuống [${remaining[0]}] trên cùng Key.`
+              : `${reasonLabel} -> đã hết model hạ cấp trên Key này.`
           );
+          if (remaining.length > 0 && opts.autoFallback !== false && !isTest) {
+            notifyFallback({
+              layer: 'model_downgrade',
+              provider: activeTag,
+              fromModel: model,
+              toModel: remaining[0],
+              reason: reasonLabel
+            });
+          }
+          if (opts.autoFallback === false && !isTest) throw e;
           continue;
         }
 
@@ -2424,6 +2601,15 @@
             ? `${e.message} -> chuyển ngay sang ${remaining[0]} trên cùng Key.`
             : `${e.message} -> thử model/key khác.`
         );
+        if (remaining.length > 0 && opts.autoFallback !== false && !isTest) {
+          notifyFallback({
+            layer: 'model_downgrade',
+            provider: activeTag,
+            fromModel: model,
+            toModel: remaining[0],
+            reason: e.code || 'Lỗi mạng'
+          });
+        }
       }
     }
 
@@ -2488,17 +2674,32 @@
       }
 
       const capped = ordered.slice(0, Math.max(1, maxKeysToTry));
-      for (const kObj of capped) {
+      const allowFallback = config?.autoFallback !== false && opts.autoFallback !== false;
+      for (let ki = 0; ki < capped.length; ki++) {
+        const kObj = capped[ki];
         if (opts.signal && opts.signal.aborted) {
           const err = new Error('USER_CANCELLED');
           err.code = 'USER_CANCELLED';
           throw err;
         }
         try {
-          return await callCustomSingleKey(kObj, systemPrompt, userPrompt, opts);
+          return await callCustomSingleKey(kObj, systemPrompt, userPrompt, { ...opts, autoFallback: allowFallback });
         } catch (e) {
           if (e && e.code === 'USER_CANCELLED') throw e;
           errors.push(e.message);
+          if (!allowFallback) break;
+          const nextObj = capped[ki + 1];
+          if (nextObj) {
+            const fromName = kObj.label || kObj.providerLabel || 'Custom Key';
+            const toName = nextObj.label || nextObj.providerLabel || 'Custom Key';
+            emitLog('warn', 'Router', `Key [${fromName}] thất bại -> chuyển sang nhà cung cấp dự phòng [${toName}].`);
+            notifyFallback({
+              layer: 'provider_fallback',
+              fromProvider: fromName,
+              toProvider: toName,
+              reason: e.status ? `HTTP ${e.status}` : (e.code || 'Lỗi')
+            });
+          }
         }
       }
     }
@@ -2802,12 +3003,20 @@
           config.providers[pid].lastMessage = e.message;
         }
         errors.push(e.message);
+        const nextPid = order[i + 1];
+        if (nextPid && config.autoFallback !== false && hasProviderConfigured(nextPid, config, legacyApiState?.geminiKeys)) {
+          notifyFallback({
+            layer: 'provider_fallback',
+            fromProvider: PROVIDER_DEFAULTS[pid]?.label || pid,
+            toProvider: PROVIDER_DEFAULTS[nextPid]?.label || nextPid,
+            reason: e.status ? `HTTP ${e.status}` : (e.code || 'Lỗi')
+          });
+        }
       }
     }
 
-    // MANDATORY FAILOVER to enabled Custom OpenAI-Compatible Keys whenever primary Gemini/providers
-    // are cooling down (HTTP 429), overloaded, failed, or unconfigured.
-    if (hasCustomPool) {
+    // Failover to enabled Custom OpenAI-Compatible Keys when autoFallback is enabled (or primary isn't configured)
+    if (hasCustomPool && (config.autoFallback !== false || errors.length === 0)) {
       if (errors.length > 0) {
         const firstCustom = Array.isArray(legacyApiState?.customKeys)
           ? legacyApiState.customKeys.find((k) => k && k.enabled !== false && String(k.key || '').trim())
@@ -2822,12 +3031,21 @@
             ? `Toàn bộ Gemini đang quá tải/HTTP 429 -> tự động chuyển tiếp ngay sang ${targetName} [${profile.label}].`
             : `Provider chính gặp lỗi -> tự động chuyển tiếp ngay sang ${targetName} [${profile.label}].`
         );
+        notifyFallback({
+          layer: 'provider_fallback',
+          fromProvider: geminiFailedOver ? 'Gemini' : (PROVIDER_DEFAULTS[config.activeProvider]?.label || 'Provider chính'),
+          toProvider: targetName,
+          reason: geminiFailedOver ? '429/Quá tải' : 'Lỗi nhà cung cấp'
+        });
         if (typeof opts.onProgress === 'function') {
-          opts.onProgress(`Gemini quá tải (429) → đang chuyển sang ${targetName}...`);
+          opts.onProgress(`Đang chuyển sang dự phòng ${targetName}...`);
         }
       }
       try {
-        return await executeCustomPool(config, legacyApiState, systemPrompt, userPrompt, opts);
+        return await executeCustomPool(config, legacyApiState, systemPrompt, userPrompt, {
+          ...opts,
+          autoFallback: config.autoFallback !== false
+        });
       } catch (e) {
         if (e && e.code === 'USER_CANCELLED') throw e;
         errors.push(e.message);
@@ -2989,6 +3207,8 @@
     hasAnyCustomKeyConfigured,
     getRuntimeInfo,
     setLogger,
+    setFallbackNotifier,
+    buildOpenAIHeaders,
     maskKey,
     validateEndpointUrl,
     createDefaultConfig,
